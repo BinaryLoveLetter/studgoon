@@ -1,0 +1,123 @@
+const REQUEST_TIMEOUT = 30000;
+
+async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+export async function proxyChat({ llmConfig, messages, options = {} }) {
+  const endpoint = `${String(llmConfig.apiUrl || '').replace(/\/+$/, '')}/v1/chat/completions`;
+  const resp = await fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${llmConfig.apiKey || ''}`,
+    },
+    body: JSON.stringify({
+      model: options.model || llmConfig.model || 'gpt-4o-mini',
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens ?? 4096,
+      top_p: options.topP ?? 0.9,
+      response_format: options.responseFormat,
+    }),
+  }, options.timeout || REQUEST_TIMEOUT);
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    throw new Error(`LLM 代理失败 (${resp.status}): ${text.slice(0, 300)}`);
+  }
+  const raw = await resp.json();
+  return {
+    content: raw.choices?.[0]?.message?.content || '',
+    rawContent: raw.choices?.[0]?.message?.content || '',
+    usage: raw.usage,
+    model: raw.model,
+    raw,
+  };
+}
+
+export async function proxyImageSubmit({ config, prompt, options = {} }) {
+  const provider = config.detectedProviderId || config.provider;
+  if (provider === 'openai') {
+    const url = `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.customApiKey || ''}`,
+      },
+      body: JSON.stringify({
+        model: options.model || 'gpt-image-1',
+        prompt,
+        size: `${options.width || 1024}x${options.height || 1024}`,
+        n: 1,
+      }),
+    });
+    if (!resp.ok) throw new Error(`图像代理失败 (${resp.status})`);
+    const data = await resp.json();
+    return { taskId: `openai_${Date.now()}`, status: 'completed', images: data.data || [] };
+  }
+
+  // Minimal generic forward for RunningHub/custom providers.
+  const apiUrl = provider === 'runninghub'
+    ? 'https://www.runninghub.cn/task/openapi/ai-app/run'
+    : `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
+  const apiKey = provider === 'runninghub' ? config.runninghubApiKey : config.customApiKey;
+  const payload = provider === 'runninghub'
+    ? {
+        apiKey,
+        webappId: options.webappId || options.model || '',
+        nodeInfoList: [
+          { nodeId: '1', fieldName: 'prompt', fieldType: 'STRING', fieldValue: prompt, description: '提示词' },
+        ],
+      }
+    : {
+        prompt,
+        negative_prompt: options.neg || '',
+        width: Number(options.width) || 1024,
+        height: Number(options.height) || 1024,
+      };
+  const resp = await fetchWithTimeout(apiUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey || ''}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!resp.ok) throw new Error(`图像代理失败 (${resp.status})`);
+  const data = await resp.json();
+  const d = data.data || data;
+  return {
+    taskId: d.taskId || d.id || `task_${Date.now()}`,
+    status: d.images?.length ? 'completed' : 'processing',
+    images: d.images || [],
+    outputs: d.outputs || [],
+  };
+}
+
+export async function proxyImageStatus({ config, taskId }) {
+  const provider = config.detectedProviderId || config.provider;
+  if (provider === 'runninghub') {
+    const url = `https://www.runninghub.cn/task/openapi/output/${encodeURIComponent(taskId)}`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${config.runninghubApiKey || ''}` },
+    });
+    if (!resp.ok) throw new Error(`图像状态代理失败 (${resp.status})`);
+    const data = await resp.json();
+    const result = data.data || data;
+    return {
+      taskId,
+      status: result.status === 'SUCCESS' ? 'completed' : result.status === 'FAILED' ? 'failed' : 'processing',
+      outputs: result.outputs || [],
+      images: (result.outputs || []).map(o => ({ url: o.url || o })),
+    };
+  }
+  return { taskId, status: 'completed', images: [] };
+}
