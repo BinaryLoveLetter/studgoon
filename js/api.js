@@ -1,4 +1,12 @@
 import { RateLimiter, withRetry } from './utils.js';
+import { PROVIDERS as _PROVIDERS, detectProvider as _detectProvider, getAllProviders as _getAllProviders, getProviderInfo as _getProviderInfo, detectProviderFromUrl as _detectProviderFromUrl } from './providers/image.js';
+import { VIDEO_PROVIDERS as _VIDEO_PROVIDERS, getAllVideoProviders as _getAllVideoProviders, getVideoProviderInfo as _getVideoProviderInfo, detectVideoProviderFromUrl as _detectVideoProviderFromUrl } from './providers/video.js';
+import { TTS_PROVIDERS as _TTS_PROVIDERS, getAllTTSProviders as _getAllTTSProviders, getTTSProviderInfo as _getTTSProviderInfo, detectTTSProviderFromUrl as _detectTTSProviderFromUrl } from './providers/tts.js';
+import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
+
+export { _getAllProviders as getAllProviders, _getProviderInfo as getProviderInfo, _detectProviderFromUrl as detectProviderFromUrl };
+export { _getAllVideoProviders as getAllVideoProviders, _getVideoProviderInfo as getVideoProviderInfo, _detectVideoProviderFromUrl as detectVideoProviderFromUrl };
+export { _getAllTTSProviders as getAllTTSProviders, _getTTSProviderInfo as getTTSProviderInfo, _detectTTSProviderFromUrl as detectTTSProviderFromUrl };
 
 const API_CONFIG_KEY = 'studgoon_api_config';
 const REQUEST_TIMEOUT = 30000;
@@ -508,7 +516,7 @@ export function getApiConfig() {
   const raw = localStorage.getItem(API_CONFIG_KEY);
   let localConfig = {};
   if (raw) {
-    try { localConfig = JSON.parse(raw); } catch (e) { /* ignore */ }
+    try { localConfig = decryptConfigSync(JSON.parse(raw)); } catch (e) { /* ignore */ }
   }
   const provider = localConfig.provider || envConfig.provider || 'runninghub';
   const detectedProvider = provider === 'custom' ? detectProvider(localConfig.customApiUrl || envConfig.customApiUrl) : PROVIDERS[provider];
@@ -527,13 +535,14 @@ export function getApiConfig() {
 
 export function saveApiConfig(config) {
   const current = getApiConfig();
-  localStorage.setItem(API_CONFIG_KEY, JSON.stringify({
+  const merged = {
     ...current,
     ...config,
     apiMode: config.apiMode || current.apiMode,
     scannedModels: config.scannedModels || current.scannedModels || [],
     lastScanTime: config.lastScanTime || current.lastScanTime || null,
-  }));
+  };
+  localStorage.setItem(API_CONFIG_KEY, JSON.stringify(encryptConfigSync(merged)));
 }
 
 export function isMockMode() {
@@ -562,18 +571,6 @@ export function getApiStatus() {
     scannedModels: config.scannedModels || [],
     lastScanTime: config.lastScanTime,
   };
-}
-
-export function getProviderInfo(providerId) {
-  return PROVIDERS[providerId] || PROVIDERS.generic;
-}
-
-export function getAllProviders() {
-  return Object.values(PROVIDERS);
-}
-
-export function detectProviderFromUrl(url) {
-  return detectProvider(url);
 }
 
 async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
@@ -1248,29 +1245,13 @@ export async function getRunningHubApiDemo(webappId) {
   return data.data || data;
 }
 
-export function getAllVideoProviders() {
-  return Object.values(VIDEO_PROVIDERS);
-}
-
-export function getVideoProviderInfo(providerId) {
-  return VIDEO_PROVIDERS[providerId] || null;
-}
-
-export function detectVideoProviderFromUrl(url) {
-  if (!url) return null;
-  for (const key of Object.keys(VIDEO_PROVIDERS)) {
-    if (VIDEO_PROVIDERS[key].detectUrl(url)) return VIDEO_PROVIDERS[key];
-  }
-  return null;
-}
-
 const VIDEO_CONFIG_KEY = 'studgoon_video_config';
 
 export function getVideoConfig() {
   const raw = localStorage.getItem(VIDEO_CONFIG_KEY);
   let localConfig = {};
   if (raw) {
-    try { localConfig = JSON.parse(raw); } catch (e) {}
+    try { localConfig = decryptConfigSync(JSON.parse(raw)); } catch (e) {}
   }
   return {
     provider: localConfig.provider || '',
@@ -1284,7 +1265,7 @@ export function getVideoConfig() {
 
 export function saveVideoConfig(config) {
   const current = getVideoConfig();
-  localStorage.setItem(VIDEO_CONFIG_KEY, JSON.stringify({ ...current, ...config }));
+  localStorage.setItem(VIDEO_CONFIG_KEY, JSON.stringify(encryptConfigSync({ ...current, ...config })));
 }
 
 export function getVideoStatus() {
@@ -1787,29 +1768,13 @@ export async function submitVideoAndPoll(prompt, options = {}, onProgress) {
   return pollVideoTaskUntilDone(taskId, submitResult.provider, onProgress);
 }
 
-export function getAllTTSProviders() {
-  return Object.values(TTS_PROVIDERS);
-}
-
-export function getTTSProviderInfo(providerId) {
-  return TTS_PROVIDERS[providerId] || null;
-}
-
-export function detectTTSProviderFromUrl(url) {
-  if (!url) return null;
-  for (const key of Object.keys(TTS_PROVIDERS)) {
-    if (TTS_PROVIDERS[key].detectUrl(url)) return TTS_PROVIDERS[key];
-  }
-  return null;
-}
-
 const TTS_CONFIG_KEY = 'studgoon_tts_config';
 
 export function getTTSConfig() {
   const raw = localStorage.getItem(TTS_CONFIG_KEY);
   let localConfig = {};
   if (raw) {
-    try { localConfig = JSON.parse(raw); } catch (e) {}
+    try { localConfig = decryptConfigSync(JSON.parse(raw)); } catch (e) {}
   }
   return {
     provider: localConfig.provider || 'browser',
@@ -1824,7 +1789,7 @@ export function getTTSConfig() {
 
 export function saveTTSConfig(config) {
   const current = getTTSConfig();
-  localStorage.setItem(TTS_CONFIG_KEY, JSON.stringify({ ...current, ...config }));
+  localStorage.setItem(TTS_CONFIG_KEY, JSON.stringify(encryptConfigSync({ ...current, ...config })));
 }
 
 export function getTTSStatus() {

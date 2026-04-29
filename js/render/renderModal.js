@@ -456,7 +456,11 @@ export function renderModal() {
     content.innerHTML = modalShell(
       '⚙️ 设置',
       `<div class="flex gap-1 mb-4 overflow-x-auto pb-1 border-b border-line">${tabBtns}</div>` +
-      `<div id="settingsTabContent">${tabContent}</div>`,
+      `<div id="settingsTabContent">${tabContent}</div>` +
+      `<div class="mt-4 pt-3 border-t border-line flex items-center justify-between">
+        <span class="text-[11px] text-gray-500">首次使用？</span>
+        <button id="btnResetOnboarding" class="text-[11px] text-accent hover:text-accent-hover transition">重新播放新手引导</button>
+      </div>`,
       '保存配置'
     );
     setTimeout(() => {

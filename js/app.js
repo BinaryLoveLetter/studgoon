@@ -12,6 +12,10 @@ import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleA
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
+import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF } from './handlers/handlersComic.js';
+import { migrateUnencryptedStorage } from './utils/crypto.js';
+import { setupGlobalErrorHandler } from './utils/errorHandler.js';
+import { startOnboarding, resetOnboarding } from './utils/onboarding.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -21,11 +25,14 @@ export function render() {
 }
 
 export function init() {
+  setupGlobalErrorHandler();
+  migrateUnencryptedStorage().catch(() => {});
   setOnChange(render);
   bindGlobalEvents();
   bindShortcuts();
   restoreWorkflowFromProject();
   render();
+  setTimeout(() => startOnboarding(), 800);
 }
 
 function bindGlobalEvents() {
@@ -308,8 +315,25 @@ const CLICK_HANDLERS = {
   '.bible-del-item': handleBibleDelItemClick,
   '.bible-add-item': handleBibleAddItemClick,
 
+  // Comic editor handlers
+  '#btnComicAddPage': handleComicAddPage,
+  '#btnComicAddPageEmpty': handleComicAddPage,
+  '#btnComicAutoLayout': handleComicAutoLayout,
+  '#btnComicAutoLayoutEmpty': handleComicAutoLayout,
+  '#btnComicPreview': handleComicPreview,
+  '#btnComicPreviewClose': handleComicPreviewClose,
+  '#btnComicExportPNG': handleComicExportPNG,
+  '#btnComicExportPDF': handleComicExportPDF,
+  '.comic-page-tab': handleComicSelectPage,
+  '[data-comic-panel-id]': handleComicSelectPanel,
+  '.comic-layout-btn': handleComicChangeLayout,
+  '#btnComicAddBubble': handleComicAddBubble,
+  '#btnComicDeletePanel': handleComicDeletePanel,
+  '.bubble-delete-btn': handleComicBubbleDelete,
+
   // Config / API handlers
   '#btnSettings': handleBtnSettings,
+  '#btnResetOnboarding': () => { resetOnboarding(); closeModal(); render(); },
   '.btn-submit-api': handleSubmitApi,
   '#btnScanModels': (e, target) => handleScanModels(),
 

@@ -7,6 +7,7 @@ import { getLlmStatus, saveLlmConfig, getLlmProviderInfo, generateCharacters, ge
 import { getTaskQueue, batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend, mockComposeVideo } from '../compose.js';
 import { closeAndToast, val, el, saveAllEditableFields, readProjectConfig, handleFileImport, readFileAsDataURL } from './handlersCommon.js';
+import { showLoading, hideLoading, renderProgressSteps } from '../render/skeleton.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -14,19 +15,20 @@ export function handleAutoRun(e, target) {
   const conceptInput = document.getElementById('conceptInput');
   const concept = conceptInput?.value?.trim();
 
-  // Workflow mode: start from concept and generate logline.
   if (conceptInput) {
     if (!concept) { showToast('请输入故事概念', false); return; }
     const config = readProjectConfig();
     config.concept = concept;
     setProjectConfig(config);
-    showToast('💡 AI 正在优化你的故事概念…（约10秒）');
+    showLoading('💡 AI 正在优化你的故事概念…');
     generateLogline(concept, config).then(result => {
+      hideLoading();
       setLoglineResult(result);
       setWorkflowStep(0);
       renderAll();
       showToast('✓ 概念优化完成，请复审后确认进入下一步');
     }).catch(err => {
+      hideLoading();
       renderAll();
       showToast(err.message || '概念优化失败', false);
     });
@@ -71,12 +73,14 @@ export function handleGenerateLogline(e, target) {
   const config = readProjectConfig();
   config.concept = concept;
   setProjectConfig(config);
-  showToast('💡 AI 正在优化你的故事概念…（约10秒）');
+  showLoading('💡 AI 正在优化你的故事概念…');
   generateLogline(concept, config).then(result => {
+    hideLoading();
     setLoglineResult(result);
     renderAll();
     showToast('✓ 概念优化完成');
   }).catch(err => {
+    hideLoading();
     showToast(err.message || '生成失败', false);
   });
 }
@@ -88,12 +92,14 @@ export function handleApproveLogline(e, target) {
   if (!s.loglineResult) { showToast('请先完成概念优化', false); return; }
   setWorkflowStep(1);
   const config = getProjectConfig();
-  showToast('📝 AI 正在创作剧本…（约15秒）');
+  showLoading('📝 AI 正在创作剧本…');
   generateScriptFromLogline(s.loglineResult.logline || '', s.loglineResult.concept || '', config).then(script => {
+    hideLoading();
     setScriptResult(script);
     renderAll();
     showToast('✓ 剧本创作完成，请复审');
   }).catch(err => {
+    hideLoading();
     showToast(err.message || '剧本创作失败', false);
   });
 }
@@ -103,12 +109,14 @@ export function handleGenerateScript(e, target) {
   const logline = s.loglineResult;
   if (!logline) { showToast('请先完成概念优化', false); return; }
   const config = getProjectConfig();
-  showToast('📝 AI 正在创作剧本…（约15秒）');
+  showLoading('📝 AI 正在创作剧本…');
   generateScriptFromLogline(logline.logline || '', logline.concept || '', config).then(script => {
+    hideLoading();
     setScriptResult(script);
     renderAll();
     showToast('✓ 剧本创作完成');
   }).catch(err => {
+    hideLoading();
     showToast(err.message || '剧本创作失败', false);
   });
 }
@@ -125,12 +133,14 @@ export function handleExtractAssets(e, target) {
   const logline = s.loglineResult;
   if (!logline) { showToast('请先完成步骤1', false); return; }
   const config = getProjectConfig();
-  showToast('👤 AI 正在设定角色与场景…（约15秒）');
+  showLoading('👤 AI 正在设定角色与场景…');
   extractAssets(logline.logline || '', logline.concept || '', config).then(assets => {
+    hideLoading();
     setExtractedAssets(assets);
     renderAll();
     showToast('✓ 角色场景设定完成');
   }).catch(err => {
+    hideLoading();
     showToast(err.message || '提取失败', false);
   });
 }
@@ -159,12 +169,14 @@ export function handleGenerateShots(e, target) {
   const assets = s.extractedAssets;
   if (!assets) { showToast('请先完成角色场景设定', false); return; }
   const config = getProjectConfig();
-  showToast('🎬 AI 正在生成分镜…（约20秒）');
+  showLoading('🎬 AI 正在生成分镜…');
   generateShotPrompts(assets, logline?.duration || config.duration || '60s', config).then(shots => {
+    hideLoading();
     setShotPrompts(shots);
     renderAll();
     showToast('✓ 分镜生成完成');
   }).catch(err => {
+    hideLoading();
     showToast(err.message || '生成失败', false);
   });
 }

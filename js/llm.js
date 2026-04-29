@@ -1,174 +1,14 @@
 import { RateLimiter, withRetry as _withRetry } from './utils.js';
+import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl } from './providers/llm.js';
+import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
+import { BEHAVIOR_CONSTITUTION, buildSystemPrompt, budgetContent } from './prompts/index.js';
+import { buildCritiquePrompt, buildRevisionPrompt, buildStyleConsistencyPrompt, parseCritiqueResult, parseStyleConsistencyResult, getCritiqueConfig } from './ai/selfCritique.js';
+
+export { getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl };
 
 const LLM_CONFIG_KEY = 'studgoon_llm_config';
 
 const _llmLimiter = new RateLimiter({ maxConcurrent: 3, minInterval: 500 });
-
-const BEHAVIOR_CONSTITUTION = `
-## 行为宪法（强制遵守，不可违反）
-
-执行规则：
-1. 不准添加用户没要求的功能或场景
-2. 不准假装质检通过——没检查就说没检查，不能编造检查结果
-3. 先读再生成——必须基于用户提供的概念/参数，不准凭空编造
-4. 不准过度包装——不要给烂剧本贴金，烂就是烂
-5. 不准省略必填字段——每个输出字段都必须有实质内容，不能写"暂无"
-6. 不准在失败时假装成功——生成失败就报错，不能返回空数组当成功
-
-质量规则：
-7. 不准用AI味语言——书面语对白、套话结构、空洞修辞一律禁止
-8. 不准写水戏——每场戏必须推进剧情，答不出"推进了什么"就是废戏
-9. 不准写无钩子结尾——结尾没有钩子等于谋杀观众留存
-10. 不准角色同质化——遮住名字分不出谁说的台词必须重写
-
-安全规则：
-11. 不准触碰内容禁区——政治敏感/宗教极端/种族歧视/未成年人不当/暴力色情超尺度
-12. 不准编造真实人物——涉及真实人物必须正面或中性
-13. 不准抄袭已有作品——可以借鉴模式，不能照搬情节
-
-当不确定时：
-- 宁可保守，不要冒险
-- 宁可简短，不要注水
-- 宁可承认做不到，不要假装做到了
-`;
-
-const PROMPT_SECTIONS = {};
-
-export function registerPromptSection(id, section) {
-  PROMPT_SECTIONS[id] = {
-    id,
-    content: section.content || '',
-    zone: section.zone || 'dynamic',
-    priority: section.priority || 50,
-    condition: section.condition || null,
-  };
-}
-
-export function buildSystemPrompt(staticSections, dynamicSections, context = {}) {
-  const allIds = [...staticSections, ...dynamicSections];
-  const parts = [];
-  for (const id of allIds) {
-    const section = PROMPT_SECTIONS[id];
-    if (!section) continue;
-    if (section.condition && !section.condition(context)) continue;
-    parts.push(section.content);
-  }
-  return parts.filter(p => p.trim()).join('\n\n');
-}
-
-registerPromptSection('constitution', { content: BEHAVIOR_CONSTITUTION.trim(), zone: 'static', priority: 0 });
-registerPromptSection('dialogue_style', {
-  content: `台词铁律：
-1. 必须能直接读出来不别嘴——书面语对白一律禁止
-2. 角色说话方式必须有辨识度——遮住角色名，能分辨是谁说的
-3. 情绪表达用体感描述（"胃里翻了一下"）而非知识性描述（"感到非常震惊"）
-4. 禁止AI味台词：不能用"首先…其次…最后"、"综上所述"、"值得注意的是"、"说白了"、"这意味着"、"本质上"、"不可否认"
-5. 禁止空洞词：不能用"赋能"、"抓手"、"打造闭环"
-6. 禁止教科书开头：不能用"在当今…的时代"`,
-  zone: 'static',
-  priority: 10,
-});
-registerPromptSection('hook_rules', {
-  content: `钩子位置铁律：
-- 开场前10秒：必须有开场钩子（悬念/冲突/反转），不能铺背景超过10秒
-- 中段：每2-3分钟至少一个中段卡点
-- 结尾前15秒：必须有集末钩子——这是命
-- 最后一帧：定格在表情/物件/画面——无台词冲击
-- 连续两集不能用同类型钩子
-- 钩子必须从剧情因果中自然产生，不能为设悬念而设`,
-  zone: 'static',
-  priority: 11,
-});
-registerPromptSection('storyboard_constraints', {
-  content: `分镜约束：
-1. 单个镜头时长 ≤ 15秒，超过必须拆分
-2. 景别不能连续3个以上相同
-3. 不能连续3个静态镜头
-4. 高潮戏镜头必须用特写+手持晃动强化情绪
-5. 角色视觉特征跨镜头必须一致`,
-  zone: 'static',
-  priority: 12,
-});
-
-export function budgetContent(content, budget, options = {}) {
-  const { preserveStructure = true, marker = '…[已截断]' } = options;
-  if (!content || content.length <= budget) return content;
-
-  if (!preserveStructure) {
-    return content.slice(0, budget - marker.length) + marker;
-  }
-
-  const str = String(content);
-  if (str.length <= budget) return str;
-
-  const json = tryParseJson(str);
-  if (json) {
-    return budgetJson(json, budget, marker);
-  }
-
-  const lastParagraph = str.lastIndexOf('\n\n', budget);
-  if (lastParagraph > budget * 0.5) {
-    return str.slice(0, lastParagraph) + '\n' + marker;
-  }
-
-  const lastSentence = Math.max(
-    str.lastIndexOf('。', budget),
-    str.lastIndexOf('！', budget),
-    str.lastIndexOf('？', budget),
-    str.lastIndexOf('.', budget),
-  );
-  if (lastSentence > budget * 0.5) {
-    return str.slice(0, lastSentence + 1) + marker;
-  }
-
-  return str.slice(0, budget - marker.length) + marker;
-}
-
-function tryParseJson(str) {
-  try {
-    return JSON.parse(str);
-  } catch {
-    return null;
-  }
-}
-
-function budgetJson(obj, budget, marker) {
-  const full = JSON.stringify(obj, null, 2);
-  if (full.length <= budget) return full;
-
-  if (Array.isArray(obj)) {
-    let result = '[\n';
-    for (let i = 0; i < obj.length; i++) {
-      const item = JSON.stringify(obj[i], null, 2);
-      const candidate = result + item + (i < obj.length - 1 ? ',' : '') + '\n]';
-      if (candidate.length > budget - marker.length - 20) {
-        result += marker + `\n/* 共${obj.length}项，已保留前${i}项 */\n]`;
-        break;
-      }
-      result += item + (i < obj.length - 1 ? ',\n' : '\n');
-    }
-    if (!result.includes(marker)) result += ']';
-    return result;
-  }
-
-  if (typeof obj === 'object' && obj !== null) {
-    const keys = Object.keys(obj);
-    const kept = {};
-    let approxLen = 2;
-    for (const key of keys) {
-      const val = JSON.stringify(obj[key], null, 2);
-      if (approxLen + val.length + key.length + 4 > budget - marker.length - 20) {
-        kept[key] = marker;
-        break;
-      }
-      kept[key] = obj[key];
-      approxLen += val.length + key.length + 4;
-    }
-    return JSON.stringify(kept, null, 2);
-  }
-
-  return String(obj).slice(0, budget - marker.length) + marker;
-}
 
 const WORKFLOWS = {};
 
@@ -222,6 +62,75 @@ export async function runWorkflow(workflowId, input, config = {}, onProgress) {
 
   if (onProgress) onProgress('done', '✓ 工作流完成', 100);
   return results;
+}
+
+export async function generateWithCritique(messages, contentType = 'script', options = {}) {
+  const config = getCritiqueConfig();
+  const maxRounds = options.maxCritiqueRounds ?? config.maxRounds;
+
+  const initialResult = await chatCompletion(messages, options);
+  let content = initialResult.content;
+
+  if (!content) return { content: '', critiqueHistory: [], passed: false };
+
+  const critiqueHistory = [];
+
+  for (let round = 1; round <= maxRounds; round++) {
+    const critiqueMessages = [
+      { role: 'system', content: buildCritiquePrompt(content, contentType) },
+      { role: 'user', content: '请对以上内容进行评审打分。' },
+    ];
+    const critiqueResp = await chatCompletion(critiqueMessages, { temperature: 0.3, maxTokens: 2048 });
+    const critiqueResult = parseCritiqueResult(critiqueResp.content);
+
+    critiqueHistory.push({
+      round,
+      score: critiqueResult?.average ?? null,
+      passed: critiqueResult?.passes ?? false,
+      critiques: critiqueResult?.critiques || [],
+    });
+
+    if (!critiqueResult || critiqueResult.passes) break;
+
+    const revisionMessages = [
+      ...messages.slice(0, -1),
+      { role: 'assistant', content },
+      { role: 'user', content: buildRevisionPrompt(content, critiqueResult) },
+    ];
+    const revisionResp = await chatCompletion(revisionMessages, options);
+    if (revisionResp.content) {
+      content = revisionResp.content;
+    }
+  }
+
+  return {
+    content,
+    critiqueHistory,
+    passed: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].passed : true,
+    finalScore: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].score : null,
+  };
+}
+
+export async function checkStyleConsistency(panels) {
+  if (!panels || panels.length < 2) return { consistent: true, issues: [], fixes: [] };
+
+  const llmConfig = getLlmConfig();
+  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+    return { consistent: true, issues: [], fixes: [] };
+  }
+
+  const messages = [
+    { role: 'system', content: buildStyleConsistencyPrompt(panels) },
+    { role: 'user', content: '请检查以上分镜的风格一致性。' },
+  ];
+
+  try {
+    const resp = await chatCompletion(messages, { temperature: 0.2, maxTokens: 2048 });
+    const result = parseStyleConsistencyResult(resp.content);
+    return result || { consistent: true, issues: [], fixes: [] };
+  } catch {
+    return { consistent: true, issues: [], fixes: [] };
+  }
 }
 
 registerWorkflow('quick_short', {
@@ -296,88 +205,11 @@ registerWorkflow('script_with_qa', {
   ],
 });
 
-const LLM_PROVIDERS = {
-  deepseek: {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    icon: '🔮',
-    description: 'DeepSeek 大模型，性价比极高',
-    baseUrl: 'https://api.deepseek.com',
-    detectUrl: (url) => /deepseek/i.test(url),
-    models: ['deepseek-chat', 'deepseek-reasoner'],
-    defaultModel: 'deepseek-chat',
-    chatEndpoint: '/v1/chat/completions',
-  },
-  glm: {
-    id: 'glm',
-    name: '智谱 GLM',
-    icon: '🧠',
-    description: '智谱 AI GLM-4 系列',
-    baseUrl: 'https://open.bigmodel.cn/api/paas',
-    detectUrl: (url) => /bigmodel|zhipu|glm/i.test(url),
-    models: ['glm-4-flash', 'glm-4-plus', 'glm-4-air', 'glm-4-long'],
-    defaultModel: 'glm-4-flash',
-    chatEndpoint: '/v4/chat/completions',
-  },
-  qwen: {
-    id: 'qwen',
-    name: '通义千问',
-    icon: '☁️',
-    description: '阿里云通义千问大模型',
-    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode',
-    detectUrl: (url) => /dashscope|qwen|aliyun/i.test(url),
-    models: ['qwen-turbo', 'qwen-plus', 'qwen-max', 'qwen-long'],
-    defaultModel: 'qwen-turbo',
-    chatEndpoint: '/v1/chat/completions',
-  },
-  moonshot: {
-    id: 'moonshot',
-    name: 'Moonshot',
-    icon: '🌙',
-    description: 'Kimi 大模型，长文本能力强',
-    baseUrl: 'https://api.moonshot.cn',
-    detectUrl: (url) => /moonshot|kimi/i.test(url),
-    models: ['moonshot-v1-8k', 'moonshot-v1-32k', 'moonshot-v1-128k'],
-    defaultModel: 'moonshot-v1-8k',
-    chatEndpoint: '/v1/chat/completions',
-  },
-  openai_compat: {
-    id: 'openai_compat',
-    name: 'OpenAI 兼容',
-    icon: '🤖',
-    description: '任何 OpenAI 兼容 API（Ollama/vLLM/LocalAI 等）',
-    baseUrl: 'https://api.openai.com',
-    detectUrl: () => false,
-    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-3.5-turbo'],
-    defaultModel: 'gpt-4o-mini',
-    chatEndpoint: '/v1/chat/completions',
-  },
-  minimax: {
-    id: 'minimax',
-    name: 'MiniMax',
-    icon: '🎯',
-    description: 'MiniMax 大模型（M2.7/Text-01），国内版 api.minimaxi.com，国际版 api.minimax.io',
-    baseUrl: 'https://api.minimaxi.com',
-    detectUrl: (url) => /minimax/i.test(url),
-    models: ['MiniMax-M2.7', 'MiniMax-M2.5', 'MiniMax-Text-01', 'abab6.5s-chat'],
-    defaultModel: 'MiniMax-M2.7',
-    chatEndpoint: '/v1/chat/completions',
-  },
-};
-
-function detectLlmProvider(url) {
-  if (!url) return null;
-  for (const key of Object.keys(LLM_PROVIDERS)) {
-    if (LLM_PROVIDERS[key].detectUrl(url)) return LLM_PROVIDERS[key];
-  }
-  return LLM_PROVIDERS.openai_compat;
-}
-
 export function getLlmConfig() {
   const raw = localStorage.getItem(LLM_CONFIG_KEY);
   let localConfig = {};
   if (raw) {
-    try { localConfig = JSON.parse(raw); } catch (e) { /* ignore */ }
+    try { localConfig = decryptConfigSync(JSON.parse(raw)); } catch (e) { /* ignore */ }
   }
   const provider = localConfig.provider || import.meta.env.VITE_LLM_PROVIDER || 'deepseek';
   const detected = detectLlmProvider(localConfig.apiUrl);
@@ -398,7 +230,7 @@ export function getLlmConfig() {
 }
 
 export function saveLlmConfig(config) {
-  localStorage.setItem(LLM_CONFIG_KEY, JSON.stringify(config));
+  localStorage.setItem(LLM_CONFIG_KEY, JSON.stringify(encryptConfigSync(config)));
 }
 
 export function getLlmStatus() {
@@ -416,18 +248,6 @@ export function getLlmStatus() {
     isReady: !!config.apiKey && !!config.apiUrl,
     model: config.model || providerInfo.defaultModel,
   };
-}
-
-export function getAllLlmProviders() {
-  return Object.values(LLM_PROVIDERS);
-}
-
-export function getLlmProviderInfo(providerId) {
-  return LLM_PROVIDERS[providerId] || LLM_PROVIDERS.openai_compat;
-}
-
-export function detectLlmProviderFromUrl(url) {
-  return detectLlmProvider(url);
 }
 
 function stripLlmContent(content) {

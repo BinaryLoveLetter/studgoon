@@ -63,6 +63,27 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('jspdf')) return 'vendor-jspdf';
+            if (id.includes('html2canvas')) return 'vendor-html2canvas';
+            if (id.includes('purify') || id.includes('dompurify')) return 'vendor-purify';
+            if (id.includes('bcryptjs')) return 'vendor-bcrypt';
+            if (id.includes('jsonwebtoken')) return 'vendor-jwt';
+            if (id.includes('stripe')) return 'vendor-stripe';
+            return 'vendor';
+          }
+          if (id.includes('/js/llm.js')) return 'app-llm';
+          if (id.includes('/js/compose.js')) return 'app-compose';
+          if (id.includes('/js/automation.js')) return 'app-automation';
+          if (id.includes('/js/comic/')) return 'app-comic';
+          if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
+          if (id.includes('/js/ai/')) return 'app-ai';
+        },
+      },
+    },
   },
   envPrefix: 'VITE_',
 });

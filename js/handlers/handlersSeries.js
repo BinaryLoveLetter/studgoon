@@ -2,6 +2,7 @@ import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setSto
 import { renderSeriesView, renderAll } from '../render.js';
 import { showToast, escapeHtml } from '../utils.js';
 import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes, generateStoryboardFromScene } from '../llm.js';
+import { showLoading, hideLoading } from '../render/skeleton.js';
 
 const GENRE_DEFAULTS = {
   '悬疑': { style: '暗黑电影感', mood: '悬疑烧脑', charCount: 4 },
@@ -47,6 +48,7 @@ async function handleGenBible(isRegen = false) {
   const btn = document.getElementById('btnGenBible') || document.getElementById('btnRegenBible');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 生成中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast('📖 正在生成故事圣经...');
+  showLoading('📖 正在生成故事圣经…');
   try {
     const bible = await generateStoryBible(concept, {
       genre,
@@ -72,6 +74,7 @@ async function handleGenBible(isRegen = false) {
     console.error('Story bible error:', err);
     showToast('❌ 故事圣经生成失败: ' + err.message, false);
   } finally {
+    hideLoading();
     s.generatingLock = false;
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '📖 生成故事圣经'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
@@ -90,6 +93,7 @@ async function handleGenArcPlan(isRegen = false) {
   const btn = document.getElementById('btnGenArcPlan') || document.getElementById('btnRegenArcPlan');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 规划中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast('🗺️ 正在规划剧情弧线...');
+  showLoading('🗺️ 正在规划剧情弧线…');
   try {
     const plan = await generateArcPlan(bible, { totalEpisodes: totalEps, genre });
     setArcPlan(plan);
@@ -99,6 +103,7 @@ async function handleGenArcPlan(isRegen = false) {
     console.error('Arc plan error:', err);
     showToast('❌ 弧线规划失败: ' + err.message, false);
   } finally {
+    hideLoading();
     s.generatingLock = false;
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🗺️ 规划弧线'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
@@ -120,6 +125,7 @@ async function handleGenSingleEpisode() {
   const btn = document.getElementById('btnGenSingleEp');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 生成中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast(`🎬 正在生成第 ${epNum} 集...`);
+  showLoading(`🎬 正在生成第 ${epNum} 集…`);
   try {
     const episode = await generateEpisode(bible, arcPlan, eps, epNum, {
       ...cfg,
@@ -144,6 +150,7 @@ async function handleGenSingleEpisode() {
     console.error('Episode gen error:', err);
     showToast('❌ 生成失败: ' + err.message, false);
   } finally {
+    hideLoading();
     s.generatingLock = false;
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🎬 生成一集'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }

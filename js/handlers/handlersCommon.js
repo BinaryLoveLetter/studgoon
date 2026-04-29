@@ -3,6 +3,7 @@ import { renderAll, renderAssetView } from '../render.js';
 import { showToast, escapeHtml } from '../utils.js';
 import { scanModels } from '../api.js';
 import { importData, saveData } from '../data.js';
+import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -97,6 +98,15 @@ export function handleDelegatedInput(e) {
       renderAssetView();
     }
   }
+  if (e.target.classList.contains('bubble-text-input')) {
+    handleComicBubbleTextChange(e, e.target);
+  }
+  if (e.target.id === 'comicPanelDesc') {
+    handleComicPanelDescChange(e, e.target);
+  }
+  if (e.target.id === 'comicPanelPrompt') {
+    handleComicPanelPromptChange(e, e.target);
+  }
 }
 
 export function handleDelegatedChange(e) {
@@ -115,6 +125,24 @@ export function handleDelegatedChange(e) {
       renderAll();
       showToast('文件已替换');
     });
+  }
+  if (e.target.id === 'comicFontSelect') {
+    handleComicChangeFont(e, e.target);
+  }
+  if (e.target.id === 'comicBorderWidth') {
+    handleComicChangeBorder(e, e.target);
+  }
+  if (e.target.id === 'comicGap') {
+    handleComicChangeGap(e, e.target);
+  }
+  if (e.target.classList.contains('bubble-type-select')) {
+    handleComicBubbleTypeChange(e, e.target);
+  }
+  if (e.target.classList.contains('bubble-char-select')) {
+    handleComicBubbleCharChange(e, e.target);
+  }
+  if (e.target.classList.contains('bubble-pos-select')) {
+    handleComicBubblePosChange(e, e.target);
   }
 }
 

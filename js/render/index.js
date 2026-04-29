@@ -7,3 +7,4 @@ export { renderSeriesView } from './renderSeries.js';
 export { renderWorkflowView } from './renderWorkflow.js';
 export { renderModal } from './renderModal.js';
 export { renderAuditPanel } from './renderAudit.js';
+export { renderComicView } from '../comic/comicEditor.js';

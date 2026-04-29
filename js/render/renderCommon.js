@@ -7,6 +7,7 @@ import { renderTemplateView } from './renderTemplates.js';
 import { renderSeriesView } from './renderSeries.js';
 import { renderWorkflowView } from './renderWorkflow.js';
 import { renderModal } from './renderModal.js';
+import { renderComicView } from '../comic/comicEditor.js';
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
@@ -76,6 +77,7 @@ export function renderAll() {
     if (promptMobile) promptMobile.style.display = 'none';
     if (view === 'scripts') renderScriptView();
     else if (view === 'storyboards') renderStoryboardView();
+    else if (view === 'comic') renderComicView();
     else if (view === 'templates') renderTemplateView();
     else if (view === 'series') renderSeriesView();
     else if (view === 'workflow') renderWorkflowView();
@@ -152,3 +154,4 @@ function emptyState({ icon, title, desc, actions = [] }) {
 }
 
 export { $, $$, modalShell, inputField, gridRow, emptyState };
+export { renderSkeleton, renderLoadingOverlay, renderInlineLoading, renderProgressSteps, showLoading, hideLoading } from './skeleton.js';
