@@ -190,7 +190,7 @@ export async function migrateFromLocalStorage() {
       try {
         const global = JSON.parse(globalRaw);
         await dbPut(STORES.projects, {
-          id: '__global__',
+          id: '__studgoon_global__',
           promptTemplates: global.promptTemplates || [],
           updatedAt: Date.now(),
         });

@@ -2,6 +2,7 @@ import { RateLimiter, withRetry as _withRetry } from './utils.js';
 import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl } from './providers/llm.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 import { BEHAVIOR_CONSTITUTION, buildSystemPrompt, budgetContent } from './prompts/index.js';
+import { buildCritiquePrompt, buildRevisionPrompt, buildStyleConsistencyPrompt, parseCritiqueResult, parseStyleConsistencyResult, getCritiqueConfig } from './ai/selfCritique.js';
 
 export { getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl };
 
@@ -61,6 +62,75 @@ export async function runWorkflow(workflowId, input, config = {}, onProgress) {
 
   if (onProgress) onProgress('done', '✓ 工作流完成', 100);
   return results;
+}
+
+export async function generateWithCritique(messages, contentType = 'script', options = {}) {
+  const config = getCritiqueConfig();
+  const maxRounds = options.maxCritiqueRounds ?? config.maxRounds;
+
+  const initialResult = await chatCompletion(messages, options);
+  let content = initialResult.content;
+
+  if (!content) return { content: '', critiqueHistory: [], passed: false };
+
+  const critiqueHistory = [];
+
+  for (let round = 1; round <= maxRounds; round++) {
+    const critiqueMessages = [
+      { role: 'system', content: buildCritiquePrompt(content, contentType) },
+      { role: 'user', content: '请对以上内容进行评审打分。' },
+    ];
+    const critiqueResp = await chatCompletion(critiqueMessages, { temperature: 0.3, maxTokens: 2048 });
+    const critiqueResult = parseCritiqueResult(critiqueResp.content);
+
+    critiqueHistory.push({
+      round,
+      score: critiqueResult?.average ?? null,
+      passed: critiqueResult?.passes ?? false,
+      critiques: critiqueResult?.critiques || [],
+    });
+
+    if (!critiqueResult || critiqueResult.passes) break;
+
+    const revisionMessages = [
+      ...messages.slice(0, -1),
+      { role: 'assistant', content },
+      { role: 'user', content: buildRevisionPrompt(content, critiqueResult) },
+    ];
+    const revisionResp = await chatCompletion(revisionMessages, options);
+    if (revisionResp.content) {
+      content = revisionResp.content;
+    }
+  }
+
+  return {
+    content,
+    critiqueHistory,
+    passed: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].passed : true,
+    finalScore: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].score : null,
+  };
+}
+
+export async function checkStyleConsistency(panels) {
+  if (!panels || panels.length < 2) return { consistent: true, issues: [], fixes: [] };
+
+  const llmConfig = getLlmConfig();
+  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+    return { consistent: true, issues: [], fixes: [] };
+  }
+
+  const messages = [
+    { role: 'system', content: buildStyleConsistencyPrompt(panels) },
+    { role: 'user', content: '请检查以上分镜的风格一致性。' },
+  ];
+
+  try {
+    const resp = await chatCompletion(messages, { temperature: 0.2, maxTokens: 2048 });
+    const result = parseStyleConsistencyResult(resp.content);
+    return result || { consistent: true, issues: [], fixes: [] };
+  } catch {
+    return { consistent: true, issues: [], fixes: [] };
+  }
 }
 
 registerWorkflow('quick_short', {

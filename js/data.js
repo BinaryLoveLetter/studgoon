@@ -6,6 +6,7 @@ const COMPRESS_THRESHOLD = 512 * 1024;
 const DATA_VERSION = 2;
 const VERSION_KEY = 'studgoon_data_version';
 const IDB_MIGRATED_KEY = 'studgoon_idb_migrated';
+const IDB_GLOBAL_ID = '__studgoon_global__';
 
 const DEFAULT_PROMPT_TEMPLATES = [
   {
@@ -398,7 +399,7 @@ export async function initStorage() {
         await dbPut('projects', proj);
       }
       await dbPut('projects', {
-        id: '__global__',
+        id: IDB_GLOBAL_ID,
         promptTemplates: lsData.promptTemplates,
         dataVersion: DATA_VERSION,
         updatedAt: Date.now(),
@@ -437,12 +438,14 @@ async function persistToIndexedDB(data) {
       await dbPut('projects', proj);
     }
     await dbPut('projects', {
-      id: '__global__',
+      id: IDB_GLOBAL_ID,
       promptTemplates: data.promptTemplates,
       dataVersion: DATA_VERSION,
       updatedAt: Date.now(),
     });
-  } catch {}
+  } catch (e) {
+    console.error('IndexedDB persist failed:', e);
+  }
 }
 
 export function saveProject(proj) {
@@ -455,7 +458,9 @@ async function persistProjectToIndexedDB(proj) {
   try {
     const { dbPut } = await import('./store/indexedDB.js');
     await dbPut('projects', proj);
-  } catch {}
+  } catch (e) {
+    console.error('IndexedDB project persist failed:', e);
+  }
 }
 
 export function updateProjectIndex(proj) {
@@ -482,15 +487,17 @@ async function deleteFromIndexedDB(projId) {
   try {
     const { dbDelete } = await import('./store/indexedDB.js');
     await dbDelete('projects', projId);
-  } catch {}
+  } catch (e) {
+    console.error('IndexedDB delete failed:', e);
+  }
 }
 
 export async function recoverFromIndexedDB() {
   try {
     const { dbGetAll, dbGet } = await import('./store/indexedDB.js');
     const allItems = await dbGetAll('projects');
-    const projects = allItems.filter(p => p.id !== '__global__');
-    const globalItem = await dbGet('projects', '__global__');
+    const projects = allItems.filter(p => p.id !== IDB_GLOBAL_ID);
+    const globalItem = await dbGet('projects', IDB_GLOBAL_ID);
 
     if (projects.length === 0) return null;
 

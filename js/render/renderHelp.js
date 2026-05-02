@@ -273,8 +273,8 @@ function renderConfigHelp() {
             <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-emerald-400">🖥️ ComfyUI/SD</span> — RunningHub、本地 ComfyUI、自建 SD 服务统一配置</div>
             <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-blue-400">🧠 LLM 大模型</span> — DeepSeek、OpenAI、GLM、Qwen 等大模型 API 配置</div>
             <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-purple-400">🖼️ 生图 API</span> — 图像生成供应商状态查看（使用 ComfyUI/SD 标签页配置）</div>
-            <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-orange-400">🎬 视频 API</span> — Runway、可灵、Sora、Pika 等视频生成 API 配置</div>
-            <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-pink-400">🎙️ 配音 API</span> — ElevenLabs、Fish Audio、讯飞、Edge TTS 等语音合成配置</div>
+            <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-orange-400">🎬 视频 API</span> — Runway、可灵、Seedance、Pika(实验性) 等视频生成 API 配置</div>
+            <div class="p-2 rounded bg-bg-700/50 text-[11px]"><span class="text-pink-400">🎙️ 配音 API</span> — ElevenLabs、Fish Audio、讯飞、Azure、CosyVoice 等语音合成配置</div>
           </div>
         </div>
         <div class="p-2.5 rounded-lg bg-bg-900/60 border border-line/30">
