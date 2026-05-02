@@ -163,28 +163,41 @@ export async function migrateFromLocalStorage() {
   const db = await openDB();
   const migrated = {};
 
-  const LS_KEY_MAP = {
-    'studgoon_projects': STORES.projects,
-  };
+  const PROJECT_PREFIX = 'studgoon_project_';
+  const INDEX_KEY = 'studgoon_projects_index';
+  const GLOBAL_KEY = 'studgoon_global';
 
-  for (const [lsKey, storeName] of Object.entries(LS_KEY_MAP)) {
-    const raw = localStorage.getItem(lsKey);
-    if (!raw) continue;
-    try {
-      const data = JSON.parse(raw);
-      if (Array.isArray(data)) {
-        for (const item of data) {
-          if (item.id) {
-            await dbPut(storeName, item);
-          }
-        }
-        migrated[lsKey] = data.length;
-      } else if (data.id) {
-        await dbPut(storeName, data);
-        migrated[lsKey] = 1;
+  const indexRaw = localStorage.getItem(INDEX_KEY);
+  if (!indexRaw) return migrated;
+
+  try {
+    const index = JSON.parse(indexRaw);
+    let count = 0;
+    for (const entry of index) {
+      const projRaw = localStorage.getItem(PROJECT_PREFIX + entry.id);
+      if (projRaw) {
+        try {
+          const proj = JSON.parse(projRaw);
+          await dbPut(STORES.projects, proj);
+          count++;
+        } catch {}
       }
-    } catch {}
-  }
+    }
+    migrated['projects'] = count;
+
+    const globalRaw = localStorage.getItem(GLOBAL_KEY);
+    if (globalRaw) {
+      try {
+        const global = JSON.parse(globalRaw);
+        await dbPut(STORES.projects, {
+          id: '__global__',
+          promptTemplates: global.promptTemplates || [],
+          updatedAt: Date.now(),
+        });
+        migrated['global'] = 1;
+      } catch {}
+    }
+  } catch {}
 
   return migrated;
 }

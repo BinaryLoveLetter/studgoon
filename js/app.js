@@ -1,7 +1,7 @@
 import { getState, setView, openModal, closeModal, openConfirmModal, deleteProject, getData, getCurrentProject, setOnChange, setWorkflowStep, restoreWorkflowFromProject, forcePersist } from './state.js';
 import { renderAll } from './render.js';
 import { showToast, copyText, registerShortcut, initLazyImages } from './utils.js';
-import { exportData } from './data.js';
+import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
@@ -27,6 +27,7 @@ export function render() {
 export function init() {
   setupGlobalErrorHandler();
   migrateUnencryptedStorage().catch(() => {});
+  initStorage().catch(() => {});
   setOnChange(render);
   bindGlobalEvents();
   bindShortcuts();

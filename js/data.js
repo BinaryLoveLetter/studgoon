@@ -5,6 +5,7 @@ const LEGACY_KEY = 'studgoon_data';
 const COMPRESS_THRESHOLD = 512 * 1024;
 const DATA_VERSION = 2;
 const VERSION_KEY = 'studgoon_data_version';
+const IDB_MIGRATED_KEY = 'studgoon_idb_migrated';
 
 const DEFAULT_PROMPT_TEMPLATES = [
   {
@@ -171,7 +172,6 @@ const DEFAULT_PROJECT = {
   ]
 };
 
-// TODO: Phase 2 — 接入 IndexedDB 后启用压缩，解决 localStorage 5MB 限制
 async function compressValue(value) {
   const json = JSON.stringify(value);
   if (json.length < COMPRESS_THRESHOLD) return json;
@@ -326,7 +326,7 @@ function migrateLegacyData() {
   }
 }
 
-export function loadData() {
+function loadFromLocalStorage() {
   if (!safeGetItem(INDEX_KEY)) {
     const migrated = migrateLegacyData();
     if (!migrated) {
@@ -383,6 +383,34 @@ export function loadData() {
   return data;
 }
 
+export function loadData() {
+  return loadFromLocalStorage();
+}
+
+export async function initStorage() {
+  try {
+    const { dbPut, dbGetAll, dbGet } = await import('./store/indexedDB.js');
+    const migrated = safeGetItem(IDB_MIGRATED_KEY);
+
+    if (!migrated) {
+      const lsData = loadFromLocalStorage();
+      for (const proj of lsData.projects) {
+        await dbPut('projects', proj);
+      }
+      await dbPut('projects', {
+        id: '__global__',
+        promptTemplates: lsData.promptTemplates,
+        dataVersion: DATA_VERSION,
+        updatedAt: Date.now(),
+      });
+      safeSetItem(IDB_MIGRATED_KEY, '1');
+      console.log('IndexedDB migration completed:', lsData.projects.length, 'projects');
+    }
+  } catch (e) {
+    console.warn('IndexedDB init failed, using localStorage only:', e);
+  }
+}
+
 export function saveData(data) {
   try {
     const index = data.projects.map(p => ({ id: p.id, name: p.name, desc: p.desc || '', createdAt: p.createdAt }));
@@ -395,14 +423,39 @@ export function saveData(data) {
     const global = { promptTemplates: data.promptTemplates || [] };
     safeSetItem(GLOBAL_KEY, JSON.stringify(global));
     safeSetItem(VERSION_KEY, String(DATA_VERSION));
+
+    persistToIndexedDB(data).catch(() => {});
   } catch (e) {
     console.error('Failed to save data:', e);
   }
 }
 
+async function persistToIndexedDB(data) {
+  try {
+    const { dbPut } = await import('./store/indexedDB.js');
+    for (const proj of data.projects) {
+      await dbPut('projects', proj);
+    }
+    await dbPut('projects', {
+      id: '__global__',
+      promptTemplates: data.promptTemplates,
+      dataVersion: DATA_VERSION,
+      updatedAt: Date.now(),
+    });
+  } catch {}
+}
+
 export function saveProject(proj) {
   ensureProjectFields(proj);
   safeSetItem(PROJECT_PREFIX + proj.id, JSON.stringify(proj));
+  persistProjectToIndexedDB(proj).catch(() => {});
+}
+
+async function persistProjectToIndexedDB(proj) {
+  try {
+    const { dbPut } = await import('./store/indexedDB.js');
+    await dbPut('projects', proj);
+  } catch {}
 }
 
 export function updateProjectIndex(proj) {
@@ -421,6 +474,42 @@ export function removeProjectData(projId) {
   if (indexRaw) {
     const index = JSON.parse(indexRaw).filter(e => e.id !== projId);
     safeSetItem(INDEX_KEY, JSON.stringify(index));
+  }
+  deleteFromIndexedDB(projId).catch(() => {});
+}
+
+async function deleteFromIndexedDB(projId) {
+  try {
+    const { dbDelete } = await import('./store/indexedDB.js');
+    await dbDelete('projects', projId);
+  } catch {}
+}
+
+export async function recoverFromIndexedDB() {
+  try {
+    const { dbGetAll, dbGet } = await import('./store/indexedDB.js');
+    const allItems = await dbGetAll('projects');
+    const projects = allItems.filter(p => p.id !== '__global__');
+    const globalItem = await dbGet('projects', '__global__');
+
+    if (projects.length === 0) return null;
+
+    const data = {
+      projects,
+      promptTemplates: globalItem?.promptTemplates || JSON.parse(JSON.stringify(DEFAULT_PROMPT_TEMPLATES)),
+    };
+
+    const index = projects.map(p => ({ id: p.id, name: p.name, desc: p.desc || '', createdAt: p.createdAt }));
+    safeSetItem(INDEX_KEY, JSON.stringify(index));
+    for (const proj of projects) {
+      ensureProjectFields(proj);
+      safeSetItem(PROJECT_PREFIX + proj.id, JSON.stringify(proj));
+    }
+    safeSetItem(GLOBAL_KEY, JSON.stringify({ promptTemplates: data.promptTemplates }));
+
+    return data;
+  } catch {
+    return null;
   }
 }
 
