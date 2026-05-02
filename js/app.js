@@ -10,7 +10,7 @@ import { toggleHelpPanel } from './render/renderHelp.js';
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
 import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
-import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
+import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
 import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF } from './handlers/handlersComic.js';
 import { migrateUnencryptedStorage } from './utils/crypto.js';
@@ -256,6 +256,8 @@ const CLICK_HANDLERS = {
   '.btn-batch-gen-storyboard': handleBatchGenStoryboard,
   '.char-ref-delete': handleCharRefImageDelete,
   '#btnExportChar': handleExportCharacter,
+  '#btnAICritique': handleAICritique,
+  '#btnStyleCheck': handleStyleCheck,
 
   // Script / storyboard handlers
   '#btnAddScript': handleScriptNew,

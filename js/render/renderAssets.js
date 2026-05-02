@@ -217,6 +217,17 @@ export function renderMainAssetContent() {
       <div class="mt-2">
         <textarea id="charAppearanceInput" rows="1" class="w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 resize-none focus:outline-none focus:border-accent" placeholder="角色外貌英文Prompt（如：1girl, long black hair, blue eyes, school uniform）">${escapeHtml(c.appearance || '')}</textarea>
       </div>
+      <div class="mt-2 flex gap-2">
+        <input id="charVoiceIdInput" class="flex-1 bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 focus:outline-none focus:border-accent" placeholder="音色ID（如：zh_female_1）" value="${escapeHtml(c.voiceId || '')}" />
+        <select id="charTtsProviderInput" class="bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 focus:outline-none focus:border-accent">
+          <option value="">默认</option>
+          <option value="elevenlabs" ${c.ttsProvider === 'elevenlabs' ? 'selected' : ''}>ElevenLabs</option>
+          <option value="fish_audio" ${c.ttsProvider === 'fish_audio' ? 'selected' : ''}>Fish Audio</option>
+          <option value="azure" ${c.ttsProvider === 'azure' ? 'selected' : ''}>Azure</option>
+          <option value="xfyun" ${c.ttsProvider === 'xfyun' ? 'selected' : ''}>讯飞</option>
+          <option value="cosyvoice" ${c.ttsProvider === 'cosyvoice' ? 'selected' : ''}>CosyVoice</option>
+        </select>
+      </div>
     </div>
 
     ${a ? renderAssetPreview(a) : emptyState({ icon: '🖼️', title: '暂无资产', desc: '为角色添加图片、视频等资产，管理提示词和生成参数', actions: [{ label: '+ 新建资产', id: 'btnNewAssetEmpty' }] })}

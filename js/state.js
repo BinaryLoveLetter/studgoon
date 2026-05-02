@@ -289,6 +289,8 @@ export function addCharacter(charData) {
     tags: charData.tags || [],
     referenceImages: charData.referenceImages || [],
     visualLocked: charData.visualLocked || false,
+    voiceId: charData.voiceId || '',
+    ttsProvider: charData.ttsProvider || '',
     assets: [],
   };
   proj.characters.push(newChar);

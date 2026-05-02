@@ -514,6 +514,10 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
           </button>
           <button id="btnWfRetryShots2" class="px-4 py-3 rounded-xl bg-bg-700 hover:bg-bg-600 text-gray-400 text-sm transition border border-line">🔄 重新分析</button>
         </div>
+        <div class="flex gap-2 mt-2">
+          <button id="btnAICritique" class="px-3 py-1.5 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 text-xs text-violet-400 transition">🤖 AI 自审评分</button>
+          <button id="btnStyleCheck" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-xs text-sky-400 transition">🎨 风格一致性检查</button>
+        </div>
       </div>
     `;
   }

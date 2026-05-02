@@ -175,6 +175,18 @@ export function handleCharAppearanceChange(e) {
   updateCharacter(ch.id, { appearance: e.target.value });
 }
 
+export function handleCharVoiceIdChange(e) {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  updateCharacter(ch.id, { voiceId: e.target.value });
+}
+
+export function handleCharTtsProviderChange(e) {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  updateCharacter(ch.id, { ttsProvider: e.target.value });
+}
+
 export function handleExportCharacter() {
   const ch = getCurrentCharacter();
   if (!ch) return;

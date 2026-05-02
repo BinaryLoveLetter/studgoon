@@ -4,7 +4,7 @@ import { showToast, escapeHtml } from '../utils.js';
 import { scanModels } from '../api.js';
 import { importData, saveData } from '../data.js';
 import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
-import { handleCharRefImageUpload, handleCharVisualLock, handleCharAppearanceChange, handleImportCharacter } from './handlersAsset.js';
+import { handleCharRefImageUpload, handleCharVisualLock, handleCharAppearanceChange, handleImportCharacter, handleCharVoiceIdChange, handleCharTtsProviderChange } from './handlersAsset.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -111,6 +111,9 @@ export function handleDelegatedInput(e) {
   if (e.target.id === 'charAppearanceInput') {
     handleCharAppearanceChange(e);
   }
+  if (e.target.id === 'charVoiceIdInput') {
+    handleCharVoiceIdChange(e);
+  }
 }
 
 export function handleDelegatedChange(e) {
@@ -156,6 +159,9 @@ export function handleDelegatedChange(e) {
   }
   if (e.target.id === 'btnImportChar') {
     handleImportCharacter(e);
+  }
+  if (e.target.id === 'charTtsProviderInput') {
+    handleCharTtsProviderChange(e);
   }
 }
 

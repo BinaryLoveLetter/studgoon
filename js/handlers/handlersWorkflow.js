@@ -3,6 +3,7 @@ import { renderAll, renderWorkflowView } from '../render.js';
 import { showToast, copyText, randomAvatarColor } from '../utils.js';
 import { getApiConfig, saveApiConfig, submitAndPoll, downloadImage, getApiStatus, isMockMode, setApiMode, scanModels, getProviderInfo, detectProviderFromUrl, saveVideoConfig, saveTTSConfig } from '../api.js';
 import { exportData, saveData } from '../data.js';
+import { generateWithCritique, checkStyleConsistency } from '../llm.js';
 import { getLlmStatus, saveLlmConfig, getLlmProviderInfo, generateCharacters, generateScript, generateStoryboardFromScene, mockGenerateCharacters, mockGenerateScript, mockGenerateStoryboard, generateLogline, generateScriptFromLogline, extractAssets, generateShotPrompts, runFullAutomation } from '../llm.js';
 import { getTaskQueue, batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend } from '../compose.js';
@@ -449,6 +450,50 @@ export async function runAutoGeneration(proj, projectInfo) {
   } catch (err) {
     console.error('Auto generation error:', err);
     showToast(`❌ 生成失败（步骤 ${currentStep + 1}/3）: ${err.message}`, false);
+  }
+}
+
+export async function handleAICritique() {
+  const proj = getCurrentProject();
+  if (!proj) { showToast('请先选择项目', false); return; }
+
+  const panels = proj.storyboards.flatMap(sb => sb.panels);
+  if (panels.length === 0) { showToast('没有分镜可审查', false); return; }
+
+  showToast('🤖 AI 正在自审评分...');
+  try {
+    const promptText = panels.map((p, i) => `镜头${i + 1}: ${p.description}\nPrompt: ${p.prompt || '无'}\n景别: ${p.cameraAngle || '未指定'}`).join('\n\n');
+    const messages = [
+      { role: 'system', content: '你是一位专业的短剧分镜评审师。请对以下分镜进行多维度评审打分（1-10分），包括：1)叙事连贯性 2)视觉多样性 3)角色表现力 4)情绪节奏 5)Prompt质量。输出JSON格式。' },
+      { role: 'user', content: promptText },
+    ];
+    const result = await generateWithCritique(messages, 'storyboard', { maxCritiqueRounds: 1 });
+    const score = result.finalScore;
+    const passed = result.passed;
+    showToast(`🤖 AI自审完成: ${score !== null ? score.toFixed(1) + '/10' : '已完成'} ${passed ? '✅ 通过' : '⚠️ 建议修改'}`);
+  } catch (e) {
+    showToast('AI自审失败: ' + e.message, false);
+  }
+}
+
+export async function handleStyleCheck() {
+  const proj = getCurrentProject();
+  if (!proj) { showToast('请先选择项目', false); return; }
+
+  const panels = proj.storyboards.flatMap(sb => sb.panels);
+  if (panels.length < 2) { showToast('至少需要2个分镜才能检查风格一致性', false); return; }
+
+  showToast('🎨 正在检查风格一致性...');
+  try {
+    const result = await checkStyleConsistency(panels);
+    if (result.consistent) {
+      showToast('✅ 风格一致性检查通过');
+    } else {
+      const issueCount = result.issues?.length || 0;
+      showToast(`⚠️ 发现 ${issueCount} 个风格不一致问题`, false);
+    }
+  } catch (e) {
+    showToast('风格检查失败: ' + e.message, false);
   }
 }
 
