@@ -769,6 +769,16 @@ export function renderModal() {
     const ttsOpts = ['browser', 'server', 'none'].map(t =>
       `<option value="${t}" ${t === cs.ttsProvider ? 'selected' : ''}>${t === 'browser' ? '浏览器内置 TTS' : t === 'server' ? '服务端 TTS' : '无语音'}</option>`
     ).join('');
+    const transTypeOpts = [
+      ['dissolve', '交叉溶解'],
+      ['fade', '淡入淡出'],
+      ['cut', '硬切'],
+      ['wipe_left', '左滑'],
+      ['slide_right', '右滑'],
+      ['zoom', '缩放'],
+    ].map(([v, l]) =>
+      `<option value="${v}" ${v === (cs.transitionType || 'dissolve') ? 'selected' : ''}>${l}</option>`
+    ).join('');
     const outputProfileOpts = ['creator', 'studio', 'platform'].map(p =>
       `<option value="${p}" ${p === (cs.outputProfile || 'creator') ? 'selected' : ''}>${p === 'creator' ? '创作者' : p === 'studio' ? '工作室' : '平台'}</option>`
     ).join('');
@@ -787,16 +797,19 @@ export function renderModal() {
         inputField('modalComposeFps', '帧率', { type: 'select', value: fpsOpts }),
       ]) +
       gridRow([
+        inputField('modalComposeTransitionType', '转场类型', { type: 'select', value: transTypeOpts }),
         inputField('modalComposeTransition', '转场时长(秒)', { type: 'number', value: String(cs.transitionDuration), placeholder: '0.5' }),
-        inputField('modalComposeTts', '语音合成', { type: 'select', value: ttsOpts }),
       ]) +
       gridRow([
+        inputField('modalComposeTts', '语音合成', { type: 'select', value: ttsOpts }),
         inputField('modalOutputProfile', '输出档位', { type: 'select', value: outputProfileOpts }),
+      ]) +
+      gridRow([
         inputField('modalCreatorPreset', '创作者预设', { type: 'select', value: creatorPresetOpts }),
+        inputField('modalComposeBgVolume', '背景音乐音量', { type: 'number', value: String(cs.bgMusicVolume), placeholder: '0.3' }),
       ]) +
       inputField('modalComposeTtsVoice', 'TTS 声线（可选）', { value: cs.ttsVoice || '', placeholder: '如 zh_female_1' }) +
-      inputField('modalComposeBgMusic', '背景音乐 URL（可选）', { placeholder: 'https://example.com/bgm.mp3' }) +
-      inputField('modalComposeBgVolume', '背景音乐音量', { type: 'number', value: String(cs.bgMusicVolume), placeholder: '0.3' }) +
+      inputField('modalComposeBgMusic', '背景音乐 URL（可选）', { value: cs.bgMusicUrl || '', placeholder: 'https://example.com/bgm.mp3' }) +
       `<p class="text-[11px] text-gray-500">合成使用 FFmpeg.wasm 在浏览器端完成，无需后端。首次加载需下载约 30MB 核心文件。</p>`,
       '保存设置'
     );

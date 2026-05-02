@@ -589,6 +589,7 @@ export async function handleModalConfirm() {
     saveComposeState({
       fps: parseInt(el('modalComposeFps')?.value) || 24,
       resolution: el('modalComposeRes')?.value || presetResolutionMap[preset] || '1080x1920',
+      transitionType: el('modalComposeTransitionType')?.value || 'dissolve',
       transitionDuration: parseFloat(el('modalComposeTransition')?.value) || 0.5,
       ttsProvider: el('modalComposeTts')?.value || 'browser',
       ttsVoice: el('modalComposeTtsVoice')?.value || '',

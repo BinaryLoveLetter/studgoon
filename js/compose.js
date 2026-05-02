@@ -3,6 +3,15 @@ import { submitTTSTask, getTTSConfig, submitVideoAndPoll, getVideoConfig } from 
 
 const COMPOSE_STATE_KEY = 'studgoon_compose_state';
 
+const TRANSITIONS = {
+  cut: { name: '硬切', ffmpeg: null, minDuration: 0 },
+  fade: { name: '淡入淡出', ffmpeg: 'fade', minDuration: 0.5 },
+  dissolve: { name: '交叉溶解', ffmpeg: 'xfade=transition=fade', minDuration: 0.5 },
+  wipe_left: { name: '左滑', ffmpeg: 'xfade=transition=wipeleft', minDuration: 0.5 },
+  slide_right: { name: '右滑', ffmpeg: 'xfade=transition=slideright', minDuration: 0.5 },
+  zoom: { name: '缩放', ffmpeg: 'xfade=transition=zoomin', minDuration: 0.5 },
+};
+
 function createSilentWav(durationSeconds, sampleRate = 16000) {
   const totalSamples = Math.max(1, Math.floor(durationSeconds * sampleRate));
   const blockAlign = 2;
@@ -41,11 +50,12 @@ export function getComposeState() {
   try {
     const raw = localStorage.getItem(COMPOSE_STATE_KEY);
     if (raw) return JSON.parse(raw);
-  } catch (e) {}
+  } catch {}
   return {
     fps: 24,
     resolution: '1080x1920',
     transitionDuration: 0.5,
+    transitionType: 'dissolve',
     bgMusicUrl: '',
     bgMusicVolume: 0.3,
     ttsProvider: 'browser',
@@ -53,12 +63,16 @@ export function getComposeState() {
     outputProfile: 'creator',
     creatorPreset: 'douyin_9_16',
     ttsVoice: '',
+    useVideoGen: false,
+    videoGenProvider: '',
   };
 }
 
 export function saveComposeState(state) {
   localStorage.setItem(COMPOSE_STATE_KEY, JSON.stringify(state));
 }
+
+export function getTransitions() { return TRANSITIONS; }
 
 let ffmpegLoaded = false;
 let ffmpegInstance = null;
@@ -82,6 +96,17 @@ async function loadFFmpeg() {
   }
 }
 
+async function fetchImageAsUint8Array(url) {
+  if (url.startsWith('data:')) {
+    const resp = await fetch(url);
+    const blob = await resp.blob();
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  const response = await fetch(url);
+  const blob = await response.blob();
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 export async function composeVideo(projId, onProgress) {
   const proj = getCurrentProject();
   if (!proj) throw new Error('请先选择项目');
@@ -101,59 +126,55 @@ export async function composeVideo(projId, onProgress) {
   const ffmpeg = await loadFFmpeg();
   onProgress?.('正在准备素材...', 10);
 
+  const [w, h] = composeState.resolution.split('x');
+  const fps = composeState.fps;
+  const transitionType = composeState.transitionType || 'dissolve';
+  const transitionDuration = composeState.transitionDuration || 0.5;
+  const transition = TRANSITIONS[transitionType] || TRANSITIONS.dissolve;
+
   const imageFiles = [];
   for (let i = 0; i < panels.length; i++) {
     const panel = panels[i];
-    const assetUrls = [];
+    let imageUrl = '';
 
     for (const assetId of panel.assetIds || []) {
       for (const char of proj.characters) {
         const asset = char.assets.find(a => a.id === assetId && a.imageUrl);
-        if (asset) assetUrls.push(asset.imageUrl);
+        if (asset) { imageUrl = asset.imageUrl; break; }
       }
+      if (imageUrl) break;
     }
 
-    if (assetUrls.length === 0) {
+    if (!imageUrl && panel.imageUrl) imageUrl = panel.imageUrl;
+
+    if (!imageUrl) {
       const placeholderCanvas = generatePlaceholder(panel, i, composeState.resolution);
       const blob = await new Promise(r => placeholderCanvas.toBlob(r, 'image/png'));
       const data = new Uint8Array(await blob.arrayBuffer());
       await ffmpeg.writeFile(`img_${String(i).padStart(4, '0')}.png`, data);
+      imageFiles.push({ name: `img_${String(i).padStart(4, '0')}`, ext: 'png' });
     } else {
       try {
-        const response = await fetch(assetUrls[0]);
-        const blob = await response.blob();
-        const data = new Uint8Array(await blob.arrayBuffer());
-        const ext = assetUrls[0].includes('.png') ? 'png' : 'jpg';
+        const data = await fetchImageAsUint8Array(imageUrl);
+        const ext = imageUrl.includes('.png') ? 'png' : 'jpg';
         await ffmpeg.writeFile(`img_${String(i).padStart(4, '0')}.${ext}`, data);
-      } catch (e) {
+        imageFiles.push({ name: `img_${String(i).padStart(4, '0')}`, ext });
+      } catch {
         const placeholderCanvas = generatePlaceholder(panel, i, composeState.resolution);
         const blob = await new Promise(r => placeholderCanvas.toBlob(r, 'image/png'));
         const data = new Uint8Array(await blob.arrayBuffer());
         await ffmpeg.writeFile(`img_${String(i).padStart(4, '0')}.png`, data);
+        imageFiles.push({ name: `img_${String(i).padStart(4, '0')}`, ext: 'png' });
       }
     }
 
-    imageFiles.push(`img_${String(i).padStart(4, '0')}`);
-    onProgress?.(`已准备 ${i + 1}/${panels.length} 个分镜`, 10 + Math.round((i / panels.length) * 30));
+    onProgress?.(`已准备 ${i + 1}/${panels.length} 个分镜`, 10 + Math.round((i / panels.length) * 20));
   }
-
-  onProgress?.('正在合成视频...', 45);
 
   const durationPerPanel = panels.map(p => p.duration || 3);
   const totalDuration = durationPerPanel.reduce((a, b) => a + b, 0);
-  let concatContent = imageFiles.map((name, i) => {
-    const ext = name.endsWith('.png') || name.includes('.png') ? 'png' : 'jpg';
-    return `file '${name}.${ext}'\nduration ${durationPerPanel[i]}`;
-  }).join('\n');
-  const lastFile = imageFiles[imageFiles.length - 1];
-  const lastExt = lastFile.includes('.png') ? 'png' : 'jpg';
-  concatContent += `\nfile '${lastFile}.${lastExt}'`;
 
-  await ffmpeg.writeFile('concat.txt', concatContent);
-
-  const [w, h] = composeState.resolution.split('x');
-  const fps = composeState.fps;
-
+  onProgress?.('正在生成字幕...', 32);
   const subtitles = panels.map((p, i) => {
     const start = durationPerPanel.slice(0, i).reduce((a, b) => a + b, 0);
     const dur = durationPerPanel[i];
@@ -161,8 +182,9 @@ export async function composeVideo(projId, onProgress) {
     return `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(start + dur)}\n${text}\n`;
   }).join('\n');
   await ffmpeg.writeFile('subtitles.srt', subtitles);
-
   const hasSubtitles = panels.some(p => p.description);
+
+  onProgress?.('正在生成配音...', 35);
   const shouldUseVoice = composeState.ttsProvider !== 'none';
   let narrationBlob = null;
   if (shouldUseVoice) {
@@ -186,24 +208,85 @@ export async function composeVideo(projId, onProgress) {
     }
   }
 
-  const vfFilter = hasSubtitles
-    ? `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black,subtitles=subtitles.srt:force_style='FontName=Noto Sans CJK SC,FontSize=24,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,Outline=2'`
-    : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`;
+  onProgress?.('正在下载背景音乐...', 40);
+  let hasBgm = false;
+  if (composeState.bgMusicUrl) {
+    try {
+      const bgmResp = await fetch(composeState.bgMusicUrl);
+      if (bgmResp.ok) {
+        const bgmData = new Uint8Array(await bgmResp.arrayBuffer());
+        const bgmExt = composeState.bgMusicUrl.endsWith('.wav') ? 'wav' : 'mp3';
+        await ffmpeg.writeFile(`bgm.${bgmExt}`, bgmData);
+        hasBgm = true;
+      }
+    } catch (e) {
+      console.warn('BGM 下载失败:', e);
+    }
+  }
 
-  const ffmpegArgs = ['-f', 'concat', '-safe', '0', '-i', 'concat.txt'];
+  onProgress?.('正在合成视频...', 45);
+
+  const useTransitions = transition.ffmpeg && transitionDuration >= transition.minDuration && imageFiles.length > 1;
+
+  if (useTransitions && imageFiles.length > 1) {
+    await composeWithTransitions(ffmpeg, imageFiles, durationPerPanel, transition, transitionDuration, w, h, fps, hasSubtitles);
+  } else {
+    await composeWithConcat(ffmpeg, imageFiles, durationPerPanel, w, h, fps, hasSubtitles);
+  }
+
+  onProgress?.('正在混入音轨...', 75);
+
+  const videoFile = useTransitions ? 'transitioned.mp4' : 'slideshow.mp4';
+  const mixArgs = ['-i', videoFile];
+
+  let audioIdx = 0;
   if (shouldUseVoice) {
     const narrExt = narrationBlob ? (narrationBlob.type?.includes('wav') ? 'wav' : 'mp3') : 'wav';
-    ffmpegArgs.push('-i', `narration.${narrExt}`);
+    mixArgs.push('-i', `narration.${narrExt}`);
+    audioIdx++;
   }
-  ffmpegArgs.push(
-    '-vf', vfFilter,
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-    '-r', String(fps),
-    '-preset', 'fast',
-  );
-  if (shouldUseVoice) ffmpegArgs.push('-c:a', 'aac', '-shortest');
-  ffmpegArgs.push('output.mp4');
-  await ffmpeg.exec(ffmpegArgs);
+  if (hasBgm) {
+    const bgmExt = composeState.bgMusicUrl.endsWith('.wav') ? 'wav' : 'mp3';
+    mixArgs.push('-i', `bgm.${bgmExt}`);
+  }
+
+  if (shouldUseVoice || hasBgm) {
+    const filterParts = [];
+    let inputIdx = 1;
+
+    if (shouldUseVoice && narrationBlob) {
+      filterParts.push(`[${inputIdx}:a]aresample=44100,adelay=0|0[narr]`);
+      inputIdx++;
+    } else if (shouldUseVoice) {
+      filterParts.push(`[${inputIdx}:a]aresample=44100[narr]`);
+      inputIdx++;
+    }
+
+    if (hasBgm) {
+      const vol = composeState.bgMusicVolume ?? 0.3;
+      filterParts.push(`[${inputIdx}:a]aresample=44100,volume=${vol}[bgm]`);
+      inputIdx++;
+    }
+
+    let mixFilter = '';
+    const mixInputs = [];
+    if (shouldUseVoice) mixInputs.push('[narr]');
+    if (hasBgm) mixInputs.push('[bgm]');
+
+    if (mixInputs.length > 1) {
+      mixFilter = `${filterParts.join(';')};${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=2[aout]`;
+    } else {
+      mixFilter = `${filterParts.join(';')};${mixInputs[0]}acopy[aout]`;
+    }
+
+    mixArgs.push('-filter_complex', mixFilter, '-map', '0:v', '-map', '[aout]');
+    mixArgs.push('-c:v', 'copy', '-c:a', 'aac', '-shortest');
+  } else {
+    mixArgs.push('-c:v', 'copy', '-an');
+  }
+
+  mixArgs.push('output.mp4');
+  await ffmpeg.exec(mixArgs);
 
   onProgress?.('正在导出...', 90);
 
@@ -211,8 +294,73 @@ export async function composeVideo(projId, onProgress) {
   const blob = new Blob([data.buffer], { type: 'video/mp4' });
 
   onProgress?.('合成完成！', 100);
-
   return blob;
+}
+
+async function composeWithConcat(ffmpeg, imageFiles, durationPerPanel, w, h, fps, hasSubtitles) {
+  let concatContent = imageFiles.map((f, i) => {
+    return `file '${f.name}.${f.ext}'\nduration ${durationPerPanel[i]}`;
+  }).join('\n');
+  const last = imageFiles[imageFiles.length - 1];
+  concatContent += `\nfile '${last.name}.${last.ext}'`;
+  await ffmpeg.writeFile('concat.txt', concatContent);
+
+  const vfFilter = hasSubtitles
+    ? `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black,subtitles=subtitles.srt:force_style='FontName=Noto Sans CJK SC,FontSize=24,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,Outline=2'`
+    : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`;
+
+  const args = ['-f', 'concat', '-safe', '0', '-i', 'concat.txt'];
+  args.push('-vf', vfFilter, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(fps), '-preset', 'fast', '-an', 'slideshow.mp4');
+  await ffmpeg.exec(args);
+}
+
+async function composeWithTransitions(ffmpeg, imageFiles, durationPerPanel, transition, transitionDuration, w, h, fps, hasSubtitles) {
+  const scaledFiles = [];
+  for (let i = 0; i < imageFiles.length; i++) {
+    const f = imageFiles[i];
+    const outName = `scaled_${String(i).padStart(4, '0')}.mp4`;
+    const dur = durationPerPanel[i];
+    const vf = `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`;
+    const args = ['-loop', '1', '-i', `${f.name}.${f.ext}`, '-t', String(dur), '-vf', vf, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(fps), '-preset', 'fast', '-an', outName];
+    await ffmpeg.exec(args);
+    scaledFiles.push(outName);
+  }
+
+  if (scaledFiles.length === 1) {
+    await ffmpeg.exec(['-i', scaledFiles[0], '-c', 'copy', 'transitioned.mp4']);
+    return;
+  }
+
+  const xfadeFilter = buildXfadeFilterChain(scaledFiles.length, durationPerPanel, transition.ffmpeg, transitionDuration);
+  const inputArgs = scaledFiles.flatMap(f => ['-i', f]);
+  const args = [...inputArgs, '-filter_complex', xfadeFilter, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast', 'transitioned_no_sub.mp4'];
+  await ffmpeg.exec(args);
+
+  if (hasSubtitles) {
+    const subArgs = ['-i', 'transitioned_no_sub.mp4', '-vf', `subtitles=subtitles.srt:force_style='FontName=Noto Sans CJK SC,FontSize=24,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,Outline=2'`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'fast', '-an', 'transitioned.mp4'];
+    await ffmpeg.exec(subArgs);
+  } else {
+    await ffmpeg.exec(['-i', 'transitioned_no_sub.mp4', '-c', 'copy', 'transitioned.mp4']);
+  }
+}
+
+function buildXfadeFilterChain(clipCount, durations, xfadeTransition, transDur) {
+  const filters = [];
+  let offset = durations[0] - transDur;
+
+  for (let i = 0; i < clipCount - 1; i++) {
+    const inputA = i === 0 ? `[${i}:v]` : `[v${i - 1}]`;
+    const inputB = `[${i + 1}:v]`;
+    const output = i === clipCount - 2 ? '[vout]' : `[v${i}]`;
+
+    filters.push(`${inputA}${inputB}${xfadeTransition}=transition=${xfadeTransition.split('=')[1] || 'fade'}:duration=${transDur}:offset=${offset}${output}`);
+
+    if (i < clipCount - 2) {
+      offset += durations[i + 1] - transDur;
+    }
+  }
+
+  return filters.join(';') + ';[vout]copy[vfinal]';
 }
 
 function generatePlaceholder(panel, index, resolution) {
@@ -268,21 +416,42 @@ export async function ttsGenerateAudio(text, options = {}) {
   return result.audioBlob;
 }
 
+export async function generateVideoClip(imageUrl, prompt, options = {}) {
+  const videoConfig = getVideoConfig();
+  if (!videoConfig.provider || !videoConfig.apiKey) {
+    throw new Error('请先配置视频 API 供应商');
+  }
+
+  const result = await submitVideoAndPoll(prompt || 'cinematic motion, smooth camera', {
+    imageUrl,
+    duration: options.duration || 3,
+    aspectRatio: options.aspectRatio || '9:16',
+    ...options,
+  }, options.onProgress);
+
+  return result;
+}
+
 export async function generateVideoFromPanels(panels, options = {}) {
   const videoConfig = getVideoConfig();
   if (!videoConfig.provider) {
     throw new Error('请先配置视频 API 供应商');
   }
 
-  const prompt = panels.map((p, i) => `镜头${i + 1}: ${p.description || ''}`).join('\n');
-  const result = await submitVideoAndPoll(prompt, {
-    imageUrl: options.imageUrl,
-    duration: options.duration || 5,
-    aspectRatio: options.aspectRatio || '16:9',
-    ...options,
-  }, options.onProgress);
+  const results = [];
+  for (let i = 0; i < panels.length; i++) {
+    const panel = panels[i];
+    const prompt = panel.prompt || `镜头${i + 1}: ${panel.description || ''}`;
+    const result = await submitVideoAndPoll(prompt, {
+      imageUrl: panel.imageUrl || options.imageUrl,
+      duration: panel.duration || options.duration || 3,
+      aspectRatio: options.aspectRatio || '16:9',
+      ...options,
+    }, options.onProgress);
+    results.push(result);
+  }
 
-  return result;
+  return results;
 }
 
 export async function exportProjectAsVideo() {
