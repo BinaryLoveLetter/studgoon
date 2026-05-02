@@ -47,7 +47,7 @@ export function createMockChinaCheckout({ provider = 'alipay', amount = 39, curr
     provider,
     amount,
     currency,
-    checkoutUrl: `https://pay.example.com/${provider}/checkout/${Date.now()}`,
-    orderId: `order_${Date.now()}`,
+    status: 'coming_soon',
+    message: '国内支付功能即将推出，敬请期待',
   };
 }

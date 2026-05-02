@@ -10,7 +10,7 @@ import { addComment, getComments, getVersions, listProjects, saveProject } from 
 import { enqueueRenderJob, getRenderJob } from './services/render.js';
 import { listMarketplaceItems, publishMarketplaceItem } from './services/marketplace.js';
 import { enqueueLoraTraining, enqueueVoiceClone, getAiJob, runContinuityCheck } from './services/aiAssets.js';
-import { migrateLocalToCloudHint, putObject } from './services/storage.js';
+import { putObject } from './services/storage.js';
 import { initPostgresSchema } from './services/postgres.js';
 import { validateRegistration, validateProjectSave, validateMarketplaceItem, validateRenderJob } from './middleware/validate.js';
 import { rateLimit } from './middleware/rateLimit.js';
@@ -154,13 +154,6 @@ app.post('/api/image/proxy/status/:taskId', authGuard, proxyRateLimit, async (re
   }
 });
 
-app.post('/api/tts/synthesize', authGuard, async (req, res) => {
-  const text = String(req.body.text || '');
-  const bytes = Buffer.from(text, 'utf8');
-  res.setHeader('Content-Type', 'application/octet-stream');
-  res.send(bytes);
-});
-
 app.get('/api/projects', authGuard, (req, res) => {
   res.json({ projects: listProjects(req.user.id) });
 });
@@ -174,10 +167,6 @@ app.post('/api/storage/upload', authGuard, upload.single('file'), async (req, re
   if (!req.file) return res.status(400).json({ error: 'missing file' });
   const obj = await putObject(req.file.originalname, req.file.buffer);
   res.json(obj);
-});
-
-app.get('/api/storage/migrate-plan', authGuard, async (_req, res) => {
-  res.json(await migrateLocalToCloudHint());
 });
 
 app.post('/api/storage/migrate-postgres/init', authGuard, async (_req, res) => {
@@ -210,20 +199,6 @@ app.get('/api/render/jobs/:jobId', authGuard, (req, res) => {
   if (!job) return res.status(404).json({ error: 'not found' });
   if (job.userId !== req.user.id) return res.status(403).json({ error: 'forbidden' });
   res.json({ job });
-});
-
-app.get('/api/platform/public/projects/:projectId', publicRateLimit, (req, res) => {
-  res.json({
-    projectId: req.params.projectId,
-    whiteLabel: {
-      brandName: process.env.WHITE_LABEL_BRAND || 'StudGoon',
-      customDomain: process.env.WHITE_LABEL_DOMAIN || '',
-    },
-  });
-});
-
-app.post('/api/platform/webhooks/content-published', authGuard, (req, res) => {
-  res.json({ received: true, payload: req.body });
 });
 
 app.get('/api/marketplace/items', publicRateLimit, (_req, res) => {

@@ -5,7 +5,7 @@ import { getApiConfig, saveApiConfig, submitAndPoll, downloadImage, getApiStatus
 import { exportData, saveData } from '../data.js';
 import { getLlmStatus, saveLlmConfig, getLlmProviderInfo, generateCharacters, generateScript, generateStoryboardFromScene, mockGenerateCharacters, mockGenerateScript, mockGenerateStoryboard, generateLogline, generateScriptFromLogline, extractAssets, generateShotPrompts, runFullAutomation } from '../llm.js';
 import { getTaskQueue, batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
-import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend, mockComposeVideo } from '../compose.js';
+import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend } from '../compose.js';
 import { closeAndToast, val, el, saveAllEditableFields, readProjectConfig, handleFileImport, readFileAsDataURL } from './handlersCommon.js';
 import { showLoading, hideLoading, renderProgressSteps } from '../render/skeleton.js';
 
@@ -302,30 +302,24 @@ export async function handleComposeVideo() {
 
   try {
     if (useMock) {
-      if (progressText) progressText.textContent = 'Mock 模式合成中...';
-      for (let i = 0; i <= 100; i += 5) {
-        await new Promise(r => setTimeout(r, 150));
-        if (progressBar) progressBar.style.width = `${i}%`;
-        if (progressText) progressText.textContent = `Mock 模式合成中... ${i}%`;
-      }
-      const blob = await mockComposeVideo();
       closeModal();
       renderAll();
-      showToast('Mock 合成完成（预览图）');
-    } else {
-      const composeState = getComposeState();
-      if (composeState.outputProfile === 'creator') {
-        await exportProjectAsVideo();
-      } else {
-        await exportProjectAsVideoViaBackend((msg, pct) => {
-          if (progressBar) progressBar.style.width = `${pct}%`;
-          if (progressText) progressText.textContent = msg;
-        });
-      }
-      closeModal();
-      renderAll();
-      showToast('🎉 视频合成完成，已开始下载！');
+      showToast('请先配置图像 API 才能合成视频（设置 → API 配置）', false);
+      return;
     }
+
+    const composeState = getComposeState();
+    if (composeState.outputProfile === 'creator') {
+      await exportProjectAsVideo();
+    } else {
+      await exportProjectAsVideoViaBackend((msg, pct) => {
+        if (progressBar) progressBar.style.width = `${pct}%`;
+        if (progressText) progressText.textContent = msg;
+      });
+    }
+    closeModal();
+    renderAll();
+    showToast('🎉 视频合成完成，已开始下载！');
   } catch (err) {
     console.error('Compose error:', err);
     closeModal();

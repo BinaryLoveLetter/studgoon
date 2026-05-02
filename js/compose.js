@@ -329,20 +329,3 @@ export async function exportProjectAsVideoViaBackend(onProgress) {
   }
   return status;
 }
-
-export async function mockComposeVideo() {
-  await new Promise(r => setTimeout(r, 3000));
-  const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#1a1a2e';
-  ctx.fillRect(0, 0, 1080, 1920);
-  ctx.fillStyle = '#e94560';
-  ctx.font = 'bold 72px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('StudGoon Preview', 540, 960);
-
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-  return blob;
-}

@@ -171,6 +171,7 @@ const DEFAULT_PROJECT = {
   ]
 };
 
+// TODO: Phase 2 — 接入 IndexedDB 后启用压缩，解决 localStorage 5MB 限制
 async function compressValue(value) {
   const json = JSON.stringify(value);
   if (json.length < COMPRESS_THRESHOLD) return json;

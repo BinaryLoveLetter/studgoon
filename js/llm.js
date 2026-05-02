@@ -2,7 +2,6 @@ import { RateLimiter, withRetry as _withRetry } from './utils.js';
 import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl } from './providers/llm.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 import { BEHAVIOR_CONSTITUTION, buildSystemPrompt, budgetContent } from './prompts/index.js';
-import { buildCritiquePrompt, buildRevisionPrompt, buildStyleConsistencyPrompt, parseCritiqueResult, parseStyleConsistencyResult, getCritiqueConfig } from './ai/selfCritique.js';
 
 export { getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl };
 
@@ -62,75 +61,6 @@ export async function runWorkflow(workflowId, input, config = {}, onProgress) {
 
   if (onProgress) onProgress('done', '✓ 工作流完成', 100);
   return results;
-}
-
-export async function generateWithCritique(messages, contentType = 'script', options = {}) {
-  const config = getCritiqueConfig();
-  const maxRounds = options.maxCritiqueRounds ?? config.maxRounds;
-
-  const initialResult = await chatCompletion(messages, options);
-  let content = initialResult.content;
-
-  if (!content) return { content: '', critiqueHistory: [], passed: false };
-
-  const critiqueHistory = [];
-
-  for (let round = 1; round <= maxRounds; round++) {
-    const critiqueMessages = [
-      { role: 'system', content: buildCritiquePrompt(content, contentType) },
-      { role: 'user', content: '请对以上内容进行评审打分。' },
-    ];
-    const critiqueResp = await chatCompletion(critiqueMessages, { temperature: 0.3, maxTokens: 2048 });
-    const critiqueResult = parseCritiqueResult(critiqueResp.content);
-
-    critiqueHistory.push({
-      round,
-      score: critiqueResult?.average ?? null,
-      passed: critiqueResult?.passes ?? false,
-      critiques: critiqueResult?.critiques || [],
-    });
-
-    if (!critiqueResult || critiqueResult.passes) break;
-
-    const revisionMessages = [
-      ...messages.slice(0, -1),
-      { role: 'assistant', content },
-      { role: 'user', content: buildRevisionPrompt(content, critiqueResult) },
-    ];
-    const revisionResp = await chatCompletion(revisionMessages, options);
-    if (revisionResp.content) {
-      content = revisionResp.content;
-    }
-  }
-
-  return {
-    content,
-    critiqueHistory,
-    passed: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].passed : true,
-    finalScore: critiqueHistory.length > 0 ? critiqueHistory[critiqueHistory.length - 1].score : null,
-  };
-}
-
-export async function checkStyleConsistency(panels) {
-  if (!panels || panels.length < 2) return { consistent: true, issues: [], fixes: [] };
-
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return { consistent: true, issues: [], fixes: [] };
-  }
-
-  const messages = [
-    { role: 'system', content: buildStyleConsistencyPrompt(panels) },
-    { role: 'user', content: '请检查以上分镜的风格一致性。' },
-  ];
-
-  try {
-    const resp = await chatCompletion(messages, { temperature: 0.2, maxTokens: 2048 });
-    const result = parseStyleConsistencyResult(resp.content);
-    return result || { consistent: true, issues: [], fixes: [] };
-  } catch {
-    return { consistent: true, issues: [], fixes: [] };
-  }
 }
 
 registerWorkflow('quick_short', {
@@ -703,31 +633,6 @@ ${charDesc}
     }
   }
   throw new Error('LLM 返回的分镜数据格式错误，请重试');
-}
-
-export async function generatePromptFromDescription(description, style, template) {
-  const messages = [
-    {
-      role: 'system',
-      content: `你是一位专业的AI图像Prompt工程师。请将中文场景描述转换为高质量的英文Stable Diffusion/Midjourney Prompt。
-输出JSON对象，包含：
-- prompt: 完整的英文Prompt
-- neg: Negative Prompt
-只输出JSON。`,
-    },
-    {
-      role: 'user',
-      content: `场景描述：${description}
-视觉风格：${style || '写实电影感'}
-${template ? `参考模板后缀：${template}` : ''}`,
-    },
-  ];
-
-  const result = await chatCompletion(messages, getTaskModelConfig('concept'));
-
-  const parsed = parseLlmJson(result.content);
-  if (parsed && parsed.prompt) return parsed;
-  return { prompt: result.content, neg: 'blurry, lowres, bad anatomy, watermark' };
 }
 
 export async function mockGenerateCharacters(projectInfo) {
@@ -1676,58 +1581,6 @@ export async function verifyScript(script, config = {}) {
 }`,
     },
     { role: 'user', content: `题材：${genre}\n时长：${duration}\n\n剧本内容：\n${scriptText}\n\n请执行对抗性验证。记住：你的职责是找问题，不是贴金。` },
-  ];
-
-  const result = await chatCompletion(messages, getTaskModelConfig('qa'));
-  const parsed = parseLlmJson(result.content);
-  if (parsed && parsed.verdict) return parsed;
-  return { verdict: 'PARTIAL', checks: [], critical_issues: [], suggestions: [], summary: '验证解析失败' };
-}
-
-export async function verifyStoryboard(shots, config = {}) {
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return { verdict: 'PARTIAL', checks: [], summary: '未配置LLM，跳过分镜验证' };
-  }
-  const { duration = '60s', visualStyle = '暗黑电影感' } = config;
-  const shotsText = budgetContent(JSON.stringify(shots, null, 2), 6000);
-
-  const messages = [
-    {
-      role: 'system',
-      content: `${BEHAVIOR_CONSTITUTION}
-
-你是一位对抗性分镜验证师。你的职责是找问题，不是确认没问题。
-
-核心原则：
-- 逐镜头检查，不能只看整体印象
-- 主动寻找一致性断裂点
-- 检查每个prompt_en是否真的能生成期望的画面
-- 不要被华丽的描述迷惑，关注是否可执行
-
-检查清单：
-
-1. 15秒铁律：是否有镜头超过15秒？
-2. 景别变化：是否连续3个以上相同景别？
-3. 动静交替：是否连续3个静态镜头？
-4. 一致性锚点：同一角色跨镜头的视觉特征是否一致？
-5. prompt_en质量：是否包含风格锚点、运镜指令、角色标签、技术参数？
-6. state_anchor衔接：入帧是否接上一镜头出帧？
-7. 情绪节奏：情绪峰值是否在正确位置？
-8. 时长匹配：总时长是否与目标时长匹配？
-
-每项检查输出格式同上。
-
-输出JSON：
-{
-  "checks": [{"name": "检查项", "method": "方法", "finding": "发现", "result": "PASS/FAIL"}],
-  "verdict": "PASS/FAIL/PARTIAL",
-  "critical_issues": ["必须修复的问题"],
-  "suggestions": ["建议改进项"],
-  "summary": "一句话总结"
-}`,
-    },
-    { role: 'user', content: `时长：${duration}\n视觉风格：${visualStyle}\n\n分镜内容：\n${shotsText}\n\n请执行对抗性验证。逐镜头检查，不要放过任何问题。` },
   ];
 
   const result = await chatCompletion(messages, getTaskModelConfig('qa'));

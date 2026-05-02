@@ -28,7 +28,7 @@ export function getTTSStatus() {
   const config = getTTSConfig();
   const provider = TTS_PROVIDERS[config.provider] || TTS_PROVIDERS.browser;
   return {
-    configured: config.provider === 'browser' || config.provider === 'edge_tts' || !!config.apiKey,
+    configured: config.provider === 'browser' || !!config.apiKey,
     provider: config.provider,
     providerName: provider.name,
     providerIcon: provider.icon,
@@ -156,34 +156,6 @@ const TTS_ADAPTERS = {
       if (!resp.ok) return [];
       const data = await resp.json();
       return (Array.isArray(data) ? data : []).map(v => ({ id: v.ShortName, name: v.DisplayName, locale: v.Locale }));
-    },
-  },
-  edge_tts: {
-    async submit(text, options) {
-      const voice = options.voice || 'zh-CN-XiaoxiaoNeural';
-      const rate = options.rate || '+0%';
-      const pitch = options.pitch || '+0Hz';
-      const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>
-    <voice name='${voice}'><prosody pitch='${pitch}' rate='${rate}'>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</prosody></voice>
-  </speak>`;
-      const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
-      const headers = {
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-16khz-128kbitrate-mono-mp3',
-        'User-Agent': 'Mozilla/5.0',
-      };
-      try {
-        const resp = await fetch(`${url}?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&ConnectionId=${crypto.randomUUID()}`, {
-          method: 'POST',
-          headers,
-          body: ssml,
-        });
-        if (!resp.ok) throw new Error(`Edge TTS 请求失败 (${resp.status})`);
-        const blob = await resp.blob();
-        return { audioBlob: blob, format: 'mp3', provider: 'edge_tts' };
-      } catch (err) {
-        throw new Error(`Edge TTS 失败: ${err.message}。建议使用浏览器内置 TTS 或配置其他 TTS 供应商`);
-      }
     },
   },
   volcengine: {

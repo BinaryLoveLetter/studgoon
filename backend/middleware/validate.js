@@ -52,15 +52,3 @@ export function validateRenderJob(req, res, next) {
   }
   next();
 }
-
-export function sanitizeStrings(obj) {
-  if (!obj || typeof obj !== 'object') return obj;
-  for (const key of Object.keys(obj)) {
-    if (typeof obj[key] === 'string') {
-      obj[key] = obj[key].trim().replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-    } else if (typeof obj[key] === 'object' && obj[key] !== null) {
-      sanitizeStrings(obj[key]);
-    }
-  }
-  return obj;
-}

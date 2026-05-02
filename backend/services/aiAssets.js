@@ -4,21 +4,12 @@ export async function enqueueLoraTraining(userId, input) {
   const job = {
     id: `lora_${Date.now()}`,
     userId,
-    status: 'queued',
+    status: 'coming_soon',
     progress: 0,
     input,
+    message: 'LoRA 训练功能即将推出，敬请期待',
     createdAt: Date.now(),
   };
-  await updateDb(db => db.loraJobs.push(job));
-  setTimeout(async () => {
-    await updateDb(db => {
-      const j = db.loraJobs.find(x => x.id === job.id);
-      if (!j) return;
-      j.status = 'completed';
-      j.progress = 100;
-      j.loraId = `lora_model_${Date.now()}`;
-    });
-  }, 1000);
   return job;
 }
 
@@ -26,21 +17,12 @@ export async function enqueueVoiceClone(userId, input) {
   const job = {
     id: `voice_${Date.now()}`,
     userId,
-    status: 'queued',
+    status: 'coming_soon',
     progress: 0,
     input,
+    message: '语音克隆功能即将推出，敬请期待',
     createdAt: Date.now(),
   };
-  await updateDb(db => db.voiceJobs.push(job));
-  setTimeout(async () => {
-    await updateDb(db => {
-      const j = db.voiceJobs.find(x => x.id === job.id);
-      if (!j) return;
-      j.status = 'completed';
-      j.progress = 100;
-      j.voiceId = `voice_${Date.now()}`;
-    });
-  }, 1000);
   return job;
 }
 

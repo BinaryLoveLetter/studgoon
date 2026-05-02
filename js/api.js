@@ -187,31 +187,11 @@ const VIDEO_PROVIDERS = {
     defaultModel: 'kling-v3',
     models: ['kling-v3', 'kling-v3-omni', 'kling-v2-1-master', 'kling-v2-6', 'kling-v2-1', 'kling-v1-6'],
   },
-  sora: {
-    id: 'sora',
-    name: 'OpenAI Sora',
-    icon: '🌀',
-    description: 'OpenAI Sora 2 视频生成，支持文生视频和图生视频',
-    baseUrl: 'https://api.openai.com',
-    detectUrl: (url) => /openai\.com/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: 'sk-...',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      createVideo: '/v1/videos',
-      getVideo: '/v1/videos/{id}',
-      listVideos: '/v1/videos',
-      deleteVideo: '/v1/videos/{id}',
-    },
-    defaultModel: 'sora2',
-    models: ['sora2', 'sora2-pro'],
-  },
   pika: {
     id: 'pika',
-    name: 'Pika',
+    name: 'Pika (实验性)',
     icon: '⚡',
-    description: 'Pika 视频生成，支持文生视频/图生视频/特效',
+    description: 'Pika 视频生成（实验性，API 可能不稳定）',
     baseUrl: 'https://api.pikapikapika.io',
     detectUrl: (url) => /pikapika/i.test(url),
     authType: 'bearer',
@@ -409,20 +389,6 @@ const TTS_PROVIDERS = {
       tts: '/cognitiveservices/v1',
       voices: '/cognitiveservices/voices/list',
     },
-    defaultVoice: 'zh-CN-XiaoxiaoNeural',
-  },
-  edge_tts: {
-    id: 'edge_tts',
-    name: 'Edge TTS (免费)',
-    icon: '🌐',
-    description: '微软 Edge 浏览器 TTS 接口，免费使用，中文效果优秀',
-    baseUrl: 'https://speech.platform.bing.com',
-    detectUrl: (url) => /bing\.com|edge.*tts/i.test(url),
-    authType: 'none',
-    authLabel: '',
-    authPlaceholder: '无需 API Key（免费）',
-    capabilities: ['text-to-speech', 'multi-language'],
-    apiEndpoints: {},
     defaultVoice: 'zh-CN-XiaoxiaoNeural',
   },
   volcengine: {
@@ -1351,32 +1317,6 @@ async function submitKlingVideoTask(prompt, options = {}) {
   return { taskId, status: 'processing', provider: 'kling' };
 }
 
-async function submitSoraVideoTask(prompt, options = {}) {
-  const config = getVideoConfig();
-  const provider = VIDEO_PROVIDERS.sora;
-  const headers = {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${config.apiKey}`,
-  };
-
-  const url = buildUrl(config.apiUrl || provider.baseUrl, provider.apiEndpoints.createVideo, config.corsProxy);
-  const body = {
-    model: config.model || provider.defaultModel,
-    prompt,
-    size: options.size || '1280x720',
-    duration: options.duration || 5,
-  };
-  if (options.imageUrl) body.image_url = options.imageUrl;
-
-  const resp = await rateLimitedFetch(url, { method: 'POST', headers, body: JSON.stringify(body) }, 30000);
-  if (!resp.ok) {
-    const text = await resp.text().catch(() => '');
-    throw new Error(`Sora 请求失败 (${resp.status}): ${text.slice(0, 200)}`);
-  }
-  const data = await resp.json();
-  return { taskId: data.id, status: 'processing', provider: 'sora' };
-}
-
 async function submitPikaVideoTask(prompt, options = {}) {
   const config = getVideoConfig();
   const provider = VIDEO_PROVIDERS.pika;
@@ -1600,7 +1540,6 @@ export async function submitVideoTask(prompt, options = {}) {
   switch (config.provider) {
     case 'runway': return submitRunwayVideoTask(prompt, options);
     case 'kling': return submitKlingVideoTask(prompt, options);
-    case 'sora': return submitSoraVideoTask(prompt, options);
     case 'pika': return submitPikaVideoTask(prompt, options);
     case 'seedance': return submitSeedanceVideoTask(prompt, options);
     case 'hailuo': return submitHailuoVideoTask(prompt, options);
@@ -1652,17 +1591,6 @@ export async function getVideoTaskStatus(taskId, providerId) {
       const taskData = data.data || data;
       const status = taskData.task_status === 'succeed' ? 'completed' : taskData.task_status === 'failed' ? 'failed' : 'processing';
       const videos = (taskData.task_result?.videos || []).map(v => ({ url: v.url, duration: v.duration }));
-      return { taskId, status, videos };
-    }
-    case 'sora': {
-      const provider = VIDEO_PROVIDERS.sora;
-      const headers = { 'Authorization': `Bearer ${config.apiKey}` };
-      const url = buildUrl(config.apiUrl || provider.baseUrl, `/v1/videos/${taskId}`, config.corsProxy);
-      const resp = await rateLimitedFetch(url, { method: 'GET', headers }, 15000);
-      if (!resp.ok) throw new Error(`查询 Sora 任务失败 (${resp.status})`);
-      const data = await resp.json();
-      const status = data.status === 'completed' ? 'completed' : data.status === 'failed' ? 'failed' : 'processing';
-      const videos = data.url ? [{ url: data.url }] : [];
       return { taskId, status, videos };
     }
     case 'pika': {
@@ -1796,7 +1724,7 @@ export function getTTSStatus() {
   const config = getTTSConfig();
   const provider = TTS_PROVIDERS[config.provider] || TTS_PROVIDERS.browser;
   return {
-    configured: config.provider === 'browser' || config.provider === 'edge_tts' || !!config.apiKey,
+    configured: config.provider === 'browser' || !!config.apiKey,
     provider: config.provider,
     providerName: provider.name,
     providerIcon: provider.icon,
@@ -1920,36 +1848,6 @@ async function submitAzureTTS(text, options = {}) {
   return { audioBlob: blob, format: 'mp3', provider: 'azure' };
 }
 
-async function submitEdgeTTS(text, options = {}) {
-  const voice = options.voice || 'zh-CN-XiaoxiaoNeural';
-  const rate = options.rate || '+0%';
-  const pitch = options.pitch || '+0Hz';
-
-  const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>
-    <voice name='${voice}'><prosody pitch='${pitch}' rate='${rate}'>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</prosody></voice>
-  </speak>`;
-
-  const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
-  const headers = {
-    'Content-Type': 'application/ssml+xml',
-    'X-Microsoft-OutputFormat': 'audio-16khz-128kbitrate-mono-mp3',
-    'User-Agent': 'Mozilla/5.0',
-  };
-
-  try {
-    const resp = await fetchWithTimeout(`${url}?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&ConnectionId=${crypto.randomUUID()}`, {
-      method: 'POST',
-      headers,
-      body: ssml,
-    }, 30000);
-    if (!resp.ok) throw new Error(`Edge TTS 请求失败 (${resp.status})`);
-    const blob = await resp.blob();
-    return { audioBlob: blob, format: 'mp3', provider: 'edge_tts' };
-  } catch (err) {
-    throw new Error(`Edge TTS 失败: ${err.message}。建议使用浏览器内置 TTS 或配置其他 TTS 供应商`);
-  }
-}
-
 async function submitVolcengineTTS(text, options = {}) {
   const config = getTTSConfig();
   const provider = TTS_PROVIDERS.volcengine;
@@ -2045,7 +1943,6 @@ export async function submitTTSTask(text, options = {}) {
     case 'fish_audio': return submitFishAudioTTS(text, options);
     case 'xfyun': return submitXfyunTTS(text, options);
     case 'azure': return submitAzureTTS(text, options);
-    case 'edge_tts': return submitEdgeTTS(text, options);
     case 'volcengine': return submitVolcengineTTS(text, options);
     case 'cosyvoice': return submitCosyVoiceTTS(text, options);
     case 'browser': return submitBrowserTTS(text, options);

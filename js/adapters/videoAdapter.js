@@ -107,26 +107,6 @@ const VIDEO_ADAPTERS = {
       return { status, videos };
     },
   },
-  sora: {
-    buildSubmitBody(prompt, options, config, provider) {
-      const endpoint = provider.apiEndpoints.createVideo;
-      const body = {
-        model: config.model || provider.defaultModel,
-        prompt,
-        size: options.size || '1280x720',
-        duration: options.duration || 5,
-      };
-      if (options.imageUrl) body.image_url = options.imageUrl;
-      return { endpoint, body };
-    },
-    extractTaskId(data) { return data.id; },
-    buildStatusEndpoint(taskId) { return `/v1/videos/${taskId}`; },
-    parseStatus(data) {
-      const status = data.status === 'completed' ? 'completed' : data.status === 'failed' ? 'failed' : 'processing';
-      const videos = data.url ? [{ url: data.url }] : [];
-      return { status, videos };
-    },
-  },
   pika: {
     buildSubmitBody(prompt, options, config, provider) {
       const endpoint = provider.apiEndpoints.generate;

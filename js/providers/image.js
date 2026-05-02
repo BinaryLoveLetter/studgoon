@@ -96,14 +96,16 @@ export const PROVIDERS = {
     id: 'generic',
     name: '自定义 API',
     icon: '🔗',
-    description: '通用 API 接口，支持自定义请求格式',
+    description: '通用 OpenAI 兼容 API 接口，支持 /v1/images/generations 格式',
     baseUrl: '',
     detectUrl: () => false,
     authType: 'bearer',
     authLabel: 'API Key',
     authPlaceholder: '输入 API Key',
     capabilities: ['text-to-image'],
-    apiEndpoints: {},
+    apiEndpoints: {
+      textToImage: '/v1/images/generations',
+    },
   },
 };
 
