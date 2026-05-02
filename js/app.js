@@ -8,7 +8,7 @@ import { toggleHelpPanel } from './render/renderHelp.js';
 
 // Handler imports
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
-import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard } from './handlers/handlersAsset.js';
+import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
@@ -254,6 +254,8 @@ const CLICK_HANDLERS = {
   '.btn-submit-scene': handleSubmitScene,
   '#btnBatchGenCanvas': handleBatchGenCanvas,
   '.btn-batch-gen-storyboard': handleBatchGenStoryboard,
+  '.char-ref-delete': handleCharRefImageDelete,
+  '#btnExportChar': handleExportCharacter,
 
   // Script / storyboard handlers
   '#btnAddScript': handleScriptNew,

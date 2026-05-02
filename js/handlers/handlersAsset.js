@@ -1,4 +1,4 @@
-import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView } from '../state.js';
+import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast } from '../utils.js';
 import { getApiStatus, submitAndPoll, downloadImage } from '../api.js';
@@ -131,4 +131,101 @@ export function handleBatchGenStoryboard(e, target) {
   }
   showToast(`🎬 已提交 ${count} 个分镜生图任务`);
   renderAll();
+}
+
+export function handleCharRefImageUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+
+  readFileAsDataURL(file).then(dataUrl => {
+    const refImages = [...(ch.referenceImages || [])];
+    refImages.push({ url: dataUrl, label: `参考${refImages.length + 1}` });
+    updateCharacter(ch.id, { referenceImages: refImages });
+    renderAll();
+    showToast('✓ 参考图已添加');
+  });
+}
+
+export function handleCharRefImageDelete(e, target) {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  const idx = parseInt(target.dataset.refIdx, 10);
+  if (isNaN(idx)) return;
+
+  const refImages = [...(ch.referenceImages || [])];
+  refImages.splice(idx, 1);
+  updateCharacter(ch.id, { referenceImages: refImages });
+  renderAll();
+  showToast('✓ 参考图已删除');
+}
+
+export function handleCharVisualLock(e) {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  updateCharacter(ch.id, { visualLocked: e.target.checked });
+  renderAll();
+  showToast(e.target.checked ? '🔒 角色视觉已锁定' : '🔓 角色视觉已解锁');
+}
+
+export function handleCharAppearanceChange(e) {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  updateCharacter(ch.id, { appearance: e.target.value });
+}
+
+export function handleExportCharacter() {
+  const ch = getCurrentCharacter();
+  if (!ch) return;
+  const exportData = {
+    _type: 'studgoon_character',
+    version: 1,
+    name: ch.name,
+    role: ch.role,
+    desc: ch.desc,
+    appearance: ch.appearance || '',
+    avatarColor: ch.avatarColor || '',
+    tags: ch.tags || [],
+    referenceImages: ch.referenceImages || [],
+    visualLocked: ch.visualLocked || false,
+    exportedAt: Date.now(),
+  };
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `studgoon_char_${ch.name}_${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✓ 角色卡已导出');
+}
+
+export function handleImportCharacter(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data._type !== 'studgoon_character') {
+        showToast('无效的角色卡文件', false);
+        return;
+      }
+      const ch = getCurrentCharacter();
+      if (!ch) return;
+      const updates = {};
+      if (data.appearance) updates.appearance = data.appearance;
+      if (data.referenceImages?.length) updates.referenceImages = data.referenceImages;
+      if (data.tags?.length) updates.tags = [...new Set([...ch.tags, ...data.tags])];
+      if (data.desc) updates.desc = data.desc;
+      if (data.visualLocked !== undefined) updates.visualLocked = data.visualLocked;
+      updateCharacter(ch.id, updates);
+      renderAll();
+      showToast(`✓ 已导入角色「${data.name}」的外观设定`);
+    } catch {
+      showToast('角色卡文件解析失败', false);
+    }
+  };
+  reader.readAsText(file);
 }

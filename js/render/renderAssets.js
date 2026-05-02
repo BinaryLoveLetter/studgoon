@@ -170,8 +170,10 @@ export function renderMainAssetContent() {
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold">${escapeHtml(c.name)}</h1>
             <span class="badge">${escapeHtml(c.role)}</span>
+            ${c.visualLocked ? '<span class="badge bg-green-500/20 text-green-400">🔒 视觉锁定</span>' : ''}
           </div>
           <p class="text-sm text-gray-400 mt-1">${escapeHtml(c.desc)}</p>
+          ${c.appearance ? `<p class="text-xs text-accent/70 mt-1 font-mono">${escapeHtml(c.appearance.slice(0, 80))}${c.appearance.length > 80 ? '…' : ''}</p>` : ''}
           <div class="flex flex-wrap gap-1.5 mt-3">${c.tags.map(t => `<span class="badge">#${escapeHtml(t)}</span>`).join('')}</div>
         </div>
       </div>
@@ -179,6 +181,42 @@ export function renderMainAssetContent() {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         新建资产
       </button>
+      <button id="btnExportChar" class="shrink-0 px-3 py-2 text-sm rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-gray-300 transition" title="导出角色卡（含参考图+外貌描述）">📤 导出</button>
+      <label class="shrink-0 px-3 py-2 text-sm rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-gray-300 transition cursor-pointer" title="导入角色卡">
+        📥 导入
+        <input type="file" id="btnImportChar" accept=".json" class="hidden" />
+      </label>
+    </div>
+
+    <div class="mb-4 p-3 rounded-xl bg-bg-800/50 border border-line/30">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold text-gray-400">角色参考图</span>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer">
+            <input type="checkbox" id="charVisualLock" ${c.visualLocked ? 'checked' : ''} class="w-3.5 h-3.5 rounded accent-accent" />
+            视觉锁定
+          </label>
+        </div>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        ${(c.referenceImages || []).map((img, i) => `
+          <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-line/50 group">
+            <img src="${img.url}" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+              <button class="char-ref-delete text-red-400 text-xs" data-ref-idx="${i}">✕</button>
+            </div>
+            <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[9px] text-center text-gray-300 py-0.5">${img.label || `图${i + 1}`}</div>
+          </div>
+        `).join('')}
+        <label class="w-16 h-16 rounded-lg border-2 border-dashed border-line/50 flex flex-col items-center justify-center cursor-pointer hover:border-accent/40 transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span class="text-[9px] text-gray-500 mt-0.5">上传</span>
+          <input type="file" id="charRefImageUpload" accept="image/*" class="hidden" />
+        </label>
+      </div>
+      <div class="mt-2">
+        <textarea id="charAppearanceInput" rows="1" class="w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 resize-none focus:outline-none focus:border-accent" placeholder="角色外貌英文Prompt（如：1girl, long black hair, blue eyes, school uniform）">${escapeHtml(c.appearance || '')}</textarea>
+      </div>
     </div>
 
     ${a ? renderAssetPreview(a) : emptyState({ icon: '🖼️', title: '暂无资产', desc: '为角色添加图片、视频等资产，管理提示词和生成参数', actions: [{ label: '+ 新建资产', id: 'btnNewAssetEmpty' }] })}

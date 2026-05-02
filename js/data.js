@@ -255,6 +255,10 @@ function ensureProjectFields(proj) {
   if (!proj.collaborationComments) proj.collaborationComments = [];
   if (!proj.versionHistory) proj.versionHistory = [];
   for (const ch of (proj.characters || [])) {
+    if (ch.appearance === undefined) ch.appearance = '';
+    if (ch.avatarUrl === undefined) ch.avatarUrl = '';
+    if (ch.referenceImages === undefined) ch.referenceImages = [];
+    if (ch.visualLocked === undefined) ch.visualLocked = false;
     for (const asset of (ch.assets || [])) {
       if (asset.referenceImageUrl === undefined) asset.referenceImageUrl = '';
       if (asset.loraId === undefined) asset.loraId = '';

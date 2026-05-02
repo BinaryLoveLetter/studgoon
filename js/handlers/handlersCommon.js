@@ -4,6 +4,7 @@ import { showToast, escapeHtml } from '../utils.js';
 import { scanModels } from '../api.js';
 import { importData, saveData } from '../data.js';
 import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
+import { handleCharRefImageUpload, handleCharVisualLock, handleCharAppearanceChange, handleImportCharacter } from './handlersAsset.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -107,6 +108,9 @@ export function handleDelegatedInput(e) {
   if (e.target.id === 'comicPanelPrompt') {
     handleComicPanelPromptChange(e, e.target);
   }
+  if (e.target.id === 'charAppearanceInput') {
+    handleCharAppearanceChange(e);
+  }
 }
 
 export function handleDelegatedChange(e) {
@@ -143,6 +147,15 @@ export function handleDelegatedChange(e) {
   }
   if (e.target.classList.contains('bubble-pos-select')) {
     handleComicBubblePosChange(e, e.target);
+  }
+  if (e.target.id === 'charRefImageUpload') {
+    handleCharRefImageUpload(e);
+  }
+  if (e.target.id === 'charVisualLock') {
+    handleCharVisualLock(e);
+  }
+  if (e.target.id === 'btnImportChar') {
+    handleImportCharacter(e);
   }
 }
 

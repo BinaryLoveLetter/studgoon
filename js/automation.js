@@ -1,6 +1,7 @@
 import { getData, getCurrentProject, updateAsset, addAsset } from './state.js';
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
+import { injectCharacterAppearance } from './llm.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -264,17 +265,31 @@ class TaskQueue {
   }
 
   async _runLiveTask(task) {
+    const proj = getCurrentProject();
+    const characters = proj?.characters || [];
+    const enhancedPrompt = injectCharacterAppearance(task.prompt, characters);
+
+    let refImageUrl = task.referenceImageUrl || '';
+    if (!refImageUrl) {
+      const lockedChar = characters.find(c =>
+        c.visualLocked && c.referenceImages && c.referenceImages.length > 0
+      );
+      if (lockedChar) {
+        refImageUrl = lockedChar.referenceImages[0].url;
+      }
+    }
+
     const options = {
       neg: task.neg,
       width: task.size.split('x')[0] || '1024',
       height: task.size.split('x')[1] || '1024',
       model: task.model || undefined,
-      referenceImageUrl: task.referenceImageUrl || '',
+      referenceImageUrl: refImageUrl,
       loraId: task.loraId || '',
       seedLock: !!task.seedLock,
     };
 
-    const result = await submitAndPoll(task.prompt, options, (status, attempt) => {
+    const result = await submitAndPoll(enhancedPrompt, options, (status, attempt) => {
       task.progress = Math.min(10 + attempt * 5, 95);
       this._save();
     });

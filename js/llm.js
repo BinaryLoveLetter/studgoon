@@ -653,16 +653,28 @@ ${charDesc}
 }
 
 export async function generateStoryboardFromScene(scene, characters, style) {
-  const charDesc = characters.map(c => `${c.name}: ${c.desc}`).join('；');
+  const charDesc = characters.map(c => {
+    let desc = `${c.name}: ${c.desc}`;
+    if (c.appearance) desc += `\n外貌关键词(必须严格遵循): ${c.appearance}`;
+    if (c.visualLocked) desc += `\n⚠️ 此角色视觉已锁定，所有分镜中必须保持外貌一致`;
+    if (c.referenceImages && c.referenceImages.length > 0) desc += `\n参考图: 已提供${c.referenceImages.length}张`;
+    return desc;
+  }).join('\n\n');
   const messages = [
     {
       role: 'system',
       content: `你是一位专业的分镜师。请将场景描述拆分为详细的分镜面板，并为每个面板生成AI图像生成用的英文Prompt。
+
+关键规则：
+- 角色外貌关键词必须原样出现在每个包含该角色的prompt中，不可省略或改写
+- 视觉锁定的角色，其外貌描述在所有分镜中必须完全一致
+- prompt中角色外貌部分用方括号标注，如 [1girl, long black hair, blue eyes]
+
 输出格式为 JSON 数组，每个面板包含：
 - description: 分镜描述（中文）
 - cameraAngle: 镜头角度（中景/特写/远景/过肩/俯拍/仰拍等）
 - characterNames: 出场角色名称数组
-- prompt: AI图像生成英文Prompt（详细，包含构图、光线、风格）
+- prompt: AI图像生成英文Prompt（详细，包含构图、光线、风格，角色外貌必须原样注入）
 - neg: Negative Prompt
 - duration: 该分镜持续秒数
 - transition: 转场方式（切/淡入淡出/划变等）
@@ -1432,6 +1444,26 @@ export function buildCharacterPrompt(char) {
     'dark gothic aesthetic, cinematic lighting, 8k, hyperdetailed, anamorphic lens flare, film grain',
   ];
   return parts.filter(Boolean).join(', ');
+}
+
+export function buildCharacterAppearanceTag(char) {
+  if (!char) return '';
+  const parts = [];
+  if (char.appearance) parts.push(char.appearance);
+  if (char.visualLocked && parts.length > 0) {
+    parts.push('(locked appearance:1.3)');
+  }
+  return parts.join(', ');
+}
+
+export function injectCharacterAppearance(prompt, characters) {
+  if (!characters || characters.length === 0) return prompt;
+  const lockedChars = characters.filter(c => c.visualLocked && c.appearance);
+  if (lockedChars.length === 0) return prompt;
+
+  const injection = lockedChars.map(c => `[${c.name}: ${c.appearance}]`).join(' ');
+  if (prompt.includes(injection)) return prompt;
+  return `${prompt}, ${injection}`;
 }
 
 export function buildScenePrompt(scene) {

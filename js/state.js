@@ -283,8 +283,12 @@ export function addCharacter(charData) {
     name: charData.name || '未命名角色',
     role: charData.role || '未定义',
     desc: charData.desc || '',
+    appearance: charData.appearance || '',
     avatarColor: charData.avatarColor || 'from-gray-400 to-gray-600',
+    avatarUrl: charData.avatarUrl || '',
     tags: charData.tags || [],
+    referenceImages: charData.referenceImages || [],
+    visualLocked: charData.visualLocked || false,
     assets: [],
   };
   proj.characters.push(newChar);
