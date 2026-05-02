@@ -1,4 +1,4 @@
-import { getCurrentProject } from '../state.js';
+﻿import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getTaskQueue } from '../automation.js';
 import { $, emptyState } from './renderCommon.js';
@@ -28,7 +28,7 @@ export function renderScriptView() {
             <h3 class="text-lg font-semibold">${escapeHtml(script.title)}</h3>
             <div class="flex items-center gap-2">
               <button class="btn-add-scene px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-sm text-gray-300 transition" data-script-id="${script.id}">+ 添加场景</button>
-              <button class="btn-delete-script p-1.5 rounded-lg hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition" data-script-id="${script.id}" title="删除剧本">
+              <button class="btn-delete-script p-1.5 rounded-lg hover:bg-red-500/20 text-gray-500 hover:text-rose-400 transition" data-script-id="${script.id}" title="删除剧本">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               </button>
             </div>
@@ -50,7 +50,7 @@ export function renderScriptView() {
                   <button class="btn-add-dialogue p-1 rounded hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-script-id="${script.id}" data-scene-id="${scene.id}" title="添加对白">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="10" y1="10" x2="14" y2="10"/></svg>
                   </button>
-                  <button class="btn-delete-scene p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition" data-script-id="${script.id}" data-scene-id="${scene.id}" title="删除场景">
+                  <button class="btn-delete-scene p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-rose-400 transition" data-script-id="${script.id}" data-scene-id="${scene.id}" title="删除场景">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 </div>
@@ -65,7 +65,7 @@ export function renderScriptView() {
                 return `<div class="text-sm flex items-start gap-1 group/dlg">
                   <span class="text-accent font-medium shrink-0">${escapeHtml(ch?.name || '未知')}</span><span class="text-gray-500 shrink-0">：</span>
                   <span class="text-gray-300 flex-1">${escapeHtml(d.line)}</span>
-                  <button class="btn-del-dialogue opacity-0 group-hover/dlg:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-gray-600 hover:text-red-400 transition shrink-0" data-script-id="${script.id}" data-scene-id="${scene.id}" data-dlg-idx="${di}" title="删除对白">
+                  <button class="btn-del-dialogue opacity-0 group-hover/dlg:opacity-100 p-0.5 rounded hover:bg-red-500/20 text-gray-600 hover:text-rose-400 transition shrink-0" data-script-id="${script.id}" data-scene-id="${scene.id}" data-dlg-idx="${di}" title="删除对白">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                   </button>
                 </div>`;

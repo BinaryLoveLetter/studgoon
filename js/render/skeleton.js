@@ -92,7 +92,7 @@ export function renderProgressSteps(steps, currentStep) {
         const colorClass = isDone ? 'text-emerald-400' : isActive ? 'text-accent' : 'text-gray-600';
         return `
           <div class="flex items-center gap-1 ${colorClass}">
-            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${isDone ? 'bg-emerald-500/20' : isActive ? 'bg-accent/20' : 'bg-bg-700'}">${icon}</span>
+            <span class="flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold ${isDone ? 'bg-emerald-500/20' : isActive ? 'bg-accent/20' : 'bg-bg-700'}">${icon}</span>
             <span class="text-[11px] ${isActive ? 'font-medium' : ''}">${step}</span>
           </div>
           ${i < steps.length - 1 ? '<span class="text-gray-700 text-xs">→</span>' : ''}

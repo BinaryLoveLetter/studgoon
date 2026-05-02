@@ -1,6 +1,8 @@
-import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes } from '../state.js';
+import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor, lockCharacterSeed, unlockCharacterSeed } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $, renderAll, emptyState } from './renderCommon.js';
+import { mountComponent } from '../components/mount.js';
+import { CharacterBibleEditor, ConsistencyAnchorList, SeedLockBadge } from '../components/CharacterBible.js';
 
 export function renderAssetView() {
   renderCharacterList();
@@ -32,12 +34,12 @@ export function renderSeriesSidebar() {
 
   if (bible) {
     html += `<div class="px-2 py-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20 mb-1">
-      <div class="text-[10px] text-emerald-400 font-semibold mb-1">📖 故事圣经 ✓</div>
-      <div class="text-[10px] text-gray-500 truncate">${escapeHtml(bible.corePremise?.slice(0, 40) || '')}</div>
+      <div class="text-[11px] text-emerald-400 font-semibold mb-1">📖 故事圣经 ✓</div>
+      <div class="text-[11px] text-gray-500 truncate">${escapeHtml(bible.corePremise?.slice(0, 40) || '')}</div>
     </div>`;
   } else {
     html += `<div class="px-2 py-2 rounded-lg bg-bg-700 border border-line mb-1">
-      <div class="text-[10px] text-gray-500">📖 故事圣经 — 未生成</div>
+      <div class="text-[11px] text-gray-500">📖 故事圣经 — 未生成</div>
     </div>`;
   }
 
@@ -49,22 +51,22 @@ export function renderSeriesSidebar() {
       const color = pct >= 100 ? 'text-emerald-400' : pct > 0 ? 'text-accent' : 'text-gray-500';
       html += `<div class="px-2 py-1.5 rounded-lg bg-bg-700/50 border border-line/30 mb-0.5 hover:bg-bg-700 transition cursor-pointer" title="弧${i + 1}: ${escapeHtml(arc.title)}">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-semibold ${color}">弧${i + 1} ${escapeHtml(arc.title)}</span>
-          <span class="text-[9px] text-gray-500">${arcEps.length}/${arcTotal}</span>
+          <span class="text-[11px] font-semibold ${color}">弧${i + 1} ${escapeHtml(arc.title)}</span>
+          <span class="text-[11px] text-gray-500">${arcEps.length}/${arcTotal}</span>
         </div>
         <div class="w-full h-0.5 rounded-full bg-bg-600 mt-1 overflow-hidden"><div class="${pct >= 100 ? 'bg-emerald-500' : 'bg-accent'} h-full rounded-full" style="width:${pct}%"></div></div>
       </div>`;
     });
   } else if (bible) {
     html += `<div class="px-2 py-2 rounded-lg bg-bg-700 border border-line mb-1">
-      <div class="text-[10px] text-gray-500">🗺️ 弧线规划 — 未规划</div>
+      <div class="text-[11px] text-gray-500">🗺️ 弧线规划 — 未规划</div>
     </div>`;
   }
 
   if (episodes.length > 0) {
     html += `<div class="mt-2 pt-2 border-t border-line/30">
-      <div class="text-[10px] text-gray-500 font-semibold mb-1">已生成集数</div>
-      <div class="flex flex-wrap gap-0.5">${episodes.map(ep => `<span class="text-[9px] px-1 py-0.5 rounded bg-bg-700 text-gray-400 border border-line/30">${ep.episodeNumber}</span>`).join('')}</div>
+      <div class="text-[11px] text-gray-500 font-semibold mb-1">已生成集数</div>
+      <div class="flex flex-wrap gap-0.5">${episodes.map(ep => `<span class="text-[11px] px-1 py-0.5 rounded bg-bg-700 text-gray-400 border border-line/30">${ep.episodeNumber}</span>`).join('')}</div>
     </div>`;
   }
 
@@ -106,7 +108,7 @@ export function renderCharacterList() {
     const el = document.createElement('div');
     el.className = `char-item group w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent hover:bg-bg-700 transition cursor-pointer ${c.id === state.currentCharId ? 'active' : ''}`;
     el.innerHTML = `
-      <div class="w-9 h-9 shrink-0 rounded-full ${c.avatarUrl ? 'overflow-hidden border border-accent/30' : 'bg-gradient-to-br ' + c.avatarColor} flex items-center justify-center text-white font-semibold text-sm">${c.avatarUrl ? `<img src="${c.avatarUrl}" class="w-full h-full object-cover" />` : escapeHtml(c.name.slice(0, 1))}</div>
+      <div class="w-9 h-9 shrink-0 rounded-full ${c.avatarUrl ? 'overflow-hidden border border-accent/30' : 'bg-gradient-to-br ' + (c.avatarColor || 'from-gray-400 to-gray-600')} flex items-center justify-center text-white font-semibold text-sm">${c.avatarUrl ? `<img src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" />` : escapeHtml(c.name.slice(0, 1))}</div>
       <div class="min-w-0 flex-1">
         <div class="text-sm font-medium text-gray-100 truncate">${escapeHtml(c.name)}</div>
         <div class="text-[11px] text-gray-500 truncate">${escapeHtml(c.role)} · ${c.assets.length} 个资产</div>
@@ -115,7 +117,7 @@ export function renderCharacterList() {
         <button class="char-edit-btn p-1 rounded hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-char-id="${c.id}" title="编辑角色">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
-        <button class="char-delete-btn p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition" data-char-id="${c.id}" title="删除角色">
+        <button class="char-delete-btn p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-rose-400 transition" data-char-id="${c.id}" title="删除角色">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -148,13 +150,13 @@ export function renderMainAssetContent() {
 
   if (!c) {
     container.innerHTML = `
-      <div class="flex flex-col items-center justify-center py-20 text-center">
-        <div class="w-20 h-20 rounded-2xl bg-bg-700 flex items-center justify-center mb-4">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-gray-500"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <div class="flex flex-col items-center justify-center py-24 text-center">
+        <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-accent/10 to-electric/10 flex items-center justify-center mb-6 border border-accent/10">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-purple-300/40"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-        <h2 class="text-lg font-semibold text-gray-300 mb-1">选择一个角色</h2>
-        <p class="text-sm text-gray-500">从左侧列表选择角色，或创建新角色开始</p>
-        <p class="text-xs text-gray-600 mt-2">💡 点击左上角「?」按钮查看详细使用说明</p>
+        <h2 class="text-xl font-bold text-gray-200 mb-2">选择一个角色</h2>
+        <p class="text-sm text-gray-500 max-w-xs">从左侧列表选择角色，或创建新角色开始创作</p>
+        <p class="text-xs text-gray-600 mt-4">💡 点击右上角「?」按钮查看详细使用说明</p>
       </div>
     `;
     return;
@@ -163,64 +165,68 @@ export function renderMainAssetContent() {
   const a = getCurrentAsset();
 
   container.innerHTML = `
-    <div class="flex items-start justify-between gap-4 mb-4">
-      <div class="flex items-start gap-3">
-        ${c.avatarUrl ? `<div class="w-14 h-14 rounded-xl overflow-hidden border-2 border-accent/30 flex-shrink-0"><img src="${c.avatarUrl}" class="w-full h-full object-cover" /></div>` : `<div class="w-14 h-14 rounded-xl bg-gradient-to-br ${c.avatarColor} flex items-center justify-center text-white font-bold text-xl flex-shrink-0">${escapeHtml(c.name.slice(0, 1))}</div>`}
+    <div class="flex items-start justify-between gap-4 mb-6">
+      <div class="flex items-start gap-4">
+        ${c.avatarUrl ? `<div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-accent/20 flex-shrink-0 shadow-lg shadow-accent/10"><img src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" /></div>` : `<div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${c.avatarColor || 'from-purple-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 shadow-lg">${escapeHtml(c.name.slice(0, 1))}</div>`}
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl sm:text-2xl font-bold">${escapeHtml(c.name)}</h1>
-            <span class="badge">${escapeHtml(c.role)}</span>
-            ${c.visualLocked ? '<span class="badge bg-green-500/20 text-green-400">🔒 视觉锁定</span>' : ''}
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${escapeHtml(c.name)}</h1>
+            <span class="badge text-xs">${escapeHtml(c.role)}</span>
+            ${c.visualLocked ? '<span class="badge bg-emerald-500/15 text-emerald-400 border-emerald-500/25">🔒 视觉锁定</span>' : ''}
+            ${c.lockedSeed ? `<span class="badge bg-cyan-500/15 text-cyan-400 border-cyan-500/25">🌱 Seed:${escapeHtml(String(c.lockedSeed).slice(0, 8))}</span>` : ''}
           </div>
-          <p class="text-sm text-gray-400 mt-1">${escapeHtml(c.desc)}</p>
-          ${c.appearance ? `<p class="text-xs text-accent/70 mt-1 font-mono">${escapeHtml(c.appearance.slice(0, 80))}${c.appearance.length > 80 ? '…' : ''}</p>` : ''}
-          <div class="flex flex-wrap gap-1.5 mt-3">${c.tags.map(t => `<span class="badge">#${escapeHtml(t)}</span>`).join('')}</div>
+          <p class="text-sm text-gray-400 mt-1.5 leading-relaxed">${escapeHtml(c.desc)}</p>
+          ${c.bible?.consistencyAnchor ? `<p class="text-xs text-violet-400/70 mt-1.5">⚓ ${escapeHtml(c.bible.consistencyAnchor)}</p>` : ''}
+          ${c.appearance ? `<p class="text-xs text-accent/60 mt-1 font-mono">${escapeHtml(c.appearance.slice(0, 100))}${c.appearance.length > 100 ? '…' : ''}</p>` : ''}
+          <div class="flex flex-wrap gap-1.5 mt-3">${c.tags.map(t => `<span class="badge text-[11px]">#${escapeHtml(t)}</span>`).join('')}</div>
         </div>
       </div>
-      <button id="btnNewAsset" class="shrink-0 inline-flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-accent hover:bg-accent-hover text-white font-medium transition">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        新建资产
-      </button>
-      <button id="btnExportChar" class="shrink-0 px-3 py-2 text-sm rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-gray-300 transition" title="导出角色卡（含参考图+外貌描述）">📤 导出</button>
-      <label class="shrink-0 px-3 py-2 text-sm rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-gray-300 transition cursor-pointer" title="导入角色卡">
-        📥 导入
-        <input type="file" id="btnImportChar" accept=".json" class="hidden" />
-      </label>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button id="btnNewAsset" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          新建资产
+        </button>
+        <button id="btnExportChar" class="px-3 py-2.5 text-sm rounded-xl bg-bg-700/60 hover:bg-bg-600 border border-line/50 text-gray-300 transition" title="导出角色卡">📤</button>
+        <label class="px-3 py-2.5 text-sm rounded-xl bg-bg-700/60 hover:bg-bg-600 border border-line/50 text-gray-300 transition cursor-pointer" title="导入角色卡">
+          📥
+          <input type="file" id="btnImportChar" accept=".json" class="hidden" />
+        </label>
+      </div>
     </div>
 
-    <div class="mb-4 p-3 rounded-xl bg-bg-800/50 border border-line/30">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-semibold text-gray-400">角色参考图</span>
-        <div class="flex items-center gap-2">
-          <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer">
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">角色参考图</span>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer">
             <input type="checkbox" id="charVisualLock" ${c.visualLocked ? 'checked' : ''} class="w-3.5 h-3.5 rounded accent-accent" />
             视觉锁定
           </label>
         </div>
       </div>
-      <div class="flex gap-2 flex-wrap">
+      <div class="flex gap-3 flex-wrap">
         ${(c.referenceImages || []).map((img, i) => `
-          <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-line/50 group">
-            <img src="${img.url}" class="w-full h-full object-cover" />
+          <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-line/40 group shadow-sm">
+            <img src="${escapeHtml(img.url)}" class="w-full h-full object-cover" alt="${escapeHtml(img.label || `参考图${i + 1}`)}" />
             <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-              <button class="char-ref-delete text-red-400 text-xs" data-ref-idx="${i}">✕</button>
+              <button class="char-ref-delete text-rose-400 text-sm font-bold" data-ref-idx="${i}">✕</button>
             </div>
-            <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[9px] text-center text-gray-300 py-0.5">${img.label || `图${i + 1}`}</div>
+            <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[11px] text-center text-gray-300 py-0.5">${escapeHtml(img.label || `图${i + 1}`)}</div>
           </div>
         `).join('')}
-        <label class="w-16 h-16 rounded-lg border-2 border-dashed border-line/50 flex flex-col items-center justify-center cursor-pointer hover:border-accent/40 transition">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span class="text-[9px] text-gray-500 mt-0.5">上传</span>
+        <label class="w-20 h-20 rounded-xl border-2 border-dashed border-line/40 flex flex-col items-center justify-center cursor-pointer hover:border-accent/40 hover:bg-accent/5 transition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-500"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span class="text-[11px] text-gray-500 mt-1">上传</span>
           <input type="file" id="charRefImageUpload" accept="image/*" class="hidden" />
         </label>
       </div>
-      <div class="mt-2">
-        <textarea id="charAppearanceInput" rows="1" class="w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 resize-none focus:outline-none focus:border-accent" placeholder="角色外貌英文Prompt（如：1girl, long black hair, blue eyes, school uniform）">${escapeHtml(c.appearance || '')}</textarea>
+      <div class="mt-3">
+        <textarea id="charAppearanceInput" rows="1" class="w-full bg-bg-700/50 border border-line/40 rounded-xl px-3 py-2 text-xs text-gray-300 resize-none focus:outline-none focus:border-accent/50 leading-relaxed" placeholder="角色外貌英文 Prompt（如：1girl, long black hair, blue eyes, school uniform）">${escapeHtml(c.appearance || '')}</textarea>
       </div>
-      <div class="mt-2 flex gap-2">
-        <input id="charVoiceIdInput" class="flex-1 bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 focus:outline-none focus:border-accent" placeholder="音色ID（如：zh_female_1）" value="${escapeHtml(c.voiceId || '')}" />
-        <select id="charTtsProviderInput" class="bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-300 focus:outline-none focus:border-accent">
-          <option value="">默认</option>
+      <div class="mt-3 flex gap-3">
+        <input id="charVoiceIdInput" class="flex-1 bg-bg-700/50 border border-line/40 rounded-xl px-3 py-2 text-xs text-gray-300 focus:outline-none focus:border-accent/50" placeholder="音色ID（如：zh_female_1）" value="${escapeHtml(c.voiceId || '')}" />
+        <select id="charTtsProviderInput" class="bg-bg-700/50 border border-line/40 rounded-xl px-3 py-2 text-xs text-gray-300 focus:outline-none focus:border-accent/50">
+          <option value="">默认 TTS</option>
           <option value="elevenlabs" ${c.ttsProvider === 'elevenlabs' ? 'selected' : ''}>ElevenLabs</option>
           <option value="fish_audio" ${c.ttsProvider === 'fish_audio' ? 'selected' : ''}>Fish Audio</option>
           <option value="azure" ${c.ttsProvider === 'azure' ? 'selected' : ''}>Azure</option>
@@ -230,10 +236,50 @@ export function renderMainAssetContent() {
       </div>
     </div>
 
+    ${c.bible && Object.values(c.bible).some(v => v && typeof v === 'string' && v.trim()) ? `
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">📖 角色圣经</span>
+        <button id="btnEditBible" class="text-xs px-3 py-1 rounded-lg bg-bg-700/50 hover:bg-bg-600 text-gray-400 transition border border-line/30">编辑</button>
+      </div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+        ${c.bible.appearance ? `<div><span class="text-gray-500">外貌</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.appearance.slice(0, 60))}</span></div>` : ''}
+        ${c.bible.personality ? `<div><span class="text-gray-500">性格</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.personality.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.clothingDaily ? `<div><span class="text-gray-500">日常服装</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.clothingDaily.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.clothingKey ? `<div><span class="text-gray-500">关键服装</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.clothingKey.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.speechStyle ? `<div><span class="text-gray-500">说话风格</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.speechStyle.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.coreDesire ? `<div><span class="text-gray-500">核心欲望</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.coreDesire.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.fatalWeakness ? `<div><span class="text-gray-500">致命弱点</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.fatalWeakness.slice(0, 50))}</span></div>` : ''}
+        ${c.bible.arcDirection ? `<div><span class="text-gray-500">成长方向</span> <span class="text-gray-300 ml-1">${escapeHtml(c.bible.arcDirection.slice(0, 50))}</span></div>` : ''}
+      </div>
+      ${c.bible.aiPrompt ? `<div class="mt-3 text-[11px] text-gray-500 font-mono bg-bg-700/50 rounded-xl p-3 line-clamp-2 border border-line/20">${escapeHtml(c.bible.aiPrompt.slice(0, 150))}</div>` : ''}
+    </div>
+    ` : ''}
+
+    <div id="bibleEditorMount" class="hidden mb-6"></div>
+
+    ${c.consistencyAnchors?.length > 0 ? `
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">⚓ 一致性锚点 · ${c.consistencyAnchors.length}</span>
+        <button id="btnAddAnchor" class="text-xs px-3 py-1 rounded-lg bg-bg-700/50 hover:bg-bg-600 text-gray-400 transition border border-line/30">+ 添加</button>
+      </div>
+      <div class="space-y-2">
+        ${c.consistencyAnchors.map(a => `
+          <div class="flex items-center gap-3 text-xs">
+            <span class="px-2 py-1 rounded-lg ${a.type === 'appearance' ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20' : a.type === 'clothing' ? 'bg-pink-500/15 text-pink-400 border border-pink-500/20' : 'bg-amber-500/15 text-amber-400 border border-amber-500/20'}">${escapeHtml(a.type)}</span>
+            <span class="text-gray-300 flex-1">${escapeHtml(a.description)}</span>
+            <button class="anchor-delete text-gray-600 hover:text-rose-400 transition p-1" data-anchor-id="${escapeHtml(a.id)}">✕</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    ` : ''}
+
     ${a ? renderAssetPreview(a) : emptyState({ icon: '🖼️', title: '暂无资产', desc: '为角色添加图片、视频等资产，管理提示词和生成参数', actions: [{ label: '+ 新建资产', id: 'btnNewAssetEmpty' }] })}
 
-    <div class="mt-5">
-      <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">资产列表 · ${c.assets.length} 个</div>
+    <div class="mt-8">
+      <div class="text-xs font-bold text-purple-300/50 uppercase tracking-widest mb-3">资产列表 · ${c.assets.length} 个</div>
       <div id="thumbList" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3"></div>
     </div>
   `;
@@ -256,10 +302,10 @@ export function renderMainAssetContent() {
             ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="white" opacity="0.7"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
             : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
         </div>` : ''}
-        <div class="absolute top-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-black/60 text-white uppercase tracking-wider">${asset.type}</div>
-        ${asset.status === 'pending' ? '<div class="absolute top-1 left-1 text-[9px] px-1 py-0.5 rounded bg-amber-500/80 text-white">待生成</div>' : asset.status === 'generating' ? '<div class="absolute top-1 left-1 text-[9px] px-1 py-0.5 rounded bg-blue-500/80 text-white pulse-dot">生成中</div>' : asset.status === 'failed' ? '<div class="absolute top-1 left-1 text-[9px] px-1 py-0.5 rounded bg-rose-500/80 text-white">失败</div>' : ''}
+        <div class="absolute top-1 right-1 text-[11px] px-1.5 py-0.5 rounded bg-black/60 text-white uppercase tracking-wider">${asset.type}</div>
+        ${asset.status === 'pending' ? '<div class="absolute top-1 left-1 text-[11px] px-1 py-0.5 rounded bg-amber-500/80 text-white">待生成</div>' : asset.status === 'generating' ? '<div class="absolute top-1 left-1 text-[11px] px-1 py-0.5 rounded bg-blue-500/80 text-white pulse-dot">生成中</div>' : asset.status === 'failed' ? '<div class="absolute top-1 left-1 text-[11px] px-1 py-0.5 rounded bg-rose-500/80 text-white">失败</div>' : ''}
         <div class="absolute bottom-0 left-0 right-0 px-2 py-1.5 bg-gradient-to-t from-black/80 to-transparent">
-          <div class="text-[10px] text-gray-100 truncate">${escapeHtml(asset.title)}</div>
+          <div class="text-[11px] text-gray-100 truncate">${escapeHtml(asset.title)}</div>
         </div>
         <div class="absolute top-1 left-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition">
           <button class="asset-edit-btn w-5 h-5 rounded bg-black/60 flex items-center justify-center text-white hover:bg-accent/80" data-asset-id="${asset.id}" title="编辑">
@@ -294,6 +340,46 @@ export function renderMainAssetContent() {
       thumbs.appendChild(t);
     });
   }
+
+  const btnEditBible = container.querySelector('#btnEditBible');
+  if (btnEditBible) {
+    btnEditBible.addEventListener('click', () => {
+      const mount = container.querySelector('#bibleEditorMount');
+      if (!mount || !c) return;
+      mount.classList.toggle('hidden');
+      if (!mount.classList.contains('hidden')) {
+        mountComponent(CharacterBibleEditor, '#bibleEditorMount', {
+          bible: c.bible || {},
+          charName: c.name,
+          onSave: (draft) => {
+            setCharacterBible(c.id, draft);
+            renderAll();
+          },
+        });
+      }
+    });
+  }
+
+  const btnAddAnchor = container.querySelector('#btnAddAnchor');
+  if (btnAddAnchor) {
+    btnAddAnchor.addEventListener('click', () => {
+      const desc = prompt('输入一致性锚点描述:');
+      if (!desc || !c) return;
+      addConsistencyAnchor(c.id, { description: desc, type: 'appearance', label: '锚点' });
+      renderAll();
+    });
+  }
+
+  container.querySelectorAll('.anchor-delete').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!c) return;
+      const anchorId = btn.dataset.anchorId;
+      if (anchorId) {
+        removeConsistencyAnchor(c.id, anchorId);
+        renderAll();
+      }
+    });
+  });
 }
 
 function renderAssetPreview(a) {

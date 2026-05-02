@@ -37,7 +37,7 @@ export function renderSeriesView() {
         </div>
         <div class="space-y-3">
           <div>
-            <label class="text-[11px] text-gray-500 mb-1 block">故事概念 <span class="text-red-400">*</span></label>
+            <label class="text-[11px] text-gray-500 mb-1 block">故事概念 <span class="text-rose-400">*</span></label>
             <textarea id="seriesConcept" rows="3" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent resize-none" placeholder="描述你想创作的短剧故事，越详细越好…&#10;例：一个失忆的刑警在追查连环杀人案时，发现所有线索都指向自己，而真正的凶手似乎来自25年前的一桩悬案…">${escapeHtml(cfg.concept || '')}</textarea>
           </div>
           <div class="grid grid-cols-3 gap-3">
@@ -174,27 +174,27 @@ function renderBibleContent(bible) {
   return `
     <div class="space-y-4" id="bibleEditor">
       <div class="p-3 rounded-xl bg-bg-900/80 border border-line/50">
-        <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">核心设定</div>
+        <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">核心设定</div>
         <textarea class="bible-edit w-full bg-transparent text-sm text-gray-200 focus:outline-none resize-none border-0 p-0" rows="3" data-path="corePremise">${escapeHtml(bible.corePremise || '')}</textarea>
       </div>
       <div class="p-3 rounded-xl bg-bg-900/80 border border-line/50">
-        <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">🛡️ 世界规则（铁律）</div>
+        <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">🛡️ 世界规则（铁律）</div>
         ${(bible.rules || []).map((r, i) => `
           <div class="flex items-start gap-1 mb-1">
             <span class="text-xs text-gray-500 mt-1">${i + 1}.</span>
             <textarea class="bible-edit flex-1 bg-transparent text-sm text-gray-300 focus:outline-none resize-none border-0 p-0" rows="1" data-path="rules.${i}">${escapeHtml(r)}</textarea>
-            <button class="bible-del-item text-gray-600 hover:text-red-400 text-xs p-0.5" data-path="rules.${i}" title="删除">✕</button>
+            <button class="bible-del-item text-gray-600 hover:text-rose-400 text-xs p-0.5" data-path="rules.${i}" title="删除">✕</button>
           </div>
         `).join('')}
-        <button class="bible-add-item text-[10px] text-accent hover:underline mt-1" data-path="rules">+ 添加规则</button>
+        <button class="bible-add-item text-[11px] text-accent hover:underline mt-1" data-path="rules">+ 添加规则</button>
       </div>
       <div class="p-3 rounded-xl bg-bg-900/80 border border-line/50">
-        <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">👤 角色圣经</div>
+        <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">👤 角色圣经</div>
         <div class="space-y-2">${(bible.characters || []).map((c, i) => `
           <div class="p-2 rounded-lg bg-bg-800/80 border border-line/30">
             <div class="flex items-center justify-between">
               <input class="bible-edit bg-transparent font-semibold text-sm text-accent focus:outline-none border-0 p-0" data-path="characters.${i}.name" value="${escapeHtml(c.name)}" />
-              <button class="bible-del-item text-gray-600 hover:text-red-400 text-xs p-0.5" data-path="characters.${i}" title="删除角色">✕</button>
+              <button class="bible-del-item text-gray-600 hover:text-rose-400 text-xs p-0.5" data-path="characters.${i}" title="删除角色">✕</button>
             </div>
             <div class="text-xs text-gray-400 mt-1">核心特质：<input class="bible-edit bg-transparent text-gray-300 focus:outline-none border-0 p-0 text-xs w-3/4" data-path="characters.${i}.coreTrait" value="${escapeHtml(c.coreTrait)}" /></div>
             <div class="text-xs text-gray-400">说话方式：<input class="bible-edit bg-transparent text-gray-300 focus:outline-none border-0 p-0 text-xs w-3/4" data-path="characters.${i}.speechPattern" value="${escapeHtml(c.speechPattern)}" /></div>
@@ -202,10 +202,10 @@ function renderBibleContent(bible) {
             <div class="text-xs text-gray-400">禁止行为：<input class="bible-edit bg-transparent text-rose-400/70 focus:outline-none border-0 p-0 text-xs w-3/4" data-path="characters.${i}.forbiddenBehaviorStr" value="${escapeHtml((c.forbiddenBehavior || []).join('、'))}" placeholder="用顿号分隔" /></div>
           </div>
         `).join('')}</div>
-        <button class="bible-add-item text-[10px] text-accent hover:underline mt-1" data-path="characters">+ 添加角色</button>
+        <button class="bible-add-item text-[11px] text-accent hover:underline mt-1" data-path="characters">+ 添加角色</button>
       </div>
       <div class="p-3 rounded-xl bg-bg-900/80 border border-line/50">
-        <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">🔗 关系图谱</div>
+        <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">🔗 关系图谱</div>
         ${(bible.relationships || []).map((r, i) => `
           <div class="flex items-center gap-1 mb-1 text-xs">
             <input class="bible-edit bg-transparent text-gray-200 focus:outline-none border-0 p-0 w-16" data-path="relationships.${i}.from" value="${escapeHtml(r.from)}" />
@@ -213,13 +213,13 @@ function renderBibleContent(bible) {
             <input class="bible-edit bg-transparent text-gray-200 focus:outline-none border-0 p-0 w-16" data-path="relationships.${i}.to" value="${escapeHtml(r.to)}" />
             <span class="text-gray-500">：</span>
             <input class="bible-edit bg-transparent text-gray-300 focus:outline-none border-0 p-0 flex-1" data-path="relationships.${i}.initial" value="${escapeHtml(r.initial)}" />
-            <button class="bible-del-item text-gray-600 hover:text-red-400 text-xs p-0.5" data-path="relationships.${i}" title="删除">✕</button>
+            <button class="bible-del-item text-gray-600 hover:text-rose-400 text-xs p-0.5" data-path="relationships.${i}" title="删除">✕</button>
           </div>
         `).join('')}
-        <button class="bible-add-item text-[10px] text-accent hover:underline mt-1" data-path="relationships">+ 添加关系</button>
+        <button class="bible-add-item text-[11px] text-accent hover:underline mt-1" data-path="relationships">+ 添加关系</button>
       </div>
       <div class="p-3 rounded-xl bg-bg-900/80 border border-line/50">
-        <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">🎯 主题线索</div>
+        <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">🎯 主题线索</div>
         <textarea class="bible-edit w-full bg-transparent text-sm text-gray-200 focus:outline-none resize-none border-0 p-0" rows="2" data-path="themesStr" placeholder="每行一个主题">${escapeHtml((bible.themes || []).join('\n'))}</textarea>
       </div>
       <div class="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
@@ -228,7 +228,7 @@ function renderBibleContent(bible) {
           <div class="p-2 rounded-lg bg-bg-800/80 border border-amber-500/10 mb-1">
             <div class="flex items-center justify-between">
               <input class="bible-edit bg-transparent text-sm text-gray-200 focus:outline-none border-0 p-0 flex-1" data-path="foreshadowing.${i}.hint" value="${escapeHtml(f.hint)}" />
-              <button class="bible-del-item text-gray-600 hover:text-red-400 text-xs p-0.5" data-path="foreshadowing.${i}" title="删除">✕</button>
+              <button class="bible-del-item text-gray-600 hover:text-rose-400 text-xs p-0.5" data-path="foreshadowing.${i}" title="删除">✕</button>
             </div>
             <div class="flex items-center gap-1 text-xs mt-1">
               <span class="text-gray-500">埋：</span><input class="bible-edit bg-transparent text-gray-300 focus:outline-none border-0 p-0 w-20" data-path="foreshadowing.${i}.plantRange" value="${escapeHtml(f.plantRange)}" />
@@ -237,7 +237,7 @@ function renderBibleContent(bible) {
             </div>
           </div>
         `).join('')}
-        <button class="bible-add-item text-[10px] text-accent hover:underline mt-1" data-path="foreshadowing">+ 添加伏笔</button>
+        <button class="bible-add-item text-[11px] text-accent hover:underline mt-1" data-path="foreshadowing">+ 添加伏笔</button>
       </div>
       <div class="p-3 rounded-xl bg-rose-500/5 border border-rose-500/20">
         <div class="text-[11px] text-rose-400/60 uppercase tracking-wider mb-1">🚫 禁忌清单</div>
@@ -295,7 +295,7 @@ function renderGlobalProgress(bible, arcPlan, episodes, cfg) {
       const arcTotal = arc.endEp - arc.startEp + 1;
       const arcPct = Math.min(100, Math.round(arcEps.length / arcTotal * 100));
       const color = arcPct >= 100 ? 'bg-emerald-500' : arcPct > 0 ? 'bg-accent' : 'bg-bg-600';
-      arcsProgress += `<div class="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg-900/80 border border-line/50 text-[10px]" title="弧${i + 1}: ${escapeHtml(arc.title)} 第${arc.startEp}-${arc.endEp}集">
+      arcsProgress += `<div class="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg-900/80 border border-line/50 text-[11px]" title="弧${i + 1}: ${escapeHtml(arc.title)} 第${arc.startEp}-${arc.endEp}集">
         <span class="text-gray-400">弧${i + 1}</span>
         <div class="w-12 h-1 rounded-full bg-bg-600 overflow-hidden"><div class="${color} h-full rounded-full" style="width:${arcPct}%"></div></div>
         <span class="text-gray-500">${arcEps.length}/${arcTotal}</span>
@@ -337,7 +337,7 @@ function renderForeshadowingTracker(bible, episodes) {
     else if (planted) { status = '已埋'; statusClass = 'text-amber-400 bg-amber-500/10 border-amber-500/20'; statusIcon = '🟡'; }
     else { status = '待埋'; statusClass = 'text-gray-500 bg-bg-700 border-line'; statusIcon = '⚪'; }
 
-    return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg border ${statusClass} text-[10px]">
+    return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg border ${statusClass} text-[11px]">
       <span>${statusIcon}</span>
       <span class="font-medium flex-1">${escapeHtml(f.hint)}</span>
       <span class="text-gray-500">埋:${escapeHtml(plantRange)}</span>
@@ -350,7 +350,7 @@ function renderForeshadowingTracker(bible, episodes) {
     <div class="mt-3 pt-3 border-t border-line/30">
       <div class="flex items-center justify-between mb-1.5">
         <span class="text-[11px] text-amber-400/80 font-semibold">⚡ 伏笔追踪</span>
-        <span class="text-[10px] text-gray-500">${foreshadowing.filter(f => episodes.some(ep => ep.foreshadowingPayedOff?.includes(f.hint))).length}/${foreshadowing.length} 已回收</span>
+        <span class="text-[11px] text-gray-500">${foreshadowing.filter(f => episodes.some(ep => ep.foreshadowingPayedOff?.includes(f.hint))).length}/${foreshadowing.length} 已回收</span>
       </div>
       <div class="flex flex-wrap gap-1">${items.join('')}</div>
     </div>
@@ -370,21 +370,21 @@ function renderEpisodesList(episodes, arcPlan) {
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold text-accent">第${ep.episodeNumber}集</span>
                 <span class="text-sm font-semibold text-gray-200">${escapeHtml(ep.title || '')}</span>
-                ${arc ? `<span class="text-[10px] text-gray-500 bg-bg-700 px-1.5 py-0.5 rounded">${escapeHtml(arc.title)}</span>` : ''}
-                ${hasError ? '<span class="text-[9px] px-1 py-0.5 rounded bg-rose-500/20 text-rose-400">生成失败</span>' : ''}
+                ${arc ? `<span class="text-[11px] text-gray-500 bg-bg-700 px-1.5 py-0.5 rounded">${escapeHtml(arc.title)}</span>` : ''}
+                ${hasError ? '<span class="text-[11px] px-1 py-0.5 rounded bg-rose-500/20 text-rose-400">生成失败</span>' : ''}
               </div>
               <div class="flex items-center gap-1">
-                <button class="btn-ep-to-storyboard text-[10px] text-emerald-400 hover:text-emerald-300 transition px-1.5 py-0.5 rounded hover:bg-emerald-500/10" data-ep-idx="${i}" title="生成分镜并跳转">🎬 分镜</button>
-                <button class="btn-del-episode text-gray-600 hover:text-red-400 transition text-xs p-1" data-ep-idx="${i}" title="删除">✕</button>
+                <button class="btn-ep-to-storyboard text-[11px] text-emerald-400 hover:text-emerald-300 transition px-1.5 py-0.5 rounded hover:bg-emerald-500/10" data-ep-idx="${i}" title="生成分镜并跳转">🎬 分镜</button>
+                <button class="btn-del-episode text-gray-600 hover:text-rose-400 transition text-xs p-1" data-ep-idx="${i}" title="删除">✕</button>
               </div>
             </div>
             <p class="text-xs text-gray-400 mb-1">${escapeHtml(ep.summary || '')}</p>
             ${ep.hook ? `<div class="text-xs text-accent/70">🪝 ${escapeHtml(ep.hook)}</div>` : ''}
-            ${ep.lintIssues?.length ? `<div class="mt-1 text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1">质检预警：${ep.lintIssues.length} 项（展开查看）</div>` : ''}
+            ${ep.lintIssues?.length ? `<div class="mt-1 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1">质检预警：${ep.lintIssues.length} 项（展开查看）</div>` : ''}
             ${(ep.foreshadowingPlanted?.length || ep.foreshadowingPayedOff?.length) ? `
               <div class="flex gap-2 mt-1">
-                ${ep.foreshadowingPlanted?.length ? `<span class="text-[10px] text-amber-400/60">📌 埋伏笔: ${ep.foreshadowingPlanted.map(escapeHtml).join(', ')}</span>` : ''}
-                ${ep.foreshadowingPayedOff?.length ? `<span class="text-[10px] text-emerald-400/60">✅ 收伏笔: ${ep.foreshadowingPayedOff.map(escapeHtml).join(', ')}</span>` : ''}
+                ${ep.foreshadowingPlanted?.length ? `<span class="text-[11px] text-amber-400/60">📌 埋伏笔: ${ep.foreshadowingPlanted.map(escapeHtml).join(', ')}</span>` : ''}
+                ${ep.foreshadowingPayedOff?.length ? `<span class="text-[11px] text-emerald-400/60">✅ 收伏笔: ${ep.foreshadowingPayedOff.map(escapeHtml).join(', ')}</span>` : ''}
               </div>
             ` : ''}
             <div class="mt-2 hidden ep-detail">
@@ -395,19 +395,19 @@ function renderEpisodesList(episodes, arcPlan) {
                   ${(sc.dialogues || []).map(d => `<div class="text-xs text-gray-400 ml-2"><span class="text-accent">${escapeHtml(d.character)}</span>: "${escapeHtml(d.line)}" ${d.direction ? `<span class="text-gray-500 italic">${escapeHtml(d.direction)}</span>` : ''}</div>`).join('')}
                 </div>
               `).join('')}
-              ${ep.characterStates ? `<div class="text-[10px] text-gray-500 mt-1">角色状态: ${Object.entries(ep.characterStates).map(([n, st]) => `${escapeHtml(n)}: ${escapeHtml(st.status || '')}`).join('；')}</div>` : ''}
-              ${ep.lintIssues?.length ? `<div class="text-[10px] text-amber-300 mt-1">质检详情：${ep.lintIssues.map(escapeHtml).join('；')}</div>` : ''}
+              ${ep.characterStates ? `<div class="text-[11px] text-gray-500 mt-1">角色状态: ${Object.entries(ep.characterStates).map(([n, st]) => `${escapeHtml(n)}: ${escapeHtml(st.status || '')}`).join('；')}</div>` : ''}
+              ${ep.lintIssues?.length ? `<div class="text-[11px] text-amber-300 mt-1">质检详情：${ep.lintIssues.map(escapeHtml).join('；')}</div>` : ''}
               <div class="flex items-center gap-2 mt-2 pt-2 border-t border-line/30">
-                <span class="text-[10px] text-gray-500">审查：</span>
-                <button class="btn-ep-approve text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition" data-ep-idx="${i}">✅ 通过</button>
-                <button class="btn-ep-regen text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 transition" data-ep-idx="${i}">🔄 重新生成</button>
-                <button class="btn-ep-to-storyboard text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition" data-ep-idx="${i}">🎬 生成分镜</button>
+                <span class="text-[11px] text-gray-500">审查：</span>
+                <button class="btn-ep-approve text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition" data-ep-idx="${i}">✅ 通过</button>
+                <button class="btn-ep-regen text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 transition" data-ep-idx="${i}">🔄 重新生成</button>
+                <button class="btn-ep-to-storyboard text-[11px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition" data-ep-idx="${i}">🎬 生成分镜</button>
               </div>
             </div>
             <div class="flex items-center gap-2 mt-1">
-              <button class="btn-toggle-ep-detail text-[10px] text-accent hover:underline" data-ep-idx="${i}">展开详情 ▾</button>
-              <button class="btn-ep-copy-script text-[10px] text-gray-500 hover:text-gray-300 transition" data-ep-idx="${i}" title="复制剧本文本">📋 复制剧本</button>
-              ${ep._approved ? '<span class="text-[10px] text-emerald-400">✅ 已审查通过</span>' : ''}
+              <button class="btn-toggle-ep-detail text-[11px] text-accent hover:underline" data-ep-idx="${i}">展开详情 ▾</button>
+              <button class="btn-ep-copy-script text-[11px] text-gray-500 hover:text-gray-300 transition" data-ep-idx="${i}" title="复制剧本文本">📋 复制剧本</button>
+              ${ep._approved ? '<span class="text-[11px] text-emerald-400">✅ 已审查通过</span>' : ''}
             </div>
           </div>
         `;

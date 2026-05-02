@@ -1,10 +1,13 @@
 import { getCurrentProject, getProjectComments, getProjectVersions } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $, emptyState } from './renderCommon.js';
+import { mountComponent } from '../components/mount.js';
+import { TimelineBar } from '../components/TimelineBar.js';
 
 let timelinePlaying = false;
 let timelineTimer = null;
 let timelineCurrentIdx = 0;
+let storyboardAbortCtrl = null;
 
 export function renderStoryboardView() {
   const proj = getCurrentProject();
@@ -34,10 +37,10 @@ export function renderStoryboardView() {
     html += `
       <div class="glass rounded-xl p-3 mb-4 border border-line/30">
         <div class="flex items-center gap-2 mb-2">
-          <span class="text-[10px] text-gray-500 uppercase tracking-wider">时间线</span>
-          <span class="text-[10px] text-gray-600">${allPanels.length} 个分镜 · ${totalDuration}s</span>
+          <span class="text-[11px] text-gray-500 uppercase tracking-wider">时间线</span>
+          <span class="text-[11px] text-gray-600">${allPanels.length} 个分镜 · ${totalDuration}s</span>
           <div class="flex-1"></div>
-          <span id="timelineTimeDisplay" class="text-[10px] text-gray-500 font-mono">0:00 / ${formatTimelineTime(totalDuration)}</span>
+          <span id="timelineTimeDisplay" class="text-[11px] text-gray-500 font-mono">0:00 / ${formatTimelineTime(totalDuration)}</span>
         </div>
         <div class="relative">
           <div id="timelineTrack" class="flex gap-1 overflow-x-auto pb-2 scrollbar-thin" style="scroll-behavior:smooth">
@@ -47,7 +50,7 @@ export function renderStoryboardView() {
               return `
                 <div class="timeline-panel flex-shrink-0 rounded-md border border-line/50 hover:border-accent/50 transition cursor-pointer overflow-hidden" data-panel-idx="${i}" style="width:${widthPx}px;min-height:40px;background:linear-gradient(135deg,#1d222d,#11141b)">
                   <div class="flex items-center justify-center h-full px-1">
-                    <span class="text-[9px] text-gray-400 truncate">${escapeHtml(panel.description?.slice(0, 12) || `#${i + 1}`)}</span>
+                    <span class="text-[11px] text-gray-400 truncate">${escapeHtml(panel.description?.slice(0, 12) || `#${i + 1}`)}</span>
                   </div>
                   <div class="text-[8px] text-center text-gray-600 border-t border-line/30 py-0.5">${dur}s</div>
                 </div>
@@ -63,16 +66,18 @@ export function renderStoryboardView() {
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 mb-1">
-                <span id="timelinePreviewOrder" class="badge text-[10px] bg-accent/20 text-accent"></span>
+                <span id="timelinePreviewOrder" class="badge text-[11px] bg-accent/20 text-accent"></span>
                 <span id="timelinePreviewCamera" class="text-[11px] text-gray-400"></span>
               </div>
               <p id="timelinePreviewDesc" class="text-sm text-gray-200 line-clamp-2"></p>
-              <p id="timelinePreviewPrompt" class="text-[10px] text-gray-500 mt-1 line-clamp-1 font-mono"></p>
+              <p id="timelinePreviewPrompt" class="text-[11px] text-gray-500 mt-1 line-clamp-1 font-mono"></p>
             </div>
           </div>
         </div>
       </div>
     `;
+
+    html += `<div id="timelineBarMount" class="mb-4"></div>`;
   }
 
   if (proj.storyboards.length === 0) {
@@ -104,22 +109,22 @@ export function renderStoryboardView() {
                 ${hasAssets ? '<div class="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center"><svg width="8" height="8" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>' : ''}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.3"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
                 <div class="absolute bottom-1 left-1 flex gap-1">
-                  <span class="text-[9px] px-1 py-0.5 rounded bg-black/50 text-gray-300">${panel.duration || 3}s</span>
-                  ${panel.transition ? `<span class="text-[9px] px-1 py-0.5 rounded bg-black/50 text-gray-400">${escapeHtml(panel.transition)}</span>` : ''}
+                  <span class="text-[11px] px-1 py-0.5 rounded bg-black/50 text-gray-300">${panel.duration || 3}s</span>
+                  ${panel.transition ? `<span class="text-[11px] px-1 py-0.5 rounded bg-black/50 text-gray-400">${escapeHtml(panel.transition)}</span>` : ''}
                 </div>
                 <div class="absolute top-1 left-1 cursor-grab text-gray-500 hover:text-gray-300 drag-handle" title="拖拽排序">⠿</div>
               </div>
               <div class="flex items-center gap-1 mb-1">
-                <span class="badge text-[10px] bg-accent/20 text-accent border-accent/30">#${panel.order}</span>
+                <span class="badge text-[11px] bg-accent/20 text-accent border-accent/30">#${panel.order}</span>
                 <span class="text-[11px] text-gray-400">${escapeHtml(panel.cameraAngle || '')}</span>
-                ${!hasPrompt ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-400 ml-auto">缺提示词</span>' : ''}
+                ${!hasPrompt ? '<span class="text-[11px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-400 ml-auto">缺提示词</span>' : ''}
               </div>
               <p class="text-xs text-gray-300 line-clamp-2">${escapeHtml(panel.description)}</p>
-              ${panel.prompt ? `<p class="text-[10px] text-gray-500 mt-1 line-clamp-2 font-mono">${escapeHtml(panel.prompt.slice(0, 80))}${panel.prompt.length > 80 ? '...' : ''}</p>` : ''}
+              ${panel.prompt ? `<p class="text-[11px] text-gray-500 mt-1 line-clamp-2 font-mono">${escapeHtml(panel.prompt.slice(0, 80))}${panel.prompt.length > 80 ? '...' : ''}</p>` : ''}
               <div class="flex items-center gap-1 mt-2">
-                ${panel.characterIds.map(cid => {
+                ${(panel.characterIds || []).map(cid => {
                   const ch = proj.characters.find(c => c.id === cid);
-                  return ch ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-bg-600 text-gray-400">${escapeHtml(ch.name.slice(0, 2))}</span>` : '';
+                  return ch ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-bg-600 text-gray-400">${escapeHtml(ch.name.slice(0, 2))}</span>` : '';
                 }).join('')}
                 <button class="btn-copy-panel-prompt ml-auto p-1 rounded hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-panel-prompt="${escapeHtml(panel.prompt || '')}" title="复制提示词">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -136,6 +141,32 @@ export function renderStoryboardView() {
   container.innerHTML = html;
   setupTimelinePlayback(proj);
   setupPanelDragSort();
+  mountTimelineBar(proj);
+}
+
+function mountTimelineBar(proj) {
+  const mount = $('#timelineBarMount');
+  if (!mount || !proj) return;
+  const allPanels = proj.storyboards.flatMap(sb => sb.panels);
+  if (allPanels.length === 0) return;
+  mountComponent(TimelineBar, '#timelineBarMount', {
+    panels: allPanels,
+    currentIndex: timelineCurrentIdx,
+    isPlaying: timelinePlaying,
+    duration: 3,
+    onSelect: (idx) => {
+      timelineCurrentIdx = idx;
+      const track = document.getElementById('timelineTrack');
+      if (track) {
+        const panel = track.querySelector(`[data-panel-idx="${idx}"]`);
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+      }
+    },
+    onPlay: () => {
+      const playBtn = document.getElementById('btnTimelinePlay');
+      if (playBtn) playBtn.click();
+    },
+  });
 }
 
 function formatTimelineTime(seconds) {
@@ -147,6 +178,10 @@ function formatTimelineTime(seconds) {
 function setupTimelinePlayback(proj) {
   const playBtn = document.getElementById('btnTimelinePlay');
   if (!playBtn) return;
+
+  if (storyboardAbortCtrl) storyboardAbortCtrl.abort();
+  storyboardAbortCtrl = new AbortController();
+  const { signal } = storyboardAbortCtrl;
 
   const allPanels = proj.storyboards.flatMap(sb => sb.panels);
   const durations = allPanels.map(p => p.duration || 3);
@@ -163,14 +198,14 @@ function setupTimelinePlayback(proj) {
       return;
     }
     startTimelinePlayback(allPanels, durations, cumulativeTimes);
-  });
+  }, { signal });
 
   document.querySelectorAll('.timeline-panel').forEach(el => {
     el.addEventListener('click', () => {
       const idx = parseInt(el.dataset.panelIdx, 10);
       if (isNaN(idx)) return;
       showTimelinePreview(allPanels[idx], idx, cumulativeTimes);
-    });
+    }, { signal });
   });
 }
 
@@ -267,7 +302,7 @@ function showTimelinePreview(panel, idx, cumulativeTimes) {
       }
       if (!imageUrl && panel.imageUrl) imageUrl = panel.imageUrl;
       if (imageUrl) {
-        imgEl.innerHTML = `<img src="${imageUrl}" class="w-full h-full object-cover" />`;
+        imgEl.innerHTML = `<img src="${escapeHtml(imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />`;
       }
     }
   }
@@ -290,14 +325,14 @@ function setupPanelDragSort() {
       card.style.opacity = '0.4';
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', card.dataset.panelId);
-    });
+    }, { signal: storyboardAbortCtrl?.signal });
 
     container.addEventListener('dragend', (e) => {
       const card = e.target.closest('.panel-card');
       if (card) card.style.opacity = '1';
       dragSrc = null;
       container.querySelectorAll('.panel-card').forEach(c => c.style.borderLeft = '');
-    });
+    }, { signal: storyboardAbortCtrl?.signal });
 
     container.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -307,7 +342,7 @@ function setupPanelDragSort() {
         container.querySelectorAll('.panel-card').forEach(c => c.style.borderLeft = '');
         card.style.borderLeft = '2px solid var(--accent, #0ea5e9)';
       }
-    });
+    }, { signal: storyboardAbortCtrl?.signal });
 
     container.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -338,6 +373,6 @@ function setupPanelDragSort() {
           });
         });
       });
-    });
+    }, { signal: storyboardAbortCtrl?.signal });
   });
 }

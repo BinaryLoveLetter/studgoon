@@ -176,3 +176,63 @@ export async function runSelfCritiqueLoop(generateFn, critiqueFn, input, maxRoun
     finalScore: critiqueResult?.average ?? null,
   };
 }
+
+export async function critiquePanels(panels, llmChatFn) {
+  if (!panels?.length || !llmChatFn) return null;
+  const panelDescs = panels.map((p, i) => {
+    const desc = p.description || p.prompt || '';
+    const chars = (p.characterIds || []).join(',');
+    return `[镜头${i + 1}] 景别:${p.shotType || p.cameraAngle || '中景'} 运镜:${p.cameraMove || '固定'} 角色:${chars} 描述:${desc}`;
+  }).join('\n');
+
+  const prompt = buildCritiquePrompt(panelDescs, 'storyboard');
+  const result = await llmChatFn(prompt);
+  return parseCritiqueResult(result);
+}
+
+export async function checkPanelStyleConsistency(panels, llmChatFn) {
+  if (!panels?.length || !llmChatFn) return null;
+  const prompt = buildStyleConsistencyPrompt(panels);
+  const result = await llmChatFn(prompt);
+  return parseStyleConsistencyResult(result);
+}
+
+export async function critiqueWithAutoFix(panels, llmChatFn, maxRounds = 1) {
+  let currentPanels = [...panels];
+  const history = [];
+
+  for (let round = 0; round <= maxRounds; round++) {
+    const critique = await critiquePanels(currentPanels, llmChatFn);
+    const styleCheck = await checkPanelStyleConsistency(currentPanels, llmChatFn);
+
+    history.push({
+      round,
+      critique,
+      styleCheck,
+      passed: (critique?.passes ?? true) && (styleCheck?.consistent ?? true),
+    });
+
+    if ((critique?.passes ?? true) && (styleCheck?.consistent ?? true)) break;
+
+    if (styleCheck && !styleCheck.consistent && styleCheck.fixes?.length > 0) {
+      for (const fix of styleCheck.fixes) {
+        const match = fix.match(/镜头(\d+)/);
+        if (match) {
+          const idx = parseInt(match[1]) - 1;
+          if (idx >= 0 && idx < currentPanels.length) {
+            if (!currentPanels[idx]._styleNotes) currentPanels[idx]._styleNotes = [];
+            currentPanels[idx]._styleNotes.push(fix);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    panels: currentPanels,
+    history,
+    totalRounds: history.length,
+    passed: history[history.length - 1]?.passed ?? true,
+    finalScore: history[history.length - 1]?.critique?.average ?? null,
+  };
+}

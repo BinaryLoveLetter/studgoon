@@ -411,7 +411,6 @@ export async function initStorage() {
         updatedAt: Date.now(),
       });
       safeSetItem(IDB_MIGRATED_KEY, '1');
-      console.log('IndexedDB migration completed:', lsData.projects.length, 'projects');
     }
   } catch (e) {
     console.warn('IndexedDB init failed, using localStorage only:', e);

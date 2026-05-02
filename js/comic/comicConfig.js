@@ -3,12 +3,20 @@ const PANEL_LAYOUTS = {
   '3-grid': { name: '三格', cols: 3, rows: 1, icon: '▤' },
   '4-grid': { name: '四格', cols: 2, rows: 2, icon: '▦' },
   '6-grid': { name: '六格', cols: 3, rows: 2, icon: '▦' },
+  '8-grid': { name: '八格', cols: 4, rows: 2, icon: '▦' },
+  '9-grid': { name: '九格', cols: 3, rows: 3, icon: '▦' },
   'manga-2v': { name: '漫剧竖排', cols: 1, rows: 2, icon: '▯' },
   'manga-3v': { name: '漫剧三段', cols: 1, rows: 3, icon: '▯' },
   'manga-L': { name: 'L型布局', cols: 2, rows: 2, icon: '◧' },
   'manga-T': { name: 'T型布局', cols: 2, rows: 2, icon: '◨' },
+  'manga-Z': { name: 'Z型布局', cols: 2, rows: 2, icon: '⬡' },
   'wide-top': { name: '宽顶窄底', cols: 1, rows: 2, icon: '▤' },
   'wide-bottom': { name: '窄顶宽底', cols: 1, rows: 2, icon: '▤' },
+  'hero-top': { name: '主角大格', cols: 2, rows: 2, icon: '⬢' },
+  'split-dual': { name: '双人对分', cols: 2, rows: 1, icon: '⬣' },
+  'cinematic': { name: '电影宽幅', cols: 1, rows: 1, icon: '▬' },
+  'manga-4v': { name: '四段竖排', cols: 1, rows: 4, icon: '▯' },
+  'diagonal': { name: '对角线', cols: 2, rows: 2, icon: '◇' },
 };
 
 const TEXT_OVERLAY_TYPES = {
@@ -155,6 +163,30 @@ export function getLayoutCSS(layoutId, containerWidth = 800) {
         gridTemplateAreas: '"a b" "c c"',
         gap: '4px',
       };
+    case 'manga-Z':
+      return {
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gridTemplateRows: '1fr 1fr',
+        gridTemplateAreas: '"a b" "c d"',
+        gap: '4px',
+      };
+    case 'hero-top':
+      return {
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gridTemplateRows: '2fr 1fr',
+        gridTemplateAreas: '"a a" "b c"',
+        gap: '4px',
+      };
+    case 'diagonal':
+      return {
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gridTemplateRows: '1fr 1fr',
+        gridTemplateAreas: '"a b" "c d"',
+        gap: '4px',
+      };
     case 'wide-top':
       return {
         display: 'grid',
@@ -183,12 +215,55 @@ export function getPanelGridArea(layoutId, panelIndex) {
   const areas = {
     'manga-L': ['a', 'b', 'c'],
     'manga-T': ['a', 'b', 'c'],
+    'manga-Z': ['a', 'b', 'c', 'd'],
+    'hero-top': ['a', 'b', 'c'],
+    'diagonal': ['a', 'b', 'c', 'd'],
   };
   const areaList = areas[layoutId];
   if (areaList && panelIndex < areaList.length) {
     return areaList[panelIndex];
   }
   return null;
+}
+
+export function suggestLayoutForPanels(panelCount, emotionPeaks = []) {
+  if (panelCount === 1) return 'cinematic';
+  if (panelCount === 2) return emotionPeaks.includes(0) ? 'wide-top' : '2-grid';
+  if (panelCount === 3) {
+    if (emotionPeaks.includes(0)) return 'manga-L';
+    if (emotionPeaks.includes(2)) return 'manga-T';
+    return '3-grid';
+  }
+  if (panelCount === 4) {
+    if (emotionPeaks.length >= 2) return 'hero-top';
+    return '4-grid';
+  }
+  if (panelCount <= 6) return '6-grid';
+  if (panelCount <= 8) return '8-grid';
+  return '9-grid';
+}
+
+export function autoLayoutPanels(panels) {
+  if (!panels?.length) return [];
+  const pages = [];
+  const CHUNK_SIZES = [4, 6, 3, 4, 6];
+  let offset = 0;
+  let chunkIdx = 0;
+
+  while (offset < panels.length) {
+    const chunkSize = CHUNK_SIZES[chunkIdx % CHUNK_SIZES.length];
+    const chunk = panels.slice(offset, offset + chunkSize);
+    const emotionPeaks = [];
+    chunk.forEach((p, i) => {
+      if (p.isEmotionPeak || p._styleNotes?.length) emotionPeaks.push(i);
+    });
+    const layoutId = suggestLayoutForPanels(chunk.length, emotionPeaks);
+    pages.push({ layoutId, panels: chunk });
+    offset += chunkSize;
+    chunkIdx++;
+  }
+
+  return pages;
 }
 
 export function getBubbleCSS(bubble) {

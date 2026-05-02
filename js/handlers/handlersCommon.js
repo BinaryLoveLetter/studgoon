@@ -182,7 +182,7 @@ export async function handleScanModels() {
     const videoCount = result.models.filter(m => m.type === 'video').length;
     const audioCount = result.models.filter(m => m.type === 'audio').length;
     if (scanResult) {
-      scanResult.innerHTML = `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><div class="flex items-center justify-between mb-2"><span class="text-xs text-emerald-400">✓ 扫描完成 (${result.total} 个模型)</span></div><div class="flex gap-3 text-[11px]"><span class="text-emerald-400">🖼 图像: ${imageCount}</span><span class="text-blue-400">🎬 视频: ${videoCount}</span><span class="text-purple-400">🔊 音频: ${audioCount}</span></div>${result.errors.length > 0 ? `<div class="mt-1 text-[10px] text-amber-400">${result.errors.join('; ')}</div>` : ''}</div>`;
+      scanResult.innerHTML = `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><div class="flex items-center justify-between mb-2"><span class="text-xs text-emerald-400">✓ 扫描完成 (${result.total} 个模型)</span></div><div class="flex gap-3 text-[11px]"><span class="text-emerald-400">🖼 图像: ${imageCount}</span><span class="text-blue-400">🎬 视频: ${videoCount}</span><span class="text-purple-400">🔊 音频: ${audioCount}</span></div>${result.errors.length > 0 ? `<div class="mt-1 text-[11px] text-amber-400">${result.errors.join('; ')}</div>` : ''}</div>`;
     }
     showToast(`扫描完成，发现 ${result.total} 个可用模型`);
   } catch (err) {
@@ -256,9 +256,9 @@ export function openFullscreenPreview(url, type) {
   const content = document.getElementById('fullscreenContent');
   if (!overlay || !content) return;
   if (type === 'video') {
-    content.innerHTML = `<video src="${url}" controls autoplay class="max-w-[90vw] max-h-[90vh] rounded-lg"></video>`;
+    content.innerHTML = `<video src="${escapeHtml(url)}" controls autoplay class="max-w-[90vw] max-h-[90vh] rounded-lg"></video>`;
   } else {
-    content.innerHTML = `<img src="${url}" class="max-w-[90vw] max-h-[90vh] object-contain rounded-lg" />`;
+    content.innerHTML = `<img src="${escapeHtml(url)}" class="max-w-[90vw] max-h-[90vh] object-contain rounded-lg" alt="预览" />`;
   }
   overlay.classList.remove('hidden');
   document.addEventListener('keydown', fullscreenEscHandler);

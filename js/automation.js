@@ -5,7 +5,8 @@ import { injectCharacterAppearance } from './llm.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
-const CONCURRENT_LIMIT = 2;
+const CONCURRENT_LIMIT = 3;
+const AUTO_RETRY_DELAY = 2000;
 
 const PRIORITY = { CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
 
@@ -85,8 +86,10 @@ class TaskQueue {
       model: task.model || '',
       size: task.size || '1024x1024',
       referenceImageUrl: task.referenceImageUrl || '',
+      referenceImages: task.referenceImages || [],
       loraId: task.loraId || '',
       seedLock: !!task.seedLock,
+      lockedSeed: task.lockedSeed || null,
       priority: task.priority ?? PRIORITY.NORMAL,
       status: 'pending',
       progress: 0,
@@ -119,8 +122,10 @@ class TaskQueue {
         model: task.model || '',
         size: task.size || '1024x1024',
         referenceImageUrl: task.referenceImageUrl || '',
+        referenceImages: task.referenceImages || [],
         loraId: task.loraId || '',
         seedLock: !!task.seedLock,
+        lockedSeed: task.lockedSeed || null,
         priority: task.priority ?? PRIORITY.NORMAL,
         status: 'pending',
         progress: 0,
@@ -235,16 +240,24 @@ class TaskQueue {
         });
       }
     } catch (err) {
-      next.status = 'failed';
       next.error = err.message || 'Unknown error';
       next.completedAt = Date.now();
-      this._save();
 
-      if (next.assetId && next.charId) {
-        updateAsset(next.charId, next.assetId, {
-          status: 'failed',
-          taskId: next.id,
-        });
+      if (next.retryCount < MAX_RETRIES) {
+        next.status = 'pending';
+        next.progress = 0;
+        next.retryCount++;
+        this._save();
+        setTimeout(() => this._tryRunNext(), AUTO_RETRY_DELAY);
+      } else {
+        next.status = 'failed';
+        this._save();
+        if (next.assetId && next.charId) {
+          updateAsset(next.charId, next.assetId, {
+            status: 'failed',
+            taskId: next.id,
+          });
+        }
       }
     } finally {
       this.running--;
@@ -270,12 +283,15 @@ class TaskQueue {
     const enhancedPrompt = injectCharacterAppearance(task.prompt, characters);
 
     let refImageUrl = task.referenceImageUrl || '';
+    if (!refImageUrl && task.referenceImages?.length > 0) {
+      refImageUrl = task.referenceImages[0];
+    }
     if (!refImageUrl) {
       const lockedChar = characters.find(c =>
         c.visualLocked && c.referenceImages && c.referenceImages.length > 0
       );
       if (lockedChar) {
-        refImageUrl = lockedChar.referenceImages[0].url;
+        refImageUrl = lockedChar.referenceImages[0];
       }
     }
 
@@ -288,6 +304,10 @@ class TaskQueue {
       loraId: task.loraId || '',
       seedLock: !!task.seedLock,
     };
+
+    if (task.lockedSeed) {
+      options.seed = task.lockedSeed;
+    }
 
     const result = await submitAndPoll(enhancedPrompt, options, (status, attempt) => {
       task.progress = Math.min(10 + attempt * 5, 95);
@@ -304,6 +324,14 @@ class TaskQueue {
 
     if (!task.resultUrl) {
       throw new Error('生成完成但未返回可用结果');
+    }
+
+    if (result.seed && task.charId && task.seedLock) {
+      const { lockCharacterSeed } = await import('./state.js');
+      const char = characters.find(c => c.id === task.charId);
+      if (char && !char.lockedSeed) {
+        lockCharacterSeed(task.charId, String(result.seed));
+      }
     }
   }
 }
@@ -327,18 +355,22 @@ export function batchGenerateFromProject() {
   for (const char of proj.characters) {
     for (const asset of char.assets) {
       if (asset.status === 'pending' && asset.prompt) {
+        const enhancedPrompt = enhancePromptWithBible(asset.prompt, char);
+        const refImages = collectReferenceImages(char);
         tasks.push({
           type: asset.type === 'video' ? 'generate-video' : 'generate-image',
           assetId: asset.id,
           charId: char.id,
           projId: proj.id,
-          prompt: asset.prompt,
+          prompt: enhancedPrompt,
           neg: asset.neg || '',
           model: asset.model || '',
           size: asset.size || '1024x1024',
-          referenceImageUrl: asset.referenceImageUrl || '',
+          referenceImageUrl: refImages[0] || asset.referenceImageUrl || '',
+          referenceImages: refImages,
           loraId: asset.loraId || '',
-          seedLock: !!asset.seedLock,
+          seedLock: !!asset.seedLock || !!char.lockedSeed,
+          lockedSeed: char.lockedSeed || null,
         });
       }
     }
@@ -359,40 +391,48 @@ export function batchGenerateFromStoryboard() {
   for (const sb of proj.storyboards) {
     for (const panel of sb.panels) {
       if (panel.prompt && !panel.assetIds?.length) {
-        const targetCharId = panel.characterIds?.[0] || proj.characters[0]?.id;
-        if (targetCharId) {
-          const targetChar = proj.characters.find(c => c.id === targetCharId);
-          if (!targetChar) continue;
-          const asset = addAsset(targetChar.id, {
-            type: 'image',
-            title: `分镜#${panel.order}`,
-            prompt: panel.prompt,
-            neg: panel.neg || '',
-            model: panel.model || '',
-            size: panel.size || '1024x576',
-            status: 'pending',
-            referenceImageUrl: targetChar.assets?.[0]?.imageUrl || '',
-            loraId: targetChar.assets?.[0]?.loraId || '',
-            seedLock: true,
-          });
-          if (!asset) continue;
-          if (!Array.isArray(panel.assetIds)) panel.assetIds = [];
-          panel.assetIds.push(asset.id);
-          linkedCount++;
-          tasks.push({
-            type: 'generate-image',
-            assetId: asset.id,
-            charId: targetChar.id,
-            projId: proj.id,
-            prompt: panel.prompt,
-            neg: panel.neg || '',
-            model: panel.model || '',
-            size: panel.size || '1024x576',
-            referenceImageUrl: targetChar.assets?.[0]?.imageUrl || '',
-            loraId: targetChar.assets?.[0]?.loraId || '',
-            seedLock: true,
-          });
-        }
+        const charIds = panel.characterIds?.length ? panel.characterIds : (proj.characters[0] ? [proj.characters[0].id] : []);
+        const targetCharId = charIds[0];
+        if (!targetCharId) continue;
+        const targetChar = proj.characters.find(c => c.id === targetCharId);
+        if (!targetChar) continue;
+
+        const { promptSuffix, referenceImages: charRefImages } = buildMultiRefInjection(charIds, proj);
+        const enhancedPrompt = promptSuffix ? `${panel.prompt}, ${promptSuffix}` : panel.prompt;
+        const refImages = collectReferenceImages(targetChar);
+        const allRefs = [...new Set([...charRefImages, ...refImages])];
+
+        const asset = addAsset(targetChar.id, {
+          type: 'image',
+          title: `分镜#${panel.order}`,
+          prompt: enhancedPrompt,
+          neg: panel.neg || '',
+          model: panel.model || '',
+          size: panel.size || '1024x576',
+          status: 'pending',
+          referenceImageUrl: allRefs[0] || '',
+          loraId: targetChar.assets?.[0]?.loraId || '',
+          seedLock: true,
+        });
+        if (!asset) continue;
+        if (!Array.isArray(panel.assetIds)) panel.assetIds = [];
+        panel.assetIds.push(asset.id);
+        linkedCount++;
+        tasks.push({
+          type: 'generate-image',
+          assetId: asset.id,
+          charId: targetChar.id,
+          projId: proj.id,
+          prompt: enhancedPrompt,
+          neg: panel.neg || '',
+          model: panel.model || '',
+          size: panel.size || '1024x576',
+          referenceImageUrl: allRefs[0] || '',
+          referenceImages: allRefs,
+          loraId: targetChar.assets?.[0]?.loraId || '',
+          seedLock: true,
+          lockedSeed: targetChar.lockedSeed || null,
+        });
       }
     }
   }
@@ -402,4 +442,118 @@ export function batchGenerateFromStoryboard() {
   }
   if (tasks.length > 0) queue.addBatch(tasks);
   return tasks.length;
+}
+
+function enhancePromptWithBible(prompt, char) {
+  const bible = char.bible || {};
+  const parts = [prompt];
+  if (bible.consistencyAnchor && !prompt.includes(bible.consistencyAnchor)) {
+    parts.push(bible.consistencyAnchor);
+  }
+  if (char.consistencyAnchors?.length > 0) {
+    const anchorDescs = char.consistencyAnchors.slice(0, 3).map(a => a.description).filter(Boolean);
+    for (const desc of anchorDescs) {
+      if (!prompt.includes(desc)) parts.push(desc);
+    }
+  }
+  if (bible.appearance && !prompt.includes(bible.appearance)) {
+    parts.push(`character appearance: ${bible.appearance}`);
+  }
+  return parts.join(', ');
+}
+
+function collectReferenceImages(char) {
+  const refs = [...(char.referenceImages || [])];
+  for (const asset of char.assets || []) {
+    if (asset.imageUrl && asset.status === 'done' && !refs.includes(asset.imageUrl)) {
+      refs.push(asset.imageUrl);
+    }
+  }
+  return refs.slice(0, 5);
+}
+
+function buildMultiRefInjection(characterIds, proj) {
+  const promptParts = [];
+  const refImages = [];
+  for (const cid of characterIds) {
+    const char = proj.characters.find(c => c.id === cid);
+    if (!char) continue;
+    const bible = char.bible || {};
+    if (bible.appearance || char.appearance) {
+      promptParts.push(`@character:${char.name} ${bible.appearance || char.appearance}`);
+    }
+    if (bible.consistencyAnchor) {
+      promptParts.push(`@anchor:${char.name} ${bible.consistencyAnchor}`);
+    }
+    const charRefs = collectReferenceImages(char);
+    for (const img of charRefs) {
+      if (!refImages.includes(img)) refImages.push(img);
+    }
+  }
+  return {
+    promptSuffix: promptParts.join(', '),
+    referenceImages: refImages,
+  };
+}
+
+export async function oneClickPipeline(onProgress) {
+  const proj = getCurrentProject();
+  if (!proj) { onProgress?.('error', '请先选择项目', 0); return null; }
+
+  const results = { characters: 0, scenes: 0, panels: 0, videos: 0 };
+
+  onProgress?.('step', '正在收集待生成任务...', 5);
+  const queue = getTaskQueue();
+
+  for (const char of proj.characters) {
+    if (char.bible?.aiPrompt && !char.assets?.length) {
+      const asset = addAsset(char.id, {
+        type: 'image',
+        title: `${char.name} 角色立绘`,
+        prompt: char.bible.aiPrompt,
+        neg: 'blurry, lowres, bad anatomy, extra fingers, watermark',
+        size: '1024x1536',
+        status: 'pending',
+        seedLock: true,
+      });
+      if (asset) results.characters++;
+    }
+    for (const asset of char.assets) {
+      if (asset.status === 'pending' && asset.prompt) {
+        results.characters++;
+      }
+    }
+  }
+
+  batchGenerateFromProject();
+
+  for (const sb of proj.storyboards) {
+    for (const panel of sb.panels) {
+      if (panel.prompt && !panel.assetIds?.length) {
+        results.panels++;
+      }
+    }
+  }
+
+  batchGenerateFromStoryboard();
+
+  const totalTasks = results.characters + results.panels;
+  if (totalTasks === 0) {
+    onProgress?.('done', '没有待生成的任务', 100);
+    return results;
+  }
+
+  onProgress?.('step', `已提交 ${totalTasks} 个任务到队列`, 10);
+  return results;
+}
+
+export function getPipelineStatus() {
+  const queue = getTaskQueue();
+  const status = queue.getStatus();
+  return {
+    ...status,
+    isRunning: status.running > 0 || status.pending > 0,
+    isComplete: status.pending === 0 && status.running === 0,
+    hasFailed: status.failed > 0,
+  };
 }

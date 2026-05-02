@@ -5,6 +5,8 @@ import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConf
 import { getComposeState } from '../compose.js';
 import { $, modalShell, inputField, gridRow, renderAll } from './renderCommon.js';
 
+let modalAbortCtrl = null;
+
 export function renderModal() {
   const state = getState();
   const overlay = $('#modalOverlay');
@@ -13,10 +15,14 @@ export function renderModal() {
 
   if (!state.modalOpen) {
     overlay.classList.add('hidden');
+    if (modalAbortCtrl) { modalAbortCtrl.abort(); modalAbortCtrl = null; }
     return;
   }
 
   overlay.classList.remove('hidden');
+  if (modalAbortCtrl) modalAbortCtrl.abort();
+  modalAbortCtrl = new AbortController();
+  const { signal } = modalAbortCtrl;
   const proj = getCurrentProject();
 
   if (state.modalOpen === 'new-character' || state.modalOpen === 'edit-character') {
@@ -25,7 +31,7 @@ export function renderModal() {
     const avatarHtml = existing?.avatarUrl
       ? `<div class="flex items-center gap-3 mb-3">
           <div class="w-16 h-16 rounded-full overflow-hidden border-2 border-accent/40 flex-shrink-0">
-            <img src="${existing.avatarUrl}" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(existing.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(existing.name || '角色头像')}" />
           </div>
           <div class="flex-1">
             <div class="text-xs text-gray-400 mb-1">角色立绘</div>
@@ -67,9 +73,9 @@ export function renderModal() {
       const fileInput = document.getElementById('modalCharAvatar');
       const preview = document.getElementById('avatarPreview');
       if (dropZone && fileInput) {
-        dropZone.addEventListener('click', () => fileInput.click());
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-accent', 'bg-accent/10'); });
-        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-accent', 'bg-accent/10'); });
+        dropZone.addEventListener('click', () => fileInput.click(), { signal });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-accent', 'bg-accent/10'); }, { signal });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-accent', 'bg-accent/10'); }, { signal });
         dropZone.addEventListener('drop', (e) => {
           e.preventDefault();
           dropZone.classList.remove('border-accent', 'bg-accent/10');
@@ -77,7 +83,7 @@ export function renderModal() {
             fileInput.files = e.dataTransfer.files;
             fileInput.dispatchEvent(new Event('change'));
           }
-        });
+        }, { signal });
         fileInput.addEventListener('change', () => {
           const file = fileInput.files[0];
           if (!file) return;
@@ -87,19 +93,19 @@ export function renderModal() {
           if (previewImg) previewImg.src = url;
           if (fileName) fileName.textContent = file.name;
           if (preview) preview.classList.remove('hidden');
-        });
+        }, { signal });
       }
       const replaceBtn = document.getElementById('btnReplaceAvatar');
       const replaceInput = document.getElementById('modalCharAvatarReplace');
       if (replaceBtn && replaceInput) {
-        replaceBtn.addEventListener('click', () => replaceInput.click());
+        replaceBtn.addEventListener('click', () => replaceInput.click(), { signal });
       }
       const removeAvatarBtn = document.getElementById('btnRemoveAvatar');
       if (removeAvatarBtn && existing) {
         removeAvatarBtn.addEventListener('click', () => {
           updateCharacter(existing.id, { avatarUrl: '' });
           renderAll();
-        });
+        }, { signal });
       }
     }, 50);
   } else if (state.modalOpen === 'new-asset' || state.modalOpen === 'edit-asset') {
@@ -114,8 +120,8 @@ export function renderModal() {
         ${hasImage ? `
           <div class="relative aspect-video rounded-xl overflow-hidden bg-bg-700 mb-3 border border-line">
             ${existing.type === 'video'
-              ? `<video src="${existing.imageUrl}" controls class="absolute inset-0 w-full h-full object-contain"></video>`
-              : `<img src="${existing.imageUrl}" class="absolute inset-0 w-full h-full object-contain" />`
+              ? `<video src="${escapeHtml(existing.imageUrl)}" controls class="absolute inset-0 w-full h-full object-contain"></video>`
+              : `<img src="${escapeHtml(existing.imageUrl)}" class="absolute inset-0 w-full h-full object-contain" alt="资产预览" />`
             }
           </div>
           <div class="flex gap-2">
@@ -133,7 +139,7 @@ export function renderModal() {
           <div id="uploadDropZone" class="border-2 border-dashed border-line rounded-xl p-6 text-center hover:border-accent/50 hover:bg-accent/5 transition cursor-pointer">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mx-auto mb-2 text-gray-500"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             <div class="text-xs text-gray-400 mb-1">点击或拖拽上传图片/视频</div>
-            <div class="text-[10px] text-gray-500">支持 JPG, PNG, GIF, WebP, MP4, WebM</div>
+            <div class="text-[11px] text-gray-500">支持 JPG, PNG, GIF, WebP, MP4, WebM</div>
           </div>
           <input id="modalAssetFile" type="file" accept="image/*,video/*" class="hidden" />
           <div id="uploadPreview" class="hidden mt-3"></div>
@@ -174,9 +180,9 @@ export function renderModal() {
       const fileInput = document.getElementById('modalAssetFile');
       const preview = document.getElementById('uploadPreview');
       if (dropZone && fileInput) {
-        dropZone.addEventListener('click', () => fileInput.click());
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-accent', 'bg-accent/10'); });
-        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-accent', 'bg-accent/10'); });
+        dropZone.addEventListener('click', () => fileInput.click(), { signal });
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-accent', 'bg-accent/10'); }, { signal });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-accent', 'bg-accent/10'); }, { signal });
         dropZone.addEventListener('drop', (e) => {
           e.preventDefault();
           dropZone.classList.remove('border-accent', 'bg-accent/10');
@@ -184,7 +190,7 @@ export function renderModal() {
             fileInput.files = e.dataTransfer.files;
             fileInput.dispatchEvent(new Event('change'));
           }
-        });
+        }, { signal });
         fileInput.addEventListener('change', () => {
           const file = fileInput.files[0];
           if (!file || !preview) return;
@@ -192,7 +198,7 @@ export function renderModal() {
           const isVideo = file.type.startsWith('video/');
           preview.innerHTML = `
             <div class="relative aspect-video rounded-xl overflow-hidden bg-bg-700 border border-line">
-              ${isVideo ? `<video src="${url}" controls class="absolute inset-0 w-full h-full object-contain"></video>` : `<img src="${url}" class="absolute inset-0 w-full h-full object-contain" />`}
+              ${isVideo ? `<video src="${url}" controls class="absolute inset-0 w-full h-full object-contain"></video>` : `<img src="${url}" class="absolute inset-0 w-full h-full object-contain" alt="上传预览" />`}
             </div>
             <div class="flex items-center gap-2 mt-2 text-[11px] text-gray-400">
               <span>${file.name}</span>
@@ -207,12 +213,12 @@ export function renderModal() {
           }
           const typeSelect = document.getElementById('modalAssetType');
           if (typeSelect) typeSelect.value = isVideo ? 'video' : 'image';
-        });
+        }, { signal });
       }
       const replaceBtn = document.getElementById('btnReplaceMedia');
       const replaceInput = document.getElementById('modalAssetFileReplace');
       if (replaceBtn && replaceInput) {
-        replaceBtn.addEventListener('click', () => replaceInput.click());
+        replaceBtn.addEventListener('click', () => replaceInput.click(), { signal });
       }
       const removeBtn = document.getElementById('btnRemoveMedia');
       if (removeBtn) {
@@ -222,7 +228,7 @@ export function renderModal() {
             updateAsset(char2.id, existing.id, { imageUrl: '' });
             renderAll();
           }
-        });
+        }, { signal });
       }
     }, 50);
   } else if (state.modalOpen === 'new-script') {
@@ -350,7 +356,7 @@ export function renderModal() {
           <div class="w-3 h-3 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
           <div class="flex-1">
             <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠️ 需要配置'}</div>
-            <div class="text-[10px] text-gray-500 mt-0.5">${apiStatus.mode === 'mock' ? 'Mock 模式（模拟数据）' : 'Live 模式（真实 API）'} · 密钥: ${apiStatus.hasApiKey ? '已配置' : '未配置'}</div>
+            <div class="text-[11px] text-gray-500 mt-0.5">${apiStatus.mode === 'mock' ? 'Mock 模式（模拟数据）' : 'Live 模式（真实 API）'} · 密钥: ${apiStatus.hasApiKey ? '已配置' : '未配置'}</div>
           </div>
         </div>
         ${inputField('modalApiProvider', '供应商', { type: 'select', value: apiProviderOpts })}
@@ -364,7 +370,7 @@ export function renderModal() {
           </div>
           <div id="scanResult" class="p-3 rounded-xl bg-bg-700 border border-line">
             ${apiStatus.scannedModels.length > 0
-              ? `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400">已扫描模型 (${apiStatus.scannedModels.length})</span><span class="text-[10px] text-gray-500">${apiStatus.lastScanTime ? new Date(apiStatus.lastScanTime).toLocaleString() : ''}</span></div><div class="flex gap-4 text-[11px]"><span class="text-emerald-400">🖼 ${apiStatus.scannedModels.filter(m => m.type === 'image').length}</span><span class="text-blue-400">🎬 ${apiStatus.scannedModels.filter(m => m.type === 'video').length}</span><span class="text-purple-400">🔊 ${apiStatus.scannedModels.filter(m => m.type === 'audio').length}</span></div>`
+              ? `<div class="flex items-center justify-between mb-2"><span class="text-xs text-gray-400">已扫描模型 (${apiStatus.scannedModels.length})</span><span class="text-[11px] text-gray-500">${apiStatus.lastScanTime ? new Date(apiStatus.lastScanTime).toLocaleString() : ''}</span></div><div class="flex gap-4 text-[11px]"><span class="text-emerald-400">🖼 ${apiStatus.scannedModels.filter(m => m.type === 'image').length}</span><span class="text-blue-400">🎬 ${apiStatus.scannedModels.filter(m => m.type === 'video').length}</span><span class="text-purple-400">🔊 ${apiStatus.scannedModels.filter(m => m.type === 'audio').length}</span></div>`
               : '<span class="text-xs text-gray-500">输入 API Key 后点击「扫描可用模型」</span>'
             }
           </div>
@@ -378,7 +384,7 @@ export function renderModal() {
           inputField('modalApiMode', '模式', { type: 'select', value: modeOpts }),
           inputField('modalApiCorsProxy', 'CORS 代理', { value: apiConfig.corsProxy || '', placeholder: 'https://cors.example.com/' }),
         ])}
-        <p class="text-[10px] text-gray-500">RunningHub、本地 ComfyUI、自建 SD 服务统一在此配置。浏览器直调 API 可能受限，可配置代理。</p>`;
+        <p class="text-[11px] text-gray-500">RunningHub、本地 ComfyUI、自建 SD 服务统一在此配置。浏览器直调 API 可能受限，可配置代理。</p>`;
     } else if (settingsTab === 'llm') {
       tabContent = `
         <div class="flex items-center gap-2 p-2.5 rounded-lg ${llmStatus.isReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
@@ -393,16 +399,16 @@ export function renderModal() {
         <details class="group"><summary class="text-[11px] text-gray-500 hover:text-gray-300 cursor-pointer select-none flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform group-open:rotate-90"><polyline points="9 6 15 12 9 18"/></svg>高级选项</summary>
         <div class="mt-2 space-y-3">
         ${inputField('modalLlmApiUrl', 'API URL', { value: llmStatus.apiUrl || '', placeholder: currentLlmProviderInfo?.baseUrl || 'https://api.deepseek.com' })}
-        <p class="text-[10px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
+        <p class="text-[11px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
         ${inputField('modalLlmCorsProxy', 'CORS 代理（可选）', { value: llmStatus.corsProxy || '', placeholder: 'https://cors-proxy.example.com/' })}
-        <p class="text-[10px] text-gray-500 -mt-1">${import.meta.env.DEV ? '🟢 开发模式下已自动通过 Vite 代理转发请求，通常无需填写此项' : '浏览器直接调用 API 可能遇到跨域限制，可填入 CORS 代理地址解决'}</p>
+        <p class="text-[11px] text-gray-500 -mt-1">${import.meta.env.DEV ? '🟢 开发模式下已自动通过 Vite 代理转发请求，通常无需填写此项' : '浏览器直接调用 API 可能遇到跨域限制，可填入 CORS 代理地址解决'}</p>
         </div></details>
-        <div class="mt-3 pt-3 border-t border-line"><span class="text-[10px] text-gray-500">没有密钥？</span> <a href="https://platform.deepseek.com/" target="_blank" class="text-[10px] text-accent hover:underline">DeepSeek 注册送额度</a></div>`;
+        <div class="mt-3 pt-3 border-t border-line"><span class="text-[11px] text-gray-500">没有密钥？</span> <a href="https://platform.deepseek.com/" target="_blank" class="text-[11px] text-accent hover:underline">DeepSeek 注册送额度</a></div>`;
     } else if (settingsTab === 'image') {
       tabContent = `
         <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 mb-4">
           <div class="text-xs text-blue-400 font-medium">🖼️ 图像生成 API</div>
-          <div class="text-[10px] text-gray-500 mt-1">使用 ComfyUI/SD 供应商的图像生成能力，或接入 OpenAI DALL-E、Stability AI 等独立图像 API</div>
+          <div class="text-[11px] text-gray-500 mt-1">使用 ComfyUI/SD 供应商的图像生成能力，或接入 OpenAI DALL-E、Stability AI 等独立图像 API</div>
         </div>
         <p class="text-[11px] text-gray-400">图像生成使用「ComfyUI/SD」标签页配置的供应商。如需使用独立的图像 API（DALL-E、Stability AI、Replicate 等），请在「ComfyUI/SD」标签页切换供应商。</p>
         <div class="mt-3 p-3 rounded-lg bg-bg-700 border border-line">
@@ -411,12 +417,12 @@ export function renderModal() {
             <div class="w-2 h-2 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'}"></div>
             <span class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'}">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '未配置'}</span>
           </div>
-          <div class="text-[10px] text-gray-500 mt-1">模式: ${apiStatus.mode === 'mock' ? 'Mock' : 'Live'} · 已扫描模型: ${apiStatus.scannedModels.filter(m => m.type === 'image').length} 个图像模型</div>
+          <div class="text-[11px] text-gray-500 mt-1">模式: ${apiStatus.mode === 'mock' ? 'Mock' : 'Live'} · 已扫描模型: ${apiStatus.scannedModels.filter(m => m.type === 'image').length} 个图像模型</div>
         </div>
-        <div class="mt-3 text-[10px] text-gray-500">
+        <div class="mt-3 text-[11px] text-gray-500">
           <p>支持的图像供应商：</p>
           <div class="flex flex-wrap gap-2 mt-2">
-            ${apiProviders.map(p => `<span class="px-2 py-1 rounded bg-bg-700 border border-line text-[10px]">${p.icon} ${p.name}</span>`).join('')}
+            ${apiProviders.map(p => `<span class="px-2 py-1 rounded bg-bg-700 border border-line text-[11px]">${p.icon} ${p.name}</span>`).join('')}
           </div>
         </div>`;
     } else if (settingsTab === 'video') {
@@ -431,7 +437,7 @@ export function renderModal() {
         <details class="group"><summary class="text-[11px] text-gray-500 hover:text-gray-300 cursor-pointer select-none flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform group-open:rotate-90"><polyline points="9 6 15 12 9 18"/></svg>高级选项</summary>
         <div class="mt-2 space-y-3">
         ${inputField('modalVideoApiUrl', 'API URL', { value: videoConfig.apiUrl || '', placeholder: currentVideoProvider?.baseUrl || 'https://api.example.com' })}
-        <p class="text-[10px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
+        <p class="text-[11px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
         ${inputField('modalVideoCorsProxy', 'CORS 代理（可选）', { value: videoConfig.corsProxy || '', placeholder: 'https://cors.example.com/' })}
         </div></details>`;
     } else if (settingsTab === 'tts') {
@@ -448,7 +454,7 @@ export function renderModal() {
         <details class="group"><summary class="text-[11px] text-gray-500 hover:text-gray-300 cursor-pointer select-none flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform group-open:rotate-90"><polyline points="9 6 15 12 9 18"/></svg>高级选项</summary>
         <div class="mt-2 space-y-3">
         ${inputField('modalTtsApiUrl', 'API URL', { value: ttsConfig.apiUrl || '', placeholder: currentTtsProvider?.baseUrl || 'https://api.example.com' })}
-        <p class="text-[10px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
+        <p class="text-[11px] text-gray-500 -mt-1">留空则使用供应商默认地址</p>
         ${inputField('modalTtsCorsProxy', 'CORS 代理（可选）', { value: ttsConfig.corsProxy || '', placeholder: 'https://cors.example.com/' })}
         </div></details>`;
     }
@@ -469,7 +475,7 @@ export function renderModal() {
           const tab = btn.dataset.settingsTab;
           state.settingsTab = tab;
           renderModal();
-        });
+        }, { signal });
       });
 
       if (settingsTab === 'comfyui') {
@@ -517,8 +523,8 @@ export function renderModal() {
             detectedHint.classList.remove('hidden');
           }
         }
-        if (providerSelect) providerSelect.addEventListener('change', toggleProviderFields);
-        if (urlInput) urlInput.addEventListener('input', tryDetectProvider);
+        if (providerSelect) providerSelect.addEventListener('change', toggleProviderFields, { signal });
+        if (urlInput) urlInput.addEventListener('input', tryDetectProvider, { signal });
         toggleProviderFields();
       }
 
@@ -543,7 +549,7 @@ export function renderModal() {
             modelSelect.innerHTML = pInfo.models.map(m => `<option value="${m}">${m}</option>`).join('');
           }
         }
-        if (providerSelect) providerSelect.addEventListener('change', onProviderChange);
+        if (providerSelect) providerSelect.addEventListener('change', onProviderChange, { signal });
 
         if (testBtn) {
           testBtn.addEventListener('click', async () => {
@@ -604,7 +610,7 @@ export function renderModal() {
               if (resp.ok) {
                 const data = await resp.json().catch(() => null);
                 if (testResult) {
-                  testResult.innerHTML = `<div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><span class="text-xs text-emerald-400">✓ 连接成功！模型响应正常</span>${data?.model ? `<span class="text-[10px] text-gray-500 ml-2">(${data.model})</span>` : ''}<div class="text-[10px] text-emerald-400/60 mt-1">请点击下方「保存配置」使配置生效</div></div>`;
+                  testResult.innerHTML = `<div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><span class="text-xs text-emerald-400">✓ 连接成功！模型响应正常</span>${data?.model ? `<span class="text-[11px] text-gray-500 ml-2">(${data.model})</span>` : ''}<div class="text-[11px] text-emerald-400/60 mt-1">请点击下方「保存配置」使配置生效</div></div>`;
                 }
               } else {
                 const text = await resp.text().catch(() => '');
@@ -623,7 +629,7 @@ export function renderModal() {
               testBtn.disabled = false;
               testBtn.textContent = '🔌 测试连接';
             }
-          });
+          }, { signal });
         }
       }
 
@@ -648,7 +654,7 @@ export function renderModal() {
             if (videoModelSelect && pInfo?.models) {
               videoModelSelect.innerHTML = pInfo.models.map(m => `<option value="${m}">${m}</option>`).join('');
             }
-          });
+          }, { signal });
         }
       }
 
@@ -677,7 +683,7 @@ export function renderModal() {
                 keyFields.innerHTML = inputField('modalTtsApiKey', 'API Key', { type: 'password', value: '', placeholder: pInfo?.authPlaceholder || '输入 API Key' });
               }
             }
-          });
+          }, { signal });
         }
       }
     }, 50);
@@ -694,7 +700,7 @@ export function renderModal() {
     const modelSelect = modelOpts
       ? inputField('modalApiModel', '选择模型', { type: 'select', value: `<option value="">-- 选择模型 --</option>${modelOpts}` })
       : '';
-    const modeBanner = `<div class="flex items-center gap-2 p-2.5 rounded-lg ${mock ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}"><div class="w-2 h-2 rounded-full ${mock ? 'bg-amber-400' : 'bg-emerald-400'}"></div><span class="text-xs ${mock ? 'text-amber-400' : 'text-emerald-400'}">${mock ? 'Mock 模式 — 将返回模拟图片' : `${apiStatus.providerIcon} ${apiStatus.providerName} — 将调用真实 API`}</span><button class="text-[10px] text-accent hover:underline ml-auto" onclick="document.getElementById('btnSettings')?.click()">切换配置</button></div>`;
+    const modeBanner = `<div class="flex items-center gap-2 p-2.5 rounded-lg ${mock ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}"><div class="w-2 h-2 rounded-full ${mock ? 'bg-amber-400' : 'bg-emerald-400'}"></div><span class="text-xs ${mock ? 'text-amber-400' : 'text-emerald-400'}">${mock ? 'Mock 模式 — 将返回模拟图片' : `${apiStatus.providerIcon} ${apiStatus.providerName} — 将调用真实 API`}</span><button class="text-[11px] text-accent hover:underline ml-auto" onclick="document.getElementById('btnSettings')?.click()">切换配置</button></div>`;
     const progressHtml = `<div id="apiSubmitStatus" class="hidden text-sm text-gray-400"><div class="flex items-center gap-2"><div class="pulse-dot"></div><span id="apiSubmitStatusText">正在提交任务...</span></div><div class="progress-bar mt-2"><div id="apiSubmitProgress" class="progress-bar-fill" style="width: 0%"></div></div></div>`;
     content.innerHTML = modalShell(
       `提交到 ${apiStatus.providerName}`,
@@ -748,9 +754,9 @@ export function renderModal() {
         <div class="w-2.5 h-2.5 rounded-full ${llmReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
         <div class="flex-1">
           <div class="text-xs ${llmReady ? 'text-emerald-400' : 'text-amber-400'}">${llmReady ? `${llmStatus.providerIcon} ${llmStatus.providerName} 就绪` : '⚠️ LLM 未配置'}</div>
-          <div class="text-[10px] ${llmReady ? 'text-gray-500' : 'text-amber-400/70'}">${llmReady ? '可自动生成角色、剧本、分镜' : '使用 Mock 数据生成（可正常体验）'}</div>
+          <div class="text-[11px] ${llmReady ? 'text-gray-500' : 'text-amber-400/70'}">${llmReady ? '可自动生成角色、剧本、分镜' : '使用 Mock 数据生成（可正常体验）'}</div>
         </div>
-        <button class="text-[10px] text-accent hover:underline whitespace-nowrap" onclick="document.getElementById('btnSettings')?.click()">${llmReady ? '修改' : '配置 LLM'}</button>
+        <button class="text-[11px] text-accent hover:underline whitespace-nowrap" onclick="document.getElementById('btnSettings')?.click()">${llmReady ? '修改' : '配置 LLM'}</button>
       </div>
       <div class="flex items-center gap-2 pt-2">
         <input id="modalAutoGenerate" type="checkbox" checked class="rounded border-line bg-bg-700 text-accent focus:ring-accent/20 w-4 h-4">
@@ -829,6 +835,13 @@ export function renderModal() {
       `<p class="text-sm text-gray-300">${escapeHtml(state.modalData || '确定执行此操作？')}</p>`,
       '确定',
       'bg-red-500 hover:bg-red-600'
+    );
+  } else if (state.modalOpen) {
+    content.innerHTML = modalShell(
+      '提示',
+      `<p class="text-sm text-gray-400">未知的模态框类型: ${escapeHtml(state.modalOpen)}</p>`,
+      '关闭',
+      'bg-gray-600 hover:bg-gray-700'
     );
   }
 }

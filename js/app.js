@@ -5,6 +5,7 @@ import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
+import { syncFromLegacyState, watchView, watchModal } from './store/signals.js';
 
 // Handler imports
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
@@ -26,13 +27,21 @@ export function render() {
 
 export function init() {
   setupGlobalErrorHandler();
-  migrateUnencryptedStorage().catch(() => {});
-  initStorage().catch(() => {});
-  setOnChange(render);
+  migrateUnencryptedStorage().catch(err => console.warn('存储迁移失败:', err));
+  initStorage().then(() => {
+    restoreWorkflowFromProject();
+    render();
+  }).catch(err => {
+    console.error('存储初始化失败:', err);
+    showToast('存储初始化失败，部分功能可能不可用', false);
+    render();
+  });
+  setOnChange(() => {
+    syncFromLegacyState(getState());
+    requestAnimationFrame(() => render());
+  });
   bindGlobalEvents();
   bindShortcuts();
-  restoreWorkflowFromProject();
-  render();
   setTimeout(() => startOnboarding(), 800);
 }
 
@@ -40,6 +49,45 @@ function bindGlobalEvents() {
   document.addEventListener('click', handleDelegatedClick);
   document.addEventListener('input', handleDelegatedInput);
   document.addEventListener('change', handleDelegatedChange);
+  setupTabKeyboardNav();
+  setupModalFocusTrap();
+}
+
+function setupTabKeyboardNav() {
+  document.getElementById('mainTablist')?.addEventListener('keydown', (e) => {
+    const tabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      tabs[nextIdx].focus();
+      tabs[nextIdx].click();
+    }
+  });
+}
+
+function setupModalFocusTrap() {
+  document.getElementById('modalOverlay')?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const modal = document.getElementById('modalContent');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const focusable = modal.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 function bindShortcuts() {
@@ -47,13 +95,15 @@ function bindShortcuts() {
     forcePersist();
     showToast('数据已保存', 'success');
   });
-  registerShortcut('mod+n', () => openModal('newProject'));
-  registerShortcut('1', () => setView('assets'));
-  registerShortcut('2', () => setView('scripts'));
-  registerShortcut('3', () => setView('storyboards'));
-  registerShortcut('4', () => setView('templates'));
-  registerShortcut('5', () => setView('workflow'));
-  registerShortcut('6', () => setView('series'));
+  registerShortcut('mod+n', () => openModal('new-project'));
+  const viewShortcuts = { '1': 'assets', '2': 'scripts', '3': 'storyboards', '4': 'templates', '5': 'workflow', '6': 'series' };
+  for (const [key, view] of Object.entries(viewShortcuts)) {
+    registerShortcut(key, (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      setView(view);
+    });
+  }
   registerShortcut('f2', () => {
     const mode = toggleAuditMode();
     showToast(mode ? '🔍 审计模式已开启' : '审计模式已关闭');
@@ -133,9 +183,21 @@ function handleBtnExport(e, target) {
 }
 
 function handleNavTab(e, target) {
+  const viewMap = { 1: 'assets', 2: 'workflow', 3: 'compose' };
+  const step = target.dataset.step;
+  const view = target.dataset.view || viewMap[parseInt(step)];
+  if (view) {
+    setView(view);
+    render();
+  }
+}
+
+function handleDataViewNav(e, target) {
   const view = target.dataset.view;
-  setView(view);
-  render();
+  if (view) {
+    setView(view);
+    render();
+  }
 }
 
 function handleBtnRetryAllFailed(e, target) {
@@ -348,7 +410,8 @@ const CLICK_HANDLERS = {
   '#btnExport': handleBtnExport,
 
   // Navigation
-  '.nav-tab': handleNavTab,
+  '.step-btn': handleNavTab,
+  '[data-view]': handleDataViewNav,
 
   // Task queue
   '#btnRetryAllFailed': handleBtnRetryAllFailed,

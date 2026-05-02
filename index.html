@@ -5,139 +5,175 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="StudGoon - AI驱动的短剧漫剧全流程自动化创作平台，从故事圣经到分镜脚本一键生成" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#7c5cff" />
+  <meta name="theme-color" content="#8b5cf6" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>StudGoon · 短剧漫剧全流程自动化</title>
   <link rel="stylesheet" href="css/tailwind.css" />
 </head>
-<body class="min-h-screen font-sans">
+<body class="min-h-screen font-sans antialiased">
+<noscript><div style="padding:2rem;text-align:center;color:#fff;background:#0a0a1a;font-family:sans-serif"><h1>🎬 StudGoon</h1><p>本应用需要启用 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。</p></div></noscript>
 
 <!-- ========== TOP BAR ========== -->
-<header class="sticky top-0 z-30 backdrop-blur bg-bg-900/80 border-b border-line" role="banner">
-  <div class="px-4 sm:px-6 h-14 flex items-center gap-3">
-    <button id="btnToggleSidebar" class="md:hidden p-2 rounded-lg btn-ghost" title="角色列表">
+<header class="sticky top-0 z-30 backdrop-blur-xl bg-bg-900/70 border-b border-line/60" role="banner">
+  <div class="px-5 sm:px-8 h-16 flex items-center gap-4">
+    <button id="btnToggleSidebar" class="md:hidden p-2.5 rounded-xl btn-ghost" title="角色列表">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
 
-    <div class="flex items-center gap-2 select-none">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent to-red-900 flex items-center justify-center text-white font-bold text-sm">
+    <div class="flex items-center gap-3 select-none">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent via-electric to-rose flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-accent/20">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3 0 .82-.33 1.56-.87 2.1L12 12l-2.13-1.9C9.33 9.56 9 8.82 9 8c0-1.66 1.34-3 3-3zm0 14c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
       </div>
       <div class="hidden sm:block">
-        <div class="text-sm font-semibold tracking-wide text-red-100">StudGoon</div>
-        <div class="text-[11px] text-red-400/60 -mt-0.5">短剧漫剧全流程自动化</div>
+        <div class="text-sm font-bold tracking-wide gradient-text">StudGoon</div>
+        <div class="text-[11px] text-purple-400/50 -mt-0.5">短剧漫剧全流程自动化</div>
       </div>
     </div>
 
     <div class="flex-1 max-w-2xl mx-auto">
       <div class="relative">
-        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="searchInput" type="text" placeholder="搜索角色 / 标签 / Prompt..." aria-label="搜索角色和标签" class="w-full bg-bg-700 border border-line rounded-lg pl-9 pr-3 py-2 text-sm text-gray-200 placeholder:text-gray-500 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition" />
+        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-purple-400/40" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="searchInput" type="text" placeholder="搜索角色 / 标签 / Prompt..." aria-label="搜索角色和标签" class="w-full bg-bg-700/60 border border-line/60 rounded-xl pl-10 pr-4 py-2.5 text-sm text-gray-200 placeholder:text-purple-300/30 focus:outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/15 transition" />
       </div>
     </div>
 
     <div class="flex items-center gap-2">
-      <select id="projectSelect" aria-label="选择项目" class="bg-bg-700 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent max-w-[160px]"></select>
-      <button id="btnNewProject" class="p-2 rounded-lg btn-ghost text-gray-400 hover:text-white" title="新建项目">
+      <select id="projectSelect" aria-label="选择项目" class="bg-bg-700/60 border border-line/60 rounded-xl px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent/50 max-w-[160px]"></select>
+      <button id="btnNewProject" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent" title="新建项目">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
       </button>
-      <button id="btnImport" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-accent hover:bg-accent-hover text-white font-medium transition">
+      <button id="btnImport" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-sm rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         导入
       </button>
-      <button id="btnExport" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-sm rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-300 font-medium transition border border-line">
+      <button id="btnExport" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-sm rounded-xl bg-bg-700/60 hover:bg-bg-600 text-gray-300 font-medium transition border border-line/60">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         导出
       </button>
-      <button id="btnImportMobile" class="sm:hidden p-2 rounded-lg bg-accent text-white" title="导入">
+      <button id="btnImportMobile" class="sm:hidden p-2.5 rounded-xl bg-gradient-to-r from-accent to-purple-600 text-white shadow-lg shadow-accent/20" title="导入">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </button>
-      <button id="btnSettings" class="p-2 rounded-lg btn-ghost text-gray-400 hover:text-accent transition" title="设置">
+      <button id="btnSettings" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="设置">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <button id="btnHelp" class="p-2 rounded-lg btn-ghost text-gray-400 hover:text-accent transition" title="使用说明">
+      <button id="btnHelp" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="使用说明">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </button>
+      <div class="relative group">
+        <button class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="更多功能">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        </button>
+        <div class="absolute right-0 top-full mt-1 w-48 bg-bg-800/95 backdrop-blur-xl border border-line/40 rounded-xl shadow-xl shadow-accent/10 py-1.5 hidden group-hover:block z-50">
+          <div class="px-4 py-1.5 text-[11px] font-bold text-purple-300/50 uppercase tracking-widest">手动编辑</div>
+          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="scripts">
+            <span>📝</span> 写剧本
+          </button>
+          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="storyboards">
+            <span>🎬</span> 拆分镜
+          </button>
+          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="comic">
+            <span>🖼</span> 排漫剧
+          </button>
+          <div class="my-1 border-t border-line/30"></div>
+          <div class="px-4 py-1.5 text-[11px] font-bold text-purple-300/50 uppercase tracking-widest">工具</div>
+          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="templates">
+            <span>📋</span> 提示词模板
+          </button>
+          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="series">
+            <span>📚</span> 长篇管理
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Nav Tabs -->
-  <div class="px-4 sm:px-6 flex items-center gap-1 border-t border-line/50" role="tablist" aria-label="主导航">
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="assets">🎨 资产库</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="scripts">📝 剧本</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="storyboards">🎬 分镜</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="comic">🖼 漫剧</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="templates">📋 模板</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="workflow">⚡ 工作台</button>
-    <button class="nav-tab px-4 py-2 text-sm font-medium rounded-t-lg transition" role="tab" data-view="series">📚 长篇叙事</button>
+  <!-- Step Progress Bar -->
+  <div class="px-5 sm:px-8 border-t border-line/30" id="stepProgressBar">
+    <div class="flex items-center gap-0">
+      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="1" title="设计角色外貌、上传参考图、管理提示词">
+        <span class="step-num w-7 h-7 rounded-full bg-accent/20 text-accent text-xs font-bold flex items-center justify-center">1</span>
+        <span class="hidden sm:inline">🎨 角色素材</span>
+      </button>
+      <div class="step-line w-8 h-0.5 bg-line/40"></div>
+      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="2" title="AI自动生成剧本、分镜、画面，也可手动编辑">
+        <span class="step-num w-7 h-7 rounded-full bg-bg-700 text-gray-500 text-xs font-bold flex items-center justify-center">2</span>
+        <span class="hidden sm:inline">⚡ AI 创作</span>
+      </button>
+      <div class="step-line w-8 h-0.5 bg-line/40"></div>
+      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="3" title="配音、转场、合成视频、导出成片">
+        <span class="step-num w-7 h-7 rounded-full bg-bg-700 text-gray-500 text-xs font-bold flex items-center justify-center">3</span>
+        <span class="hidden sm:inline">🎥 导出成片</span>
+      </button>
+    </div>
   </div>
 </header>
 
 <!-- ========== MAIN LAYOUT ========== -->
-<main class="flex h-[calc(100vh-6rem)] overflow-hidden" role="main">
+<main class="flex h-[calc(100vh-7rem)] overflow-hidden" role="main">
 
   <!-- Sidebar: Character List -->
-  <aside id="sidebar" class="w-64 shrink-0 border-r border-line bg-bg-800 flex flex-col -ml-64 md:ml-0 fixed md:static z-20 h-[calc(100vh-6rem)] transition-all" role="navigation" aria-label="角色列表">
-    <div class="px-4 pt-4 pb-2 flex items-center justify-between">
-      <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">角色列表</div>
-      <button id="btnNewChar" class="text-xs text-accent hover:underline">+ 新建</button>
+  <aside id="sidebar" class="w-72 shrink-0 border-r border-line/40 bg-bg-800/50 backdrop-blur-sm flex flex-col -ml-72 md:ml-0 fixed md:static z-20 h-[calc(100vh-7rem)] transition-all" role="navigation" aria-label="角色列表">
+    <div class="px-5 pt-5 pb-3 flex items-center justify-between">
+      <div class="text-xs font-bold text-purple-300/60 uppercase tracking-widest">角色列表</div>
+      <button id="btnNewChar" class="text-xs text-accent hover:text-accent-hover font-semibold">+ 新建</button>
     </div>
-    <div id="characterList" class="flex-1 overflow-y-auto px-2 pb-3 space-y-1"></div>
-    <div class="px-4 py-3 border-t border-line text-[11px] text-gray-500 flex items-center justify-between">
+    <div id="characterList" class="flex-1 overflow-y-auto px-3 pb-4 space-y-1.5"></div>
+    <div class="px-5 py-3.5 border-t border-line/40 text-[11px] text-purple-400/40 flex items-center justify-between">
       <span>共 <span id="charCount">0</span> 个角色</span>
-      <button id="btnDeleteProject" class="text-red-400/60 hover:text-red-400 transition" title="删除当前项目">删除项目</button>
+      <button id="btnDeleteProject" class="text-rose-400/50 hover:text-rose-400 transition font-medium" title="删除当前项目">删除项目</button>
     </div>
   </aside>
 
-  <div id="sidebarMask" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden"></div>
+  <div id="sidebarMask" class="fixed inset-0 bg-black/50 z-10 hidden md:hidden backdrop-blur-sm"></div>
 
   <!-- Main Content Area -->
   <section class="flex-1 min-w-0 overflow-y-auto">
-    <div id="mainContent" class="p-4 sm:p-6 max-w-5xl mx-auto"></div>
+    <div id="mainContent" class="p-5 sm:p-8 max-w-6xl mx-auto"></div>
   </section>
 
   <!-- Right Panel: Prompt (Asset View only) -->
-  <aside id="promptPanel" class="hidden lg:flex w-[360px] shrink-0 border-l border-line bg-bg-800 flex-col" data-asset-only role="complementary" aria-label="Prompt 面板">
-    <div class="px-4 pt-4 pb-2 flex items-center justify-between">
-      <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Prompt</div>
+  <aside id="promptPanel" class="hidden lg:flex w-[380px] shrink-0 border-l border-line/40 bg-bg-800/50 backdrop-blur-sm flex-col" data-asset-only role="complementary" aria-label="Prompt 面板">
+    <div class="px-5 pt-5 pb-3 flex items-center justify-between">
+      <div class="text-xs font-bold text-purple-300/60 uppercase tracking-widest">Prompt</div>
       <span id="promptType" class="badge">—</span>
     </div>
-    <div class="px-4 pb-3 flex-1 overflow-y-auto">
-      <div class="glass rounded-xl p-3">
+    <div class="px-5 pb-4 flex-1 overflow-y-auto">
+      <div class="glass rounded-2xl p-4">
         <pre id="promptText" class="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-200 font-mono"></pre>
       </div>
-      <div class="mt-4">
-        <div class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-2">Negative Prompt</div>
-        <div class="glass rounded-xl p-3">
+      <div class="mt-5">
+        <div class="text-[11px] font-bold text-purple-400/40 uppercase tracking-widest mb-2">Negative Prompt</div>
+        <div class="glass rounded-2xl p-4">
           <pre id="negPromptText" class="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-gray-400 font-mono"></pre>
         </div>
       </div>
-      <div class="mt-4 grid grid-cols-2 gap-2 text-[12px]">
-        <div class="glass rounded-lg p-2.5">
-          <div class="text-gray-500 text-[11px]">模型</div>
-          <div id="metaModel" class="text-gray-200 truncate">—</div>
+      <div class="mt-5 grid grid-cols-2 gap-3 text-[12px]">
+        <div class="glass rounded-xl p-3">
+          <div class="text-purple-400/40 text-[11px] font-semibold">模型</div>
+          <div id="metaModel" class="text-gray-200 truncate mt-0.5">—</div>
         </div>
-        <div class="glass rounded-lg p-2.5">
-          <div class="text-gray-500 text-[11px]">尺寸</div>
-          <div id="metaSize" class="text-gray-200">—</div>
+        <div class="glass rounded-xl p-3">
+          <div class="text-purple-400/40 text-[11px] font-semibold">尺寸</div>
+          <div id="metaSize" class="text-gray-200 mt-0.5">—</div>
         </div>
-        <div class="glass rounded-lg p-2.5">
-          <div class="text-gray-500 text-[11px]">Seed</div>
-          <div id="metaSeed" class="text-gray-200">—</div>
+        <div class="glass rounded-xl p-3">
+          <div class="text-purple-400/40 text-[11px] font-semibold">Seed</div>
+          <div id="metaSeed" class="text-gray-200 mt-0.5">—</div>
         </div>
-        <div class="glass rounded-lg p-2.5">
-          <div class="text-gray-500 text-[11px]">CFG</div>
-          <div id="metaCfg" class="text-gray-200">—</div>
+        <div class="glass rounded-xl p-3">
+          <div class="text-purple-400/40 text-[11px] font-semibold">CFG</div>
+          <div id="metaCfg" class="text-gray-200 mt-0.5">—</div>
         </div>
       </div>
     </div>
-    <div class="p-4 border-t border-line space-y-2">
-      <button id="btnCopy" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white font-medium transition">
+    <div class="p-5 border-t border-line/40 space-y-2.5">
+      <button id="btnCopy" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         <span id="btnCopyText">一键复制 Prompt</span>
       </button>
-      <button class="btn-submit-api w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-bg-700 hover:bg-accent/20 text-gray-300 hover:text-accent text-sm font-medium transition border border-line">
+      <button class="btn-submit-api w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-bg-700/60 hover:bg-accent/15 text-gray-300 hover:text-accent text-sm font-medium transition border border-line/60">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         提交到 RunningHub
       </button>
@@ -146,25 +182,25 @@
 </main>
 
 <!-- Mobile bottom sheet trigger for prompt -->
-<button id="btnPromptMobile" class="lg:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-full bg-accent hover:bg-accent-hover shadow-lg shadow-accent/30 text-white flex items-center justify-center" title="查看 Prompt">
+<button id="btnPromptMobile" class="lg:hidden fixed bottom-6 right-6 z-30 w-14 h-14 rounded-2xl bg-gradient-to-br from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 shadow-xl shadow-accent/30 text-white flex items-center justify-center transition" title="查看 Prompt">
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 </button>
 
 <!-- ========== MOBILE PROMPT SHEET ========== -->
 <div id="promptSheet" class="lg:hidden fixed inset-0 z-40 hidden">
-  <div class="absolute inset-0 bg-black/60" data-close></div>
-  <div class="absolute bottom-0 left-0 right-0 max-h-[80vh] bg-bg-800 rounded-t-2xl border-t border-line flex flex-col">
-    <div class="px-4 py-3 flex items-center justify-between border-b border-line">
-      <div class="text-sm font-semibold">Prompt</div>
-      <button data-close class="p-1.5 rounded btn-ghost text-gray-400">
+  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-close></div>
+  <div class="absolute bottom-0 left-0 right-0 max-h-[80vh] bg-bg-800/95 backdrop-blur-xl rounded-t-3xl border-t border-line/40 flex flex-col">
+    <div class="px-5 py-4 flex items-center justify-between border-b border-line/40">
+      <div class="text-sm font-bold gradient-text">Prompt</div>
+      <button data-close class="p-2 rounded-xl btn-ghost text-gray-400">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    <div class="p-4 overflow-y-auto">
+    <div class="p-5 overflow-y-auto">
       <pre id="promptTextMobile" class="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-200 font-mono"></pre>
     </div>
-    <div class="p-3 border-t border-line">
-      <button id="btnCopyMobile" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-accent hover:bg-accent-hover text-white font-medium">
+    <div class="p-4 border-t border-line/40">
+      <button id="btnCopyMobile" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 text-white font-semibold shadow-lg shadow-accent/20">
         一键复制 Prompt
       </button>
     </div>
@@ -172,13 +208,13 @@
 </div>
 
 <!-- ========== MODAL ========== -->
-<div id="modalOverlay" class="modal-overlay fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="弹窗">
-  <div id="modalContent" class="modal-content bg-bg-800 rounded-2xl border border-line w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto shadow-2xl"></div>
+<div id="modalOverlay" class="modal-overlay fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="弹窗">
+  <div id="modalContent" class="modal-content bg-bg-800/95 backdrop-blur-xl rounded-2xl border border-line/50 w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto shadow-2xl shadow-accent/10"></div>
 </div>
 
 <!-- ========== FULLSCREEN PREVIEW ========== -->
-<div id="fullscreenOverlay" class="fixed inset-0 z-50 hidden bg-black/95 backdrop-blur-sm flex items-center justify-center cursor-zoom-out" style="animation: fade 0.2s ease">
-  <button id="fullscreenClose" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition z-10">
+<div id="fullscreenOverlay" class="fixed inset-0 z-50 hidden bg-black/95 backdrop-blur-md flex items-center justify-center cursor-zoom-out" style="animation: fade 0.2s ease">
+  <button id="fullscreenClose" class="absolute top-5 right-5 w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition z-10">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
   </button>
   <div id="fullscreenContent" class="max-w-[90vw] max-h-[90vh] flex items-center justify-center"></div>

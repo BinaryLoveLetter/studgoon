@@ -1,12 +1,16 @@
 import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
+import { getPipelineStatus, oneClickPipeline } from '../automation.js';
 import { $ } from './renderCommon.js';
+import { mountComponent } from '../components/mount.js';
+import { PipelinePanel, SubtitleExportPanel } from '../components/PipelinePanel.js';
+import { exportSrtFile, exportVttFile, getComposeState } from '../compose.js';
 
 export function renderWorkflowView() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
-  if (!proj) { container.innerHTML = '<div class="text-center text-red-400/50 py-12">🩸 请先选择项目</div>'; return; }
+  if (!proj) { container.innerHTML = '<div class="text-center text-rose-400/50 py-12">🩸 请先选择项目</div>'; return; }
 
   const s = getState();
   const step = s.workflowStep || 0;
@@ -45,7 +49,7 @@ export function renderWorkflowView() {
 
   const llmStatus = getLlmStatus();
   const llmBanner = !llmStatus.isReady
-    ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4"><div class="flex items-center gap-2 mb-1"><div class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div><span class="text-sm text-amber-300 font-medium">AI 大模型未配置</span></div><p class="text-[11px] text-amber-400/60 mb-2">配置后才能使用 AI 生成功能，未配置时将使用模拟数据体验</p><div class="flex items-center gap-2"><button id="btnWfLlmConfig" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium transition border border-amber-500/30">⚙️ 立即配置</button><span class="text-[10px] text-amber-400/40">或直接点击"开始创作"使用模拟模式</span></div></div>`
+    ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4"><div class="flex items-center gap-2 mb-1"><div class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div><span class="text-sm text-amber-300 font-medium">AI 大模型未配置</span></div><p class="text-[11px] text-amber-400/60 mb-2">配置后才能使用 AI 生成功能，未配置时将使用模拟数据体验</p><div class="flex items-center gap-2"><button id="btnWfLlmConfig" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium transition border border-amber-500/30">⚙️ 立即配置</button><span class="text-[11px] text-amber-400/40">或直接点击"开始创作"使用模拟模式</span></div></div>`
     : `<div class="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 mb-4"><div class="w-2 h-2 rounded-full bg-emerald-400"></div><span class="text-xs text-emerald-400">${llmStatus.providerIcon} ${llmStatus.providerName} 就绪 · ${llmStatus.model}</span></div>`;
 
   const autoBanner = s.autoRunning
@@ -59,8 +63,8 @@ export function renderWorkflowView() {
           <div class="h-full bg-gradient-to-r from-accent to-red-500 rounded-full transition-all duration-700 ease-out" style="width:${s.autoProgress}%"></div>
         </div>
         <div class="flex items-center gap-2 mt-2">
-          <span class="text-[10px] text-gray-500 animate-pulse">🤖 AI 正在思考…</span>
-          <span class="text-[10px] text-gray-600">预计还需 ${Math.max(5, Math.round((100 - s.autoProgress) / 15))} 秒</span>
+          <span class="text-[11px] text-gray-500 animate-pulse">🤖 AI 正在思考…</span>
+          <span class="text-[11px] text-gray-600">预计还需 ${Math.max(5, Math.round((100 - s.autoProgress) / 15))} 秒</span>
         </div>
       </div>`
     : '';
@@ -76,7 +80,40 @@ export function renderWorkflowView() {
     ${autoBanner}
     ${navHtml}
     <div id="wfContent" class="rain-overlay">${contentHtml}</div>
+    <div class="mt-6 space-y-4">
+      <div id="pipelineMount"></div>
+      <div id="subtitleExportMount"></div>
+    </div>
   `;
+
+  setTimeout(() => {
+    const pipelineMount = $('#pipelineMount');
+    if (pipelineMount) {
+      const pipelineStatus = getPipelineStatus();
+      mountComponent(PipelinePanel, '#pipelineMount', {
+        status: pipelineStatus,
+        onStart: async () => {
+          await oneClickPipeline((step, msg, pct) => {
+            renderWorkflowView();
+          });
+        },
+        onRefresh: () => renderWorkflowView(),
+      });
+    }
+
+    const subtitleMount = $('#subtitleExportMount');
+    if (subtitleMount) {
+      const proj = getCurrentProject();
+      const allPanels = proj?.storyboards?.flatMap(sb => sb.panels) || [];
+      const composeState = getComposeState();
+      const durations = allPanels.map(p => p.duration || 3);
+      mountComponent(SubtitleExportPanel, '#subtitleExportMount', {
+        panels: allPanels,
+        onExportSrt: () => exportSrtFile(allPanels, durations),
+        onExportVtt: () => exportVttFile(allPanels, durations),
+      });
+    }
+  }, 100);
 }
 
 function renderStep1Logline(proj, loglineResult) {
@@ -106,28 +143,28 @@ function renderStep1Logline(proj, loglineResult) {
           <button id="btnWfRetry1" class="px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-400 text-xs transition border border-line">🔄 重新生成</button>
         </div>
         <div class="mb-3">
-          <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">优化概念</div>
+          <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">优化概念</div>
           <div class="text-sm text-gray-200 editable-field" contenteditable="true" data-field="logline.concept" data-index="-1">${escapeHtml(r.concept || '')}</div>
         </div>
         <div class="mb-3">
-          <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">一句话故事</div>
+          <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">一句话故事</div>
           <div class="text-sm text-gray-300 leading-relaxed editable-field" contenteditable="true" data-field="logline.logline" data-index="-1">${escapeHtml(r.logline || '')}</div>
         </div>
         <div class="grid grid-cols-4 gap-3 mb-3">
           <div class="glass rounded-lg p-3 text-center">
-            <div class="text-[10px] text-red-400/60 mb-1">时长</div>
+            <div class="text-[11px] text-purple-400/50 mb-1">时长</div>
             <div class="text-lg font-bold text-accent">${escapeHtml(r.duration || '60s')}</div>
           </div>
           <div class="glass rounded-lg p-3 text-center">
-            <div class="text-[10px] text-red-400/60 mb-1">氛围</div>
+            <div class="text-[11px] text-purple-400/50 mb-1">氛围</div>
             <div class="text-sm font-semibold text-electric">${escapeHtml(r.mood || '')}</div>
           </div>
           <div class="glass rounded-lg p-3 text-center">
-            <div class="text-[10px] text-red-400/60 mb-1">风格</div>
+            <div class="text-[11px] text-purple-400/50 mb-1">风格</div>
             <div class="text-sm font-semibold text-darkpurple">${escapeHtml(r.style || '')}</div>
           </div>
           <div class="glass rounded-lg p-3 text-center">
-            <div class="text-[10px] text-red-400/60 mb-1">视觉</div>
+            <div class="text-[11px] text-purple-400/50 mb-1">视觉</div>
             <div class="text-sm font-semibold text-amber-400">${escapeHtml(r.visualStyle || '')}</div>
           </div>
         </div>
@@ -156,12 +193,12 @@ function renderStep1Logline(proj, loglineResult) {
       <div class="text-center mb-6">
         <div class="text-4xl mb-3">🩸</div>
         <h3 class="text-2xl font-bold blood-glow mb-2">创作你的故事</h3>
-        <p class="text-sm text-red-400/50">输入概念 + 选择参数，一键全流程自动化</p>
+        <p class="text-sm text-rose-400/50">输入概念 + 选择参数，一键全流程自动化</p>
       </div>
 
       <div class="blood-card p-6 mb-4">
         <div class="mb-3">
-          <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">💡 试试这些灵感</label>
+          <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">💡 试试这些灵感</label>
           <div class="flex flex-wrap gap-1.5">
             <button class="concept-example px-2.5 py-1 rounded-lg bg-bg-900 border border-line hover:border-accent/40 text-[11px] text-gray-400 hover:text-accent transition" data-concept="一个失忆的杀手在雨夜中醒来，发现自己被追杀" data-genre="悬疑" data-style="暗黑电影感" data-mood="紧张压抑" data-visual="赛博朋克" data-duration="60s">🗡️ 雨夜杀手</button>
             <button class="concept-example px-2.5 py-1 rounded-lg bg-bg-900 border border-line hover:border-accent/40 text-[11px] text-gray-400 hover:text-accent transition" data-concept="宇宙最后一个快递员，运送的不是包裹而是人们的记忆" data-genre="科幻" data-style="日系动漫" data-mood="温馨治愈" data-visual="太空歌剧" data-duration="3min">🚀 星际快递</button>
@@ -170,10 +207,10 @@ function renderStep1Logline(proj, loglineResult) {
             <button class="concept-example px-2.5 py-1 rounded-lg bg-bg-900 border border-line hover:border-accent/40 text-[11px] text-gray-400 hover:text-accent transition" data-concept="一只会说话的猫教失意的画家重新找回色彩" data-genre="奇幻" data-style="水彩梦幻" data-mood="温馨治愈" data-visual="东方仙侠" data-duration="60s">🐱 猫与画师</button>
           </div>
         </div>
-        <textarea id="conceptInput" rows="3" class="w-full bg-bg-900 border border-line rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-accent resize-none placeholder:text-red-400/30" placeholder="用一两句话描述你想创作的故事…">${escapeHtml(cfg.concept || proj.desc || '')}</textarea>
+        <textarea id="conceptInput" rows="3" class="w-full bg-bg-900 border border-line rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-accent resize-none placeholder:text-rose-400/30" placeholder="用一两句话描述你想创作的故事…">${escapeHtml(cfg.concept || proj.desc || '')}</textarea>
 
         <div class="mt-3 mb-2">
-          <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">🎨 推荐风格组合</label>
+          <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">🎨 推荐风格组合</label>
           <div class="flex flex-wrap gap-1.5">
             <button class="preset-combo px-2.5 py-1 rounded-lg bg-amber-500/5 border border-amber-500/20 hover:border-amber-500/40 text-[11px] text-amber-400/70 hover:text-amber-300 transition" data-genre="悬疑" data-style="暗黑电影感" data-mood="紧张压抑" data-visual="赛博朋克">🌑 暗黑悬疑</button>
             <button class="preset-combo px-2.5 py-1 rounded-lg bg-blue-500/5 border border-blue-500/20 hover:border-blue-500/40 text-[11px] text-blue-400/70 hover:text-blue-300 transition" data-genre="科幻" data-style="日系动漫" data-mood="热血燃爆" data-visual="太空歌剧">🌌 热血科幻</button>
@@ -184,37 +221,37 @@ function renderStep1Logline(proj, loglineResult) {
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3">
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">题材</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">题材</label>
             <select id="cfgGenre" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${genres.map(g => `<option value="${g}" ${g === cfg.genre ? 'selected' : ''}>${g}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">时长</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">时长</label>
             <select id="cfgDuration" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${durations.map(d => `<option value="${d.v}" ${d.v === cfg.duration ? 'selected' : ''}>${d.l}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">角色数</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">角色数</label>
             <select id="cfgCharCount" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${charCounts.map(n => `<option value="${n}" ${n === cfg.characterCount ? 'selected' : ''}>${n} 个</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">风格</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">风格</label>
             <select id="cfgStyle" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${styles.map(s => `<option value="${s}" ${s === cfg.style ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">语气</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">语气</label>
             <select id="cfgMood" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${moods.map(m => `<option value="${m}" ${m === cfg.mood ? 'selected' : ''}>${m}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1 block">视觉风格</label>
+            <label class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1 block">视觉风格</label>
             <select id="cfgVisualStyle" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${visualStyles.map(v => `<option value="${v}" ${v === cfg.visualStyle ? 'selected' : ''}>${v}</option>`).join('')}
             </select>
@@ -274,19 +311,19 @@ function renderStep2Script(proj, scriptResult) {
                     <div class="flex gap-2 dialogue-line" data-scene-idx="${i}" data-dlg-idx="${di}">
                       <span class="text-xs font-semibold text-accent whitespace-nowrap editable-field" contenteditable="true" data-field="dialogue.character" data-index="${i}" data-sub="${di}">${escapeHtml(d.character || '')}</span>
                       <div class="flex-1">
-                        ${d.direction ? `<span class="text-[10px] text-gray-500 italic editable-field" contenteditable="true" data-field="dialogue.direction" data-index="${i}" data-sub="${di}">${escapeHtml(d.direction)}</span> ` : ''}
+                        ${d.direction ? `<span class="text-[11px] text-gray-500 italic editable-field" contenteditable="true" data-field="dialogue.direction" data-index="${i}" data-sub="${di}">${escapeHtml(d.direction)}</span> ` : ''}
                         <span class="text-sm text-gray-200 editable-field" contenteditable="true" data-field="dialogue.line" data-index="${i}" data-sub="${di}">"${escapeHtml(d.line || '')}"</span>
                       </div>
-                      <button class="btn-del-dialogue-wf text-gray-600 hover:text-red-400 transition text-xs p-1" data-scene-idx="${i}" data-dlg-idx="${di}" title="删除对白">✕</button>
+                      <button class="btn-del-dialogue-wf text-gray-600 hover:text-rose-400 transition text-xs p-1" data-scene-idx="${i}" data-dlg-idx="${di}" title="删除对白">✕</button>
                     </div>
                   `).join('')}
                 </div>
               ` : ''}
               <div class="flex items-center gap-2 mt-2">
-                <button class="btn-add-dialogue-wf text-[10px] text-accent hover:underline" data-scene-idx="${i}">+ 添加对白</button>
-                <button class="btn-del-scene-wf text-[10px] text-red-400/50 hover:text-red-400 ml-auto" data-scene-idx="${i}">删除场景</button>
+                <button class="btn-add-dialogue-wf text-[11px] text-accent hover:underline" data-scene-idx="${i}">+ 添加对白</button>
+                <button class="btn-del-scene-wf text-[11px] text-rose-400/50 hover:text-rose-400 ml-auto" data-scene-idx="${i}">删除场景</button>
               </div>
-              ${sc.notes ? `<div class="mt-2 text-[10px] text-gray-500 editable-field" contenteditable="true" data-field="scene.notes" data-index="${i}">🎬 ${escapeHtml(sc.notes)}</div>` : ''}
+              ${sc.notes ? `<div class="mt-2 text-[11px] text-gray-500 editable-field" contenteditable="true" data-field="scene.notes" data-index="${i}">🎬 ${escapeHtml(sc.notes)}</div>` : ''}
             </div>
           `).join('')}
         </div>
@@ -313,11 +350,11 @@ function renderStep2Script(proj, scriptResult) {
       <div class="text-center mb-6">
         <div class="text-4xl mb-3">📝</div>
         <h3 class="text-2xl font-bold blood-glow mb-2">剧本</h3>
-        <p class="text-sm text-red-400/50">基于故事概念，AI 自动创作完整剧本</p>
+        <p class="text-sm text-rose-400/50">基于故事概念，AI 自动创作完整剧本</p>
       </div>
       ${logline ? `
         <div class="blood-card p-4 mb-4">
-          <div class="text-[11px] text-red-400/60 uppercase tracking-wider mb-1">一句话故事</div>
+          <div class="text-[11px] text-purple-400/50 uppercase tracking-wider mb-1">一句话故事</div>
           <div class="text-sm text-gray-300">${escapeHtml(logline.logline || '')}</div>
         </div>
       ` : ''}
@@ -342,7 +379,7 @@ function renderStep3Assets(proj, extractedAssets) {
     const scenes = extractedAssets.scenes || [];
     const props = extractedAssets.props || [];
 
-    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-red-400 mb-3 flex items-center gap-2">👤 核心角色 (${chars.length})</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-rose-400 mb-3 flex items-center gap-2">👤 核心角色 (${chars.length})</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
     chars.forEach((c, ci) => {
       assetsHtml += `
         <div class="blood-card p-4 slide-in-up">
@@ -350,28 +387,28 @@ function renderStep3Assets(proj, extractedAssets) {
             <span class="text-lg">👤</span>
             <div>
               <div class="text-sm font-bold text-gray-100 editable-field" contenteditable="true" data-field="asset.char.name" data-index="${ci}">${escapeHtml(c.name)}</div>
-              <span class="badge badge-blood text-[10px] editable-field" contenteditable="true" data-field="asset.char.role" data-index="${ci}">${escapeHtml(c.role || '')}</span>
+              <span class="badge badge-blood text-[11px] editable-field" contenteditable="true" data-field="asset.char.role" data-index="${ci}">${escapeHtml(c.role || '')}</span>
             </div>
-            <span class="ml-auto text-[10px] text-red-400/50 font-mono">${escapeHtml(c.character_tag || '')}</span>
+            <span class="ml-auto text-[11px] text-rose-400/50 font-mono">${escapeHtml(c.character_tag || '')}</span>
           </div>
           <div class="space-y-2 text-xs">
-            <div><span class="text-red-400/60">外貌：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.appearance" data-index="${ci}">${escapeHtml(c.appearance || '')}</span></div>
-            <div><span class="text-red-400/60">日常服装：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.clothing_daily" data-index="${ci}">${escapeHtml(c.clothing_daily || '')}</span></div>
-            <div><span class="text-red-400/60">关键服装：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.clothing_key" data-index="${ci}">${escapeHtml(c.clothing_key || '')}</span></div>
-            <div><span class="text-red-400/60">性格：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.personality" data-index="${ci}">${escapeHtml(c.personality || '')}</span></div>
+            <div><span class="text-purple-400/50">外貌：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.appearance" data-index="${ci}">${escapeHtml(c.appearance || '')}</span></div>
+            <div><span class="text-purple-400/50">日常服装：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.clothing_daily" data-index="${ci}">${escapeHtml(c.clothing_daily || '')}</span></div>
+            <div><span class="text-purple-400/50">关键服装：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.clothing_key" data-index="${ci}">${escapeHtml(c.clothing_key || '')}</span></div>
+            <div><span class="text-purple-400/50">性格：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.char.personality" data-index="${ci}">${escapeHtml(c.personality || '')}</span></div>
             <div class="flex items-center gap-2">
-              <span class="text-red-400/60">配色：</span>
+              <span class="text-purple-400/50">配色：</span>
               <span class="inline-block w-3 h-3 rounded-full border border-white/20" style="background:${c.color_primary || '#8B0000'}"></span>
               <span class="inline-block w-3 h-3 rounded-full border border-white/20" style="background:${c.color_secondary || '#1a1a2e'}"></span>
               <span class="inline-block w-3 h-3 rounded-full border border-white/20" style="background:${c.color_accent || '#0ea5e9'}"></span>
             </div>
-            <div><span class="text-red-400/60">视觉焦点：</span><span class="text-electric editable-field" contenteditable="true" data-field="asset.char.visual_focus" data-index="${ci}">${escapeHtml(c.visual_focus || '')}</span></div>
+            <div><span class="text-purple-400/50">视觉焦点：</span><span class="text-electric editable-field" contenteditable="true" data-field="asset.char.visual_focus" data-index="${ci}">${escapeHtml(c.visual_focus || '')}</span></div>
           </div>
           <div class="mt-3 p-2 rounded-lg bg-bg-900 border border-line">
-            <div class="text-[10px] text-red-400/50 mb-1">AI 提示词</div>
-            <pre class="text-[10px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-24 overflow-y-auto editable-field" contenteditable="true" data-field="asset.char.ai_prompt" data-index="${ci}">${escapeHtml(c.ai_prompt || '')}</pre>
+            <div class="text-[11px] text-rose-400/50 mb-1">AI 提示词</div>
+            <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-24 overflow-y-auto editable-field" contenteditable="true" data-field="asset.char.ai_prompt" data-index="${ci}">${escapeHtml(c.ai_prompt || '')}</pre>
           </div>
-          <button class="copy-prompt-btn mt-2 text-[10px] text-accent hover:underline" data-prompt="${escapeHtml(c.ai_prompt || '')}">📋 复制提示词</button>
+          <button class="copy-prompt-btn mt-2 text-[11px] text-accent hover:underline" data-prompt="${escapeHtml(c.ai_prompt || '')}">📋 复制提示词</button>
         </div>
       `;
     });
@@ -388,9 +425,9 @@ function renderStep3Assets(proj, extractedAssets) {
             <div><span class="text-electric/60">氛围：</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="asset.scene.mood" data-index="${si}">${escapeHtml(s.mood || '')}</span></div>
           </div>
           <div class="mt-2 p-2 rounded-lg bg-bg-900 border border-line">
-            <pre class="text-[10px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-20 overflow-y-auto editable-field" contenteditable="true" data-field="asset.scene.ai_prompt" data-index="${si}">${escapeHtml(s.ai_prompt || '')}</pre>
+            <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-20 overflow-y-auto editable-field" contenteditable="true" data-field="asset.scene.ai_prompt" data-index="${si}">${escapeHtml(s.ai_prompt || '')}</pre>
           </div>
-          <button class="copy-prompt-btn mt-2 text-[10px] text-electric hover:underline" data-prompt="${escapeHtml(s.ai_prompt || '')}">📋 复制提示词</button>
+          <button class="copy-prompt-btn mt-2 text-[11px] text-electric hover:underline" data-prompt="${escapeHtml(s.ai_prompt || '')}">📋 复制提示词</button>
         </div>
       `;
     });
@@ -402,8 +439,8 @@ function renderStep3Assets(proj, extractedAssets) {
         <div class="blood-card p-3 slide-in-up">
           <div class="text-sm font-bold text-gray-100 mb-1">🔧 ${escapeHtml(p.name)}</div>
           <div class="text-xs text-gray-400 mb-1">${escapeHtml(p.description || '')}</div>
-          <div class="text-[10px] text-darkpurple">${escapeHtml(p.significance || '')}</div>
-          <button class="copy-prompt-btn mt-2 text-[10px] text-darkpurple hover:underline" data-prompt="${escapeHtml(p.ai_prompt || '')}">📋 复制</button>
+          <div class="text-[11px] text-darkpurple">${escapeHtml(p.significance || '')}</div>
+          <button class="copy-prompt-btn mt-2 text-[11px] text-darkpurple hover:underline" data-prompt="${escapeHtml(p.ai_prompt || '')}">📋 复制</button>
         </div>
       `;
     });
@@ -431,7 +468,7 @@ function renderStep3Assets(proj, extractedAssets) {
     <div class="py-4">
       <div class="text-center mb-4">
         <h3 class="text-xl font-bold blood-glow mb-1">👤 角色与场景设定</h3>
-        <p class="text-sm text-red-400/50">AI 分析故事，自动设定角色外貌、服装、场景氛围</p>
+        <p class="text-sm text-rose-400/50">AI 分析故事，自动设定角色外貌、服装、场景氛围</p>
       </div>
       ${hasAssets ? assetsHtml : `
         <div class="blood-card p-8 text-center">
@@ -475,9 +512,9 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold text-accent">镜头-${String(shot.shot_number || i + 1).padStart(2, '0')}</span>
               <span class="badge ${badgeClass}">${escapeHtml(shot.shot_type || '镜头')}</span>
-              ${isPeak ? '<span class="text-[10px] text-amber-400 font-bold">🔥 情绪峰值</span>' : ''}
+              ${isPeak ? '<span class="text-[11px] text-amber-400 font-bold">🔥 情绪峰值</span>' : ''}
             </div>
-            <div class="flex items-center gap-2 text-[10px] text-gray-500">
+            <div class="flex items-center gap-2 text-[11px] text-gray-500">
               <span>${shot.duration || 3}s</span>
               <span>·</span>
               <span>${shot.word_count || '~'}字</span>
@@ -485,17 +522,17 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
           </div>
           <div class="text-xs text-gray-300 mb-2 leading-relaxed editable-field" contenteditable="true" data-field="shot.description_cn" data-index="${i}">${escapeHtml(shot.description_cn || '')}</div>
           <div class="p-2.5 rounded-lg bg-bg-900/80 border border-line/50 mb-2">
-            <pre class="text-[10px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-32 overflow-y-auto leading-relaxed editable-field" contenteditable="true" data-field="shot.prompt_en" data-index="${i}">${escapeHtml(shot.prompt_en || '')}</pre>
+            <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-32 overflow-y-auto leading-relaxed editable-field" contenteditable="true" data-field="shot.prompt_en" data-index="${i}">${escapeHtml(shot.prompt_en || '')}</pre>
           </div>
-          <div class="flex flex-wrap gap-1.5 text-[10px]">
-            <span class="text-red-400/60">运镜:</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="shot.camera_move" data-index="${i}">${escapeHtml(shot.camera_move || '')}</span>
-            <span class="text-red-400/40">|</span>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="text-purple-400/50">运镜:</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="shot.camera_move" data-index="${i}">${escapeHtml(shot.camera_move || '')}</span>
+            <span class="text-rose-400/40">|</span>
             <span class="text-electric/60">灯光:</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="shot.lighting" data-index="${i}">${escapeHtml(shot.lighting || '')}</span>
-            <span class="text-red-400/40">|</span>
+            <span class="text-rose-400/40">|</span>
             <span class="text-darkpurple/60">情绪:</span><span class="text-gray-300 editable-field" contenteditable="true" data-field="shot.emotion" data-index="${i}">${escapeHtml(shot.emotion || '')}</span>
           </div>
-          ${(shot.character_tags || []).length > 0 ? `<div class="flex flex-wrap gap-1 mt-1.5">${shot.character_tags.map(t => `<span class="badge badge-blood text-[9px]">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
-          <button class="copy-prompt-btn mt-2 text-[10px] text-accent hover:underline" data-prompt="${escapeHtml(shot.prompt_en || '')}">📋 复制提示词</button>
+          ${(shot.character_tags || []).length > 0 ? `<div class="flex flex-wrap gap-1 mt-1.5">${shot.character_tags.map(t => `<span class="badge badge-blood text-[11px]">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+          <button class="copy-prompt-btn mt-2 text-[11px] text-accent hover:underline" data-prompt="${escapeHtml(shot.prompt_en || '')}">📋 复制提示词</button>
         </div>
       `;
     });
@@ -526,7 +563,7 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
     <div class="py-4">
       <div class="text-center mb-4">
         <h3 class="text-xl font-bold blood-glow mb-1">🎬 分镜设计</h3>
-        <p class="text-sm text-red-400/50">AI 为每个镜头生成画面描述和绘图提示词</p>
+        <p class="text-sm text-rose-400/50">AI 为每个镜头生成画面描述和绘图提示词</p>
       </div>
       ${hasShots ? shotsHtml : `
         <div class="blood-card p-8 text-center">
@@ -551,12 +588,12 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
     <div class="py-4">
       <div class="text-center mb-6">
         <h3 class="text-xl font-bold blood-glow mb-1">🎨 画布 · 视觉生成预览</h3>
-        <p class="text-sm text-red-400/50">所有资产的可视化预览与一键生成</p>
+        <p class="text-sm text-rose-400/50">所有资产的可视化预览与一键生成</p>
       </div>
   `;
 
   html += `<div class="canvas-section p-5 mb-4">
-    <h4 class="text-sm font-semibold text-accent mb-3 flex items-center gap-2">👤 角色立绘生成 <span class="badge badge-blood text-[10px]">4视角角色卡</span></h4>
+    <h4 class="text-sm font-semibold text-accent mb-3 flex items-center gap-2">👤 角色立绘生成 <span class="badge badge-blood text-[11px]">4视角角色卡</span></h4>
     <div class="grid grid-cols-2 md:grid-cols-3 gap-3">`;
   chars.forEach(c => {
     const prompt = buildCharacterPrompt(c);
@@ -567,18 +604,18 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
       <div class="blood-card p-3">
         <div class="aspect-video rounded-lg bg-bg-900 border border-line mb-2 flex items-center justify-center overflow-hidden relative">
           ${hasImage
-            ? `<img src="${asset.imageUrl}" class="absolute inset-0 w-full h-full object-cover" />`
+            ? `<img src="${escapeHtml(asset.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(c.name)}" />`
             : `<span class="text-gray-600 text-xs">角色立绘</span>`}
           ${asset?.status === 'pending' ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="text-xs text-accent animate-pulse">生成中…</span></div>' : ''}
         </div>
         <div class="text-xs font-semibold text-gray-200 mb-1">${escapeHtml(c.name)}</div>
-        <div class="text-[10px] text-gray-500 mb-2">${escapeHtml(c.character_tag || '')}</div>
+        <div class="text-[11px] text-gray-500 mb-2">${escapeHtml(c.character_tag || '')}</div>
         <div class="p-2 rounded bg-bg-900 border border-line mb-2">
-          <pre class="text-[9px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
+          <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
         </div>
         <div class="flex gap-1.5">
-          <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-accent/10 text-[10px] text-gray-400 hover:text-accent transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
-          <button class="btn-submit-char flex-1 px-2 py-1.5 rounded-lg bg-accent/10 hover:bg-accent/20 text-[10px] text-accent transition border border-accent/20" data-char-id="${escapeHtml(c.id)}" data-char-name="${escapeHtml(c.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
+          <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-accent/10 text-[11px] text-gray-400 hover:text-accent transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
+          <button class="btn-submit-char flex-1 px-2 py-1.5 rounded-lg bg-accent/10 hover:bg-accent/20 text-[11px] text-accent transition border border-accent/20" data-char-id="${escapeHtml(c.id)}" data-char-name="${escapeHtml(c.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
         </div>
       </div>
     `;
@@ -598,16 +635,16 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
       <div class="blood-card p-3">
         <div class="aspect-video rounded-lg bg-bg-900 border border-line mb-2 flex items-center justify-center overflow-hidden relative">
           ${hasImage
-            ? `<img src="${projScene.imageUrl}" class="absolute inset-0 w-full h-full object-cover" />`
+            ? `<img src="${escapeHtml(projScene.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(s.name)}" />`
             : `<span class="text-gray-600 text-xs">场景图</span>`}
         </div>
         <div class="text-xs font-semibold text-gray-200 mb-1">${escapeHtml(s.name)}</div>
         <div class="p-2 rounded bg-bg-900 border border-line mb-2">
-          <pre class="text-[9px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
+          <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
         </div>
         <div class="flex gap-1.5">
-          <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-electric/10 text-[10px] text-gray-400 hover:text-electric transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
-          <button class="btn-submit-scene flex-1 px-2 py-1.5 rounded-lg bg-electric/10 hover:bg-electric/20 text-[10px] text-electric transition border border-electric/20" data-script-id="${escapeHtml(scriptId)}" data-scene-id="${escapeHtml(sceneId)}" data-scene-name="${escapeHtml(s.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
+          <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-electric/10 text-[11px] text-gray-400 hover:text-electric transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
+          <button class="btn-submit-scene flex-1 px-2 py-1.5 rounded-lg bg-electric/10 hover:bg-electric/20 text-[11px] text-electric transition border border-electric/20" data-script-id="${escapeHtml(scriptId)}" data-scene-id="${escapeHtml(sceneId)}" data-scene-name="${escapeHtml(s.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
         </div>
       </div>
     `;
@@ -616,13 +653,13 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
 
   if (shots.length > 0) {
     html += `<div class="canvas-section p-5 mb-4">
-      <h4 class="text-sm font-semibold text-darkpurple mb-3 flex items-center gap-2">🎬 故事板视觉生成 <span class="badge badge-purple text-[10px]">${shots.length} 镜头</span></h4>
+      <h4 class="text-sm font-semibold text-darkpurple mb-3 flex items-center gap-2">🎬 故事板视觉生成 <span class="badge badge-purple text-[11px]">${shots.length} 镜头</span></h4>
       <div class="grid grid-cols-4 md:grid-cols-6 gap-2">`;
     shots.forEach((shot, i) => {
       html += `
         <div class="blood-card p-2 text-center">
-          <div class="aspect-video rounded bg-bg-900 border border-line mb-1 flex items-center justify-center text-[10px] text-gray-600">${String(i + 1).padStart(2, '0')}</div>
-          <div class="text-[9px] text-gray-400 truncate">${escapeHtml(shot.shot_type || '')}</div>
+          <div class="aspect-video rounded bg-bg-900 border border-line mb-1 flex items-center justify-center text-[11px] text-gray-600">${String(i + 1).padStart(2, '0')}</div>
+          <div class="text-[11px] text-gray-400 truncate">${escapeHtml(shot.shot_type || '')}</div>
           <button class="copy-prompt-btn text-[8px] text-accent hover:underline mt-0.5" data-prompt="${escapeHtml(shot.prompt_en || '')}">📋</button>
         </div>
       `;
@@ -637,7 +674,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
     props.forEach(p => {
       html += `
         <div class="blood-card p-2">
-          <div class="text-[10px] font-semibold text-gray-200">${escapeHtml(p.name)}</div>
+          <div class="text-[11px] font-semibold text-gray-200">${escapeHtml(p.name)}</div>
           <button class="copy-prompt-btn text-[8px] text-amber-400 hover:underline mt-0.5" data-prompt="${escapeHtml(p.ai_prompt || '')}">📋 复制</button>
         </div>
       `;

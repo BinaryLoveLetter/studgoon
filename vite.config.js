@@ -1,6 +1,12 @@
 import { defineConfig } from 'vite';
+import { resolve } from 'path';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      preact: resolve(__dirname, 'node_modules/preact'),
+    },
+  },
   server: {
     port: 3000,
     open: true,
@@ -67,6 +73,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('/preact/') || id.includes('/htm/') || id.includes('@preact/')) return 'vendor-preact';
             if (id.includes('jspdf')) return 'vendor-jspdf';
             if (id.includes('html2canvas')) return 'vendor-html2canvas';
             if (id.includes('purify') || id.includes('dompurify')) return 'vendor-purify';
@@ -75,6 +82,8 @@ export default defineConfig({
             if (id.includes('stripe')) return 'vendor-stripe';
             return 'vendor';
           }
+          if (id.includes('/js/components/')) return 'app-components';
+          if (id.includes('/js/store/')) return 'app-store';
           if (id.includes('/js/llm.js')) return 'app-llm';
           if (id.includes('/js/compose.js')) return 'app-compose';
           if (id.includes('/js/automation.js')) return 'app-automation';

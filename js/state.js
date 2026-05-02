@@ -291,6 +291,9 @@ export function addCharacter(charData) {
     visualLocked: charData.visualLocked || false,
     voiceId: charData.voiceId || '',
     ttsProvider: charData.ttsProvider || '',
+    bible: charData.bible || null,
+    consistencyAnchors: charData.consistencyAnchors || [],
+    lockedSeed: charData.lockedSeed || null,
     assets: [],
   };
   proj.characters.push(newChar);
@@ -310,6 +313,87 @@ export function updateCharacter(charId, updates) {
   persist();
   auditLog('编辑人物', charId, true);
   return char;
+}
+
+export function setCharacterBible(charId, bible) {
+  const proj = getCurrentProject();
+  if (!proj) return;
+  const char = proj.characters.find(c => c.id === charId);
+  if (!char) return;
+  char.bible = {
+    name: char.name,
+    role: char.role,
+    appearance: bible.appearance || char.appearance || '',
+    personality: bible.personality || '',
+    clothingDaily: bible.clothingDaily || '',
+    clothingKey: bible.clothingKey || '',
+    colorPrimary: bible.colorPrimary || '',
+    colorSecondary: bible.colorSecondary || '',
+    colorAccent: bible.colorAccent || '',
+    visualFocus: bible.visualFocus || '',
+    consistencyAnchor: bible.consistencyAnchor || '',
+    speechStyle: bible.speechStyle || '',
+    coreDesire: bible.coreDesire || '',
+    fatalWeakness: bible.fatalWeakness || '',
+    arcDirection: bible.arcDirection || '',
+    aiPrompt: bible.aiPrompt || '',
+    updatedAt: Date.now(),
+  };
+  persist();
+  auditLog('更新角色圣经', charId, true);
+  return char.bible;
+}
+
+export function addConsistencyAnchor(charId, anchor) {
+  const proj = getCurrentProject();
+  if (!proj) return;
+  const char = proj.characters.find(c => c.id === charId);
+  if (!char) return;
+  if (!Array.isArray(char.consistencyAnchors)) char.consistencyAnchors = [];
+  char.consistencyAnchors.push({
+    id: generateId('ca'),
+    label: anchor.label || '锚点',
+    type: anchor.type || 'appearance',
+    description: anchor.description || '',
+    imageUrl: anchor.imageUrl || '',
+    weight: anchor.weight || 1.0,
+    createdAt: Date.now(),
+  });
+  persist();
+  return char.consistencyAnchors[char.consistencyAnchors.length - 1];
+}
+
+export function removeConsistencyAnchor(charId, anchorId) {
+  const proj = getCurrentProject();
+  if (!proj) return;
+  const char = proj.characters.find(c => c.id === charId);
+  if (!char || !Array.isArray(char.consistencyAnchors)) return;
+  const idx = char.consistencyAnchors.findIndex(a => a.id === anchorId);
+  if (idx === -1) return;
+  char.consistencyAnchors.splice(idx, 1);
+  persist();
+}
+
+export function lockCharacterSeed(charId, seed) {
+  const proj = getCurrentProject();
+  if (!proj) return;
+  const char = proj.characters.find(c => c.id === charId);
+  if (!char) return;
+  char.lockedSeed = seed;
+  char.visualLocked = true;
+  persist();
+  auditLog('锁定角色Seed', charId, true);
+}
+
+export function unlockCharacterSeed(charId) {
+  const proj = getCurrentProject();
+  if (!proj) return;
+  const char = proj.characters.find(c => c.id === charId);
+  if (!char) return;
+  char.lockedSeed = null;
+  char.visualLocked = false;
+  persist();
+  auditLog('解锁角色Seed', charId, true);
 }
 
 export function deleteCharacter(charId) {

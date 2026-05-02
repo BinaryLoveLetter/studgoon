@@ -33,18 +33,18 @@ export function renderTemplateView() {
               <button class="template-edit-btn p-1 rounded hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-template-id="${t.id}" title="编辑模板">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               </button>
-              <button class="template-delete-btn p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition" data-template-id="${t.id}" title="删除模板">
+              <button class="template-delete-btn p-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-rose-400 transition" data-template-id="${t.id}" title="删除模板">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
           </div>
           ${t.category ? `<span class="badge bg-accent/20 text-accent border-accent/30 mb-2">${escapeHtml(t.category)}</span>` : ''}
           <div class="bg-bg-700/50 rounded-lg p-3 border border-line/50">
-            <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1">提示词后缀</div>
+            <div class="text-[11px] text-gray-500 uppercase tracking-wider mb-1">提示词后缀</div>
             <p class="text-xs text-gray-300 font-mono line-clamp-4">${escapeHtml(t.suffix || '')}</p>
           </div>
           ${t.negSuffix ? `<div class="bg-bg-700/50 rounded-lg p-3 border border-line/50 mt-2">
-            <div class="text-[10px] text-gray-500 uppercase tracking-wider mb-1">反向提示词</div>
+            <div class="text-[11px] text-gray-500 uppercase tracking-wider mb-1">反向提示词</div>
             <p class="text-xs text-gray-300 font-mono line-clamp-2">${escapeHtml(t.negSuffix)}</p>
           </div>` : ''}
           <div class="flex items-center gap-2 mt-3 text-[11px] text-gray-500">

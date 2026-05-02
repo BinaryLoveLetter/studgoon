@@ -283,7 +283,7 @@ function renderConfigHelp() {
         </div>
         <div class="p-2.5 rounded-lg bg-bg-900/60 border border-line/30">
           <div class="font-medium text-gray-200 mb-1">🔍 审计模式</div>
-          <p class="text-gray-400 text-[12px]">按 <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[10px] border border-line">F2</kbd> 开启审计面板，检测数据一致性和悬空引用。</p>
+          <p class="text-gray-400 text-[12px]">按 <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[11px] border border-line">F2</kbd> 开启审计面板，检测数据一致性和悬空引用。</p>
         </div>
       </div>
     </div>
@@ -295,11 +295,11 @@ function renderShortcutsHelp() {
     <div class="space-y-2 text-[13px] pt-2">
       <div class="grid grid-cols-2 gap-2">
         <div class="p-2 rounded-lg bg-bg-900/60 border border-line/30 flex items-center gap-2">
-          <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[10px] border border-line font-mono">F2</kbd>
+          <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[11px] border border-line font-mono">F2</kbd>
           <span class="text-gray-400">切换审计模式</span>
         </div>
         <div class="p-2 rounded-lg bg-bg-900/60 border border-line/30 flex items-center gap-2">
-          <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[10px] border border-line font-mono">Ctrl+S</kbd>
+          <kbd class="px-1.5 py-0.5 rounded bg-bg-700 text-[11px] border border-line font-mono">Ctrl+S</kbd>
           <span class="text-gray-400">手动保存数据</span>
         </div>
       </div>

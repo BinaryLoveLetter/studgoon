@@ -210,7 +210,7 @@ function renderComicPagesList() {
           <span class="cursor-grab active:cursor-grabbing text-gray-600 hover:text-gray-400 text-xs px-1" data-drag-handle title="拖拽排序">⠿</span>
           <button class="comic-page-tab px-3 py-2 rounded-lg text-xs font-medium transition ${page.id === selectedPageId ? 'bg-accent text-white' : 'bg-bg-700 text-gray-400 hover:text-gray-200'}" data-page-id="${page.id}">
             P${i + 1}
-            <span class="ml-1 text-[10px] opacity-60">(${page.panels.length}格)</span>
+            <span class="ml-1 text-[11px] opacity-60">(${page.panels.length}格)</span>
           </button>
         </div>
       `).join('')}
@@ -250,7 +250,7 @@ function renderComicPanel(panel, index, page) {
         ? `<img src="${escapeHtml(panel.imageUrl)}" class="w-full h-full object-cover" alt="" loading="lazy" />`
         : `<div class="w-full h-full flex flex-col items-center justify-center p-2">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-            <span class="text-[9px] text-gray-600 mt-1">#${panel.order}</span>
+            <span class="text-[11px] text-gray-600 mt-1">#${panel.order}</span>
           </div>`
       }
       ${bubblesHtml}
@@ -291,7 +291,7 @@ function renderPanelEditor(page) {
         <h3 class="text-sm font-semibold">分格编辑 · #${panel.order}</h3>
         <div class="flex items-center gap-2">
           <button id="btnComicAddBubble" class="px-3 py-1.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-xs text-accent transition">+ 添加文本</button>
-          <button id="btnComicDeletePanel" class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-xs text-red-400 transition">删除分格</button>
+          <button id="btnComicDeletePanel" class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-xs text-rose-400 transition">删除分格</button>
         </div>
       </div>
 
@@ -328,7 +328,7 @@ function renderBubbleEditor(bubble, proj, bubbleTypes, positions) {
     <div class="bg-bg-800 rounded-lg p-3 mb-2 border border-line/50" data-bubble-editor-id="${bubble.id}">
       <div class="grid grid-cols-3 gap-2 mb-2">
         <div>
-          <label class="text-[10px] text-gray-500 mb-0.5 block">类型</label>
+          <label class="text-[11px] text-gray-500 mb-0.5 block">类型</label>
           <select class="bubble-type-select w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-200" data-bubble-id="${bubble.id}">
             ${Object.entries(bubbleTypes).map(([id, t]) =>
               `<option value="${id}" ${id === bubble.type ? 'selected' : ''}>${t.icon} ${t.name}</option>`
@@ -336,14 +336,14 @@ function renderBubbleEditor(bubble, proj, bubbleTypes, positions) {
           </select>
         </div>
         <div>
-          <label class="text-[10px] text-gray-500 mb-0.5 block">角色</label>
+          <label class="text-[11px] text-gray-500 mb-0.5 block">角色</label>
           <select class="bubble-char-select w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-200" data-bubble-id="${bubble.id}">
             <option value="">无</option>
             ${charOptions}
           </select>
         </div>
         <div>
-          <label class="text-[10px] text-gray-500 mb-0.5 block">位置</label>
+          <label class="text-[11px] text-gray-500 mb-0.5 block">位置</label>
           <select class="bubble-pos-select w-full bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-200" data-bubble-id="${bubble.id}">
             ${positions.map(pos =>
               `<option value="${pos}" ${pos === bubble.position ? 'selected' : ''}>${pos}</option>`
@@ -353,7 +353,7 @@ function renderBubbleEditor(bubble, proj, bubbleTypes, positions) {
       </div>
       <div class="flex gap-2">
         <textarea class="bubble-text-input flex-1 bg-bg-700 border border-line rounded px-2 py-1 text-[11px] text-gray-200 resize-none" rows="1" data-bubble-id="${bubble.id}" placeholder="输入文本内容...">${escapeHtml(bubble.text)}</textarea>
-        <button class="bubble-delete-btn px-2 py-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-red-400 transition text-xs" data-bubble-id="${bubble.id}" title="删除">✕</button>
+        <button class="bubble-delete-btn px-2 py-1 rounded hover:bg-red-500/20 text-gray-500 hover:text-rose-400 transition text-xs" data-bubble-id="${bubble.id}" title="删除">✕</button>
       </div>
     </div>
   `;

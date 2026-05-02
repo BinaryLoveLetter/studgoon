@@ -515,12 +515,6 @@ export function isMockMode() {
   return getApiConfig().apiMode === 'mock';
 }
 
-export function setApiMode(mode) {
-  const config = getApiConfig();
-  config.apiMode = mode;
-  saveApiConfig(config);
-}
-
 export function getApiStatus() {
   const config = getApiConfig();
   const isRunningHub = config.provider === 'runninghub' || config.provider === '';
@@ -1197,18 +1191,6 @@ export async function downloadImage(url) {
     console.warn('下载图片失败，返回原始URL:', err);
     return url;
   }
-}
-
-export async function getRunningHubApiDemo(webappId) {
-  const config = getApiConfig();
-  if (!config.runninghubApiKey) throw new Error('请先配置 API Key');
-  const provider = PROVIDERS.runninghub;
-  const url = buildUrl(provider.baseUrl, `${provider.apiEndpoints.getApiDemo}?webappId=${webappId}`, config.corsProxy);
-  const headers = buildHeaders(config, provider);
-  const resp = await fetchWithTimeout(url, { method: 'GET', headers }, 15000);
-  if (!resp.ok) throw new Error(`获取 API 示例失败 (${resp.status})`);
-  const data = await resp.json();
-  return data.data || data;
 }
 
 const VIDEO_CONFIG_KEY = 'studgoon_video_config';
@@ -1998,11 +1980,4 @@ export async function getTTSVoices(providerId) {
     default:
       return [];
   }
-}
-
-export async function textToAudioBlob(text, options = {}) {
-  const result = await submitTTSTask(text, options);
-  if (result.audioBlob) return result.audioBlob;
-  if (result.provider === 'browser') return null;
-  throw new Error('TTS 未返回音频数据');
 }

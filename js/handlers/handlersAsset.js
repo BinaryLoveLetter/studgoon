@@ -66,8 +66,10 @@ export function handleSubmitChar(e, target) {
     const dataUrl = await downloadImage(imgUrl);
     const proj = getCurrentProject();
     const char = proj?.characters.find(c => c.id === charId);
-    if (char && char.assets[0]) {
+    if (char && char.assets?.[0]) {
       updateAsset(char.id, char.assets[0].id, { imageUrl: dataUrl, status: 'completed' });
+    } else if (char) {
+      const newAsset = addAsset(char.id, { title: `${charName} 立绘`, prompt, status: 'completed', imageUrl: dataUrl });
     }
     renderAll();
     showToast(`✓ ${charName} 立绘生成完成`);

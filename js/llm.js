@@ -22,48 +22,6 @@ export function registerWorkflow(id, workflow) {
   };
 }
 
-export function getWorkflow(id) {
-  return WORKFLOWS[id] || null;
-}
-
-export function listWorkflows() {
-  return Object.values(WORKFLOWS).map(w => ({
-    id: w.id,
-    name: w.name,
-    description: w.description,
-    stepCount: w.steps.length,
-  }));
-}
-
-export async function runWorkflow(workflowId, input, config = {}, onProgress) {
-  const workflow = WORKFLOWS[workflowId];
-  if (!workflow) throw new Error(`工作流不存在: ${workflowId}`);
-
-  const mergedConfig = { ...workflow.configDefaults, ...config };
-  const results = {};
-  const context = { input, config: mergedConfig, results };
-
-  for (let i = 0; i < workflow.steps.length; i++) {
-    const step = workflow.steps[i];
-    if (onProgress) onProgress(step.key, step.label, (i / workflow.steps.length) * 100);
-
-    try {
-      results[step.key] = await step.execute(context);
-      context[step.key] = results[step.key];
-    } catch (err) {
-      if (step.optional) {
-        results[step.key] = step.fallback || null;
-        context[step.key] = results[step.key];
-      } else {
-        throw new Error(`工作流步骤 [${step.label}] 失败: ${err.message}`);
-      }
-    }
-  }
-
-  if (onProgress) onProgress('done', '✓ 工作流完成', 100);
-  return results;
-}
-
 export async function generateWithCritique(messages, contentType = 'script', options = {}) {
   const config = getCritiqueConfig();
   const maxRounds = options.maxCritiqueRounds ?? config.maxRounds;
@@ -1091,6 +1049,77 @@ export async function extractAssets(logline, concept, config = {}) {
   return { characters: [], scenes: [], props: [] };
 }
 
+export async function extractScenesFromScript(scriptText, config = {}) {
+  const llmConfig = getLlmConfig();
+  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+    return mockExtractScenes(scriptText);
+  }
+  const messages = [
+    { role: 'system', content: '你是一个专业的影视场景设计师。从给定的剧本文本中提取所有场景信息。输出JSON格式。' },
+    { role: 'user', content: `从以下剧本中提取所有场景，每个场景包含：
+- name: 场景名称（简短，如"雨夜巷口"）
+- description: 场景详细描述
+- lighting: 灯光氛围（如"霓虹灯倒影"、"月光清冷"）
+- mood: 情绪氛围（如"紧张"、"温馨"）
+- color_palette: 主色调（如"冷蓝+暗红"）
+- time_of_day: 时间段（如"凌晨2点"）
+- weather: 天气（如"雨夜"）
+- ai_prompt: 生成该场景图像的英文提示词
+
+剧本：
+${scriptText}
+
+输出格式：{"scenes": [...]}` },
+  ];
+  const result = await chatCompletion(messages, getTaskModelConfig('asset'));
+  const parsed = parseLlmJson(result.content);
+  return parsed?.scenes || [];
+}
+
+export async function extractPropsFromScript(scriptText, config = {}) {
+  const llmConfig = getLlmConfig();
+  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+    return mockExtractProps(scriptText);
+  }
+  const messages = [
+    { role: 'system', content: '你是一个专业的影视道具设计师。从给定的剧本文本中提取所有重要道具。输出JSON格式。' },
+    { role: 'user', content: `从以下剧本中提取所有重要道具，每个道具包含：
+- name: 道具名称
+- description: 道具详细描述
+- significance: 在剧情中的重要性（关键/辅助/背景）
+- color_palette: 主色调
+- ai_prompt: 生成该道具图像的英文提示词
+
+剧本：
+${scriptText}
+
+输出格式：{"props": [...]}` },
+  ];
+  const result = await chatCompletion(messages, getTaskModelConfig('asset'));
+  const parsed = parseLlmJson(result.content);
+  return parsed?.props || [];
+}
+
+function mockExtractScenes(scriptText) {
+  const lines = scriptText.split('\n').filter(l => l.trim());
+  return lines.slice(0, 5).map((line, i) => ({
+    name: `场景${i + 1}`,
+    description: line.slice(0, 50),
+    lighting: 'neon lights, fluorescent flicker',
+    mood: 'dark and moody',
+    color_palette: 'cold blue + dark red',
+    time_of_day: 'night',
+    weather: 'rain',
+    ai_prompt: `Cinematic scene, ${line.slice(0, 30)}, neon reflections, rain-soaked, 8k`,
+  }));
+}
+
+function mockExtractProps(scriptText) {
+  return [
+    { name: '神秘信封', description: '一封黑色信封，上面有银色火漆印', significance: '关键', color_palette: 'black + silver', ai_prompt: 'Black envelope with silver wax seal, cinematic, 8k' },
+  ];
+}
+
 export async function generateShotPrompts(assets, duration, config = {}) {
   const llmConfig = getLlmConfig();
   if (!llmConfig.apiKey || !llmConfig.apiUrl) {
@@ -1434,22 +1463,36 @@ export async function runFullAutomation(concept, config, onProgress) {
 }
 
 export function buildCharacterPrompt(char) {
+  const bible = char.bible || {};
   const parts = [
     `Cinematic 4-panel character sheet of ${char.name}`,
-    char.appearance || '',
-    char.clothing_key || char.clothing_daily || '',
-    `Panel 1: front view. Panel 2: side view. Panel 3: back view. Panel 4: close-up detail of ${char.visual_focus || 'face'}`,
-    `Color palette: ${char.color_primary || '#8B0000'} ${char.color_secondary || '#1a1a2e'} ${char.color_accent || '#0ea5e9'}`,
-    'rain-soaked atmosphere, neon reflections, wet surfaces, fluorescent flicker',
-    'dark gothic aesthetic, cinematic lighting, 8k, hyperdetailed, anamorphic lens flare, film grain',
+    bible.appearance || char.appearance || '',
+    bible.clothingKey || bible.clothing_daily || char.clothing_key || char.clothing_daily || '',
+    `Panel 1: front view. Panel 2: side view. Panel 3: back view. Panel 4: close-up detail of ${bible.visualFocus || char.visual_focus || 'face'}`,
+    `Color palette: ${bible.colorPrimary || char.color_primary || '#8B0000'} ${bible.colorSecondary || char.color_secondary || '#1a1a2e'} ${bible.colorAccent || char.color_accent || '#0ea5e9'}`,
   ];
+  if (bible.consistencyAnchor) {
+    parts.push(`Consistency anchor: ${bible.consistencyAnchor}`);
+  }
+  if (char.lockedSeed) {
+    parts.push(`(seed-locked: ${char.lockedSeed})`);
+  }
+  parts.push('rain-soaked atmosphere, neon reflections, wet surfaces, fluorescent flicker');
+  parts.push('dark gothic aesthetic, cinematic lighting, 8k, hyperdetailed, anamorphic lens flare, film grain');
   return parts.filter(Boolean).join(', ');
 }
 
 export function buildCharacterAppearanceTag(char) {
   if (!char) return '';
+  const bible = char.bible || {};
   const parts = [];
-  if (char.appearance) parts.push(char.appearance);
+  const appearance = bible.appearance || char.appearance || '';
+  if (appearance) parts.push(appearance);
+  if (bible.consistencyAnchor) parts.push(bible.consistencyAnchor);
+  if (char.consistencyAnchors?.length > 0) {
+    const anchorDescs = char.consistencyAnchors.map(a => a.description).filter(Boolean);
+    if (anchorDescs.length) parts.push(anchorDescs.join(', '));
+  }
   if (char.visualLocked && parts.length > 0) {
     parts.push('(locked appearance:1.3)');
   }
@@ -1458,12 +1501,57 @@ export function buildCharacterAppearanceTag(char) {
 
 export function injectCharacterAppearance(prompt, characters) {
   if (!characters || characters.length === 0) return prompt;
-  const lockedChars = characters.filter(c => c.visualLocked && c.appearance);
-  if (lockedChars.length === 0) return prompt;
-
-  const injection = lockedChars.map(c => `[${c.name}: ${c.appearance}]`).join(' ');
+  const injectionParts = [];
+  for (const c of characters) {
+    const bible = c.bible || {};
+    const hasLock = c.visualLocked;
+    const hasAnchor = c.consistencyAnchors?.length > 0 || bible.consistencyAnchor;
+    if (!hasLock && !hasAnchor && !c.appearance) continue;
+    const parts = [];
+    const appearance = bible.appearance || c.appearance || '';
+    if (appearance) parts.push(appearance);
+    if (bible.consistencyAnchor) parts.push(`anchor:${bible.consistencyAnchor}`);
+    if (c.consistencyAnchors?.length > 0) {
+      const anchorDescs = c.consistencyAnchors.slice(0, 3).map(a => a.description).filter(Boolean);
+      if (anchorDescs.length) parts.push(`anchors:[${anchorDescs.join('; ')}]`);
+    }
+    if (c.visualLocked) parts.push('locked:1.3');
+    if (c.lockedSeed) parts.push(`seed:${c.lockedSeed}`);
+    if (parts.length > 0) {
+      injectionParts.push(`[${c.name}: ${parts.join(', ')}]`);
+    }
+  }
+  if (injectionParts.length === 0) return prompt;
+  const injection = injectionParts.join(' ');
   if (prompt.includes(injection)) return prompt;
   return `${prompt}, ${injection}`;
+}
+
+export function buildMultiReferenceInjection(characterIds, proj) {
+  if (!characterIds?.length || !proj) return { promptSuffix: '', referenceImages: [] };
+  const promptParts = [];
+  const refImages = [];
+  for (const cid of characterIds) {
+    const char = proj.characters.find(c => c.id === cid);
+    if (!char) continue;
+    const bible = char.bible || {};
+    if (bible.appearance || char.appearance) {
+      promptParts.push(`@character:${char.name} ${bible.appearance || char.appearance}`);
+    }
+    if (bible.consistencyAnchor) {
+      promptParts.push(`@anchor:${char.name} ${bible.consistencyAnchor}`);
+    }
+    const charRefs = char.referenceImages || [];
+    const doneAssets = (char.assets || []).filter(a => a.imageUrl && a.status === 'done');
+    const allImages = [...charRefs, ...doneAssets.map(a => a.imageUrl)];
+    for (const img of allImages.slice(0, 3)) {
+      if (!refImages.includes(img)) refImages.push(img);
+    }
+  }
+  return {
+    promptSuffix: promptParts.length > 0 ? promptParts.join(', ') : '',
+    referenceImages: refImages,
+  };
 }
 
 export function buildScenePrompt(scene) {

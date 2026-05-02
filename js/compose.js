@@ -459,7 +459,6 @@ export async function exportProjectAsVideo() {
   if (!proj) throw new Error('请先选择项目');
 
   const blob = await composeVideo(proj.id, (msg, pct) => {
-    console.log(`[Compose] ${pct}%: ${msg}`);
   });
 
   const url = URL.createObjectURL(blob);
@@ -497,4 +496,85 @@ export async function exportProjectAsVideoViaBackend(onProgress) {
     if (status.status === 'completed') break;
   }
   return status;
+}
+
+export function generateSrtContent(panels, durationPerPanel) {
+  if (!panels?.length) return '';
+  const lines = [];
+  let timeOffset = 0;
+  for (let i = 0; i < panels.length; i++) {
+    const panel = panels[i];
+    const dur = durationPerPanel?.[i] || panel.duration || 3;
+    const text = (panel.description || panel.dialogue || '').replace(/'/g, "'").replace(/\n/g, ' ');
+    if (!text.trim()) { timeOffset += dur; continue; }
+    lines.push(String(i + 1));
+    lines.push(`${formatSrtTime(timeOffset)} --> ${formatSrtTime(timeOffset + dur)}`);
+    lines.push(text);
+    lines.push('');
+    timeOffset += dur;
+  }
+  return lines.join('\n');
+}
+
+export function exportSrtFile(panels, durationPerPanel, filename) {
+  const content = generateSrtContent(panels, durationPerPanel);
+  if (!content) return;
+  const proj = getCurrentProject();
+  const name = filename || `${proj?.name || 'studgoon'}_subtitles.srt`;
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function generateVttContent(panels, durationPerPanel) {
+  if (!panels?.length) return '';
+  const lines = ['WEBVTT', ''];
+  let timeOffset = 0;
+  for (let i = 0; i < panels.length; i++) {
+    const panel = panels[i];
+    const dur = durationPerPanel?.[i] || panel.duration || 3;
+    const text = (panel.description || panel.dialogue || '').replace(/'/g, "'").replace(/\n/g, ' ');
+    if (!text.trim()) { timeOffset += dur; continue; }
+    lines.push(String(i + 1));
+    const startVtt = formatSrtTime(timeOffset).replace(',', '.');
+    const endVtt = formatSrtTime(timeOffset + dur).replace(',', '.');
+    lines.push(`${startVtt} --> ${endVtt}`);
+    lines.push(text);
+    lines.push('');
+    timeOffset += dur;
+  }
+  return lines.join('\n');
+}
+
+export function exportVttFile(panels, durationPerPanel, filename) {
+  const content = generateVttContent(panels, durationPerPanel);
+  if (!content) return;
+  const proj = getCurrentProject();
+  const name = filename || `${proj?.name || 'studgoon'}_subtitles.vtt`;
+  const blob = new Blob([content], { type: 'text/vtt;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function getOutputFormats() {
+  return [
+    { id: 'mp4_720p', label: 'MP4 720p', width: 1280, height: 720, ext: 'mp4' },
+    { id: 'mp4_1080p', label: 'MP4 1080p', width: 1920, height: 1080, ext: 'mp4' },
+    { id: 'mp4_9_16', label: 'MP4 竖屏 9:16', width: 1080, height: 1920, ext: 'mp4' },
+    { id: 'mp4_3_4', label: 'MP4 3:4', width: 1080, height: 1440, ext: 'mp4' },
+    { id: 'webm', label: 'WebM', width: 1920, height: 1080, ext: 'webm' },
+    { id: 'gif', label: 'GIF 动图', width: 480, height: 270, ext: 'gif' },
+  ];
 }
