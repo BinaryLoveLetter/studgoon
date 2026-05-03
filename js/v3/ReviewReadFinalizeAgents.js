@@ -56,6 +56,15 @@ const HIT_DRAMA_REVIEW_EXTRA = `
 11. **爽感节奏** - 是否遵循"受辱→反击→再受辱→大反击"循环？观众是否有持续的情绪释放？
 12. **爆款潜质** - 开局3集是否能让人上瘾？是否有"名场面"可以出圈传播？`;
 
+const MCKEE_REVIEW_DIMENSIONS = `
+
+📖 McKee故事经济学审查维度（加入dimensions数组）：
+
+13. **Story Value逆转** - 每个场景的价值状态是否发生了逆转？是否存在"水戏"（开始和结束价值相同）？价值交替是否越来越强烈？
+14. **Story Gap递增** - 角色的期望与结果之间的Gap是否逐场增大？高潮的Gap是否最大？
+15. **三层冲突并存** - 内在冲突/人际冲突/外在冲突是否同时存在且互相影响？是否缺少某一层？
+16. **Controlling Idea贯穿** - 是否有明确的控制思想？每个场景是否表达了控制思想的某个面向？`;
+
 export class ReviewAgent extends BaseAgent {
   constructor() {
     super('ReviewAgent', { temperature: 0.4, maxTokens: 6000 });
@@ -77,8 +86,8 @@ export class ReviewAgent extends BaseAgent {
     }).join('\n');
 
     const systemPrompt = isHitDrama
-      ? REVIEW_SYSTEM_PROMPT + HIT_DRAMA_REVIEW_EXTRA
-      : REVIEW_SYSTEM_PROMPT;
+      ? REVIEW_SYSTEM_PROMPT + HIT_DRAMA_REVIEW_EXTRA + MCKEE_REVIEW_DIMENSIONS
+      : REVIEW_SYSTEM_PROMPT + MCKEE_REVIEW_DIMENSIONS;
 
     let extraReviewReq = '';
     if (isHitDrama) {

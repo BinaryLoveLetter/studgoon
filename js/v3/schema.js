@@ -70,6 +70,31 @@ export const GENRE_TYPES = {
       cliffhangerStrategy: '每集结尾留悬念',
     },
   },
+  unifiedBeatSheet: {
+    key: 'unifiedBeatSheet',
+    name: '三大学派融合节拍表',
+    icon: '🎯',
+    origin: 'Syd Field + Robert McKee + Blake Snyder 融合',
+    desc: '整合三幕式、故事经济学、救猫咪法的统一框架',
+    beats: [
+      { name: '开场画面/价值起点', position: 0, pct: '0-1%', desc: '展示主角"之前"的状态，设定初始价值', field: 'Plot Point 0', mckee: 'Story Value 初始状态', snyder: 'Opening Image' },
+      { name: '主题陈述', position: 5, pct: '5%', desc: '有人说出主题，但主角还没理解', field: '-', mckee: 'Controlling Idea 暗示', snyder: 'Theme Stated' },
+      { name: '铺陈/救猫时刻', position: 8, pct: '1-10%', desc: '介绍主角世界、缺陷、需要；让主角做一件讨喜的事', field: 'Set-Up', mckee: '三层冲突建置', snyder: 'Set-Up + Save the Cat' },
+      { name: '催化剂/触发事件', position: 10, pct: '10%', desc: '改变主角生活的事件，Gap产生', field: 'Plot Point I 前奏', mckee: 'Story Gap 首次出现', snyder: 'Catalyst' },
+      { name: '争辩/犹豫', position: 15, pct: '10-20%', desc: '主角犹豫是否接受冒险，展示恐惧', field: '-', mckee: 'Gap 扩大', snyder: 'Debate' },
+      { name: '第一幕转折/主动选择', position: 20, pct: '20%', desc: '主角主动选择进入新世界，价值发生逆转', field: 'Plot Point I', mckee: 'Value 逆转', snyder: 'Break into Two' },
+      { name: 'B故事/主题线', position: 22, pct: '22%', desc: '引入承载主题的副线（通常是感情线）', field: '-', mckee: 'Controlling Idea 载体', snyder: 'B Story' },
+      { name: '游戏时间/承诺前提', position: 30, pct: '20-50%', desc: '展示高概念，最精彩的段落', field: 'Pinch I', mckee: 'Gap 逐级增大', snyder: 'Fun and Games' },
+      { name: '中点/假胜利或假失败', position: 50, pct: '50%', desc: '赌注从个人上升到公共，时钟开始倒计时', field: 'Midpoint', mckee: 'Value 最大化逆转', snyder: 'Midpoint' },
+      { name: '坏人逼近/压力升级', position: 55, pct: '50-75%', desc: '外部压力增大+内部分裂+缺陷造成后果', field: 'Pinch II', mckee: '三层冲突同时收紧', snyder: 'Bad Guys Close In' },
+      { name: '一切尽失/死亡信号', position: 75, pct: '75%', desc: '最黑暗时刻，有物理或象征性死亡', field: 'Plot Point II 前奏', mckee: 'Value 跌至最低', snyder: 'All Is Lost' },
+      { name: '灵魂黑夜/新认知', position: 78, pct: '75-80%', desc: '主角在绝望中反思，从想要转变为需要', field: '-', mckee: 'Want→Need 转变', snyder: 'Dark Night of the Soul' },
+      { name: '第二幕转折/重新出发', position: 80, pct: '80%', desc: '主角带着新认知重新出发，A/B故事交汇', field: 'Plot Point II', mckee: 'Value 再次逆转', snyder: 'Break into Three' },
+      { name: '终局/三层胜利', position: 85, pct: '80-99%', desc: '用新认知解决旧问题，外在/人际/内在三层胜利', field: 'Climax', mckee: 'Value 终极对决', snyder: 'Finale' },
+      { name: '终场画面/价值终点', position: 100, pct: '99-100%', desc: '与开场画面对比，展示角色已改变', field: 'Resolution', mckee: 'Controlling Idea 完整表达', snyder: 'Final Image' },
+    ],
+    suitableFor: ['featureFilm', 'microDrama', 'hitShortDrama'],
+  },
 };
 
 export const HIT_DRAMA_SUBGENRES = [
@@ -106,6 +131,64 @@ export const PAYWALL_STRATEGIES = [
     desc: '第10集首次付费（充分建立世界观），第30集大反转后，第55集危机爆发',
     rationale: '100集长线用10集卡，给足铺垫空间',
   },
+];
+
+export const PAYWALL_CONVERSION_MODEL = {
+  factors: [
+    { key: 'emotional_investment', name: '情感投入度', weight: 0.3, desc: '前N集中主角受辱/受挫的累积强度' },
+    { key: 'curiosity_gap', name: '好奇心缺口', weight: 0.25, desc: '未解答的悬念数量和强度' },
+    { key: 'anticipation_build', name: '期待值积累', weight: 0.25, desc: '爽点预告/暗示的密度' },
+    { key: 'character_bond', name: '角色羁绊', weight: 0.2, desc: '观众对主角的共情程度' },
+  ],
+  optimalFreeRatio: {
+    '5集卡': { freeEpisodes: 5, conversionWindow: '4-6集', expectedRate: '8-15%' },
+    '8集卡': { freeEpisodes: 8, conversionWindow: '7-9集', expectedRate: '12-20%' },
+    '10集卡': { freeEpisodes: 10, conversionWindow: '9-11集', expectedRate: '15-25%' },
+  },
+};
+
+export const SHORT_DRAMA_FORMAT_SPEC = {
+  durationToWordCount: {
+    '1min': '200-250字',
+    '2min': '400-500字',
+    '3min': '600-750字',
+    '5min': '1000-1250字',
+    '10min': '2000-2500字',
+  },
+  verticalVideo: {
+    aspectRatio: '9:16',
+    subtitlePosition: '底部1/3区域',
+    safeZone: '上下各留10%，左右各留15%',
+    preferredShot: '特写为主',
+    multiPersonLimit: '竖屏双人镜头空间有限，优先单人镜头',
+  },
+  contentRedLines: [
+    '政治敏感内容：禁止',
+    '暴力色情超尺度：禁止',
+    '未成年人不当内容：禁止',
+    '种族歧视/宗教极端：禁止',
+    '美化犯罪/教唆违法：禁止',
+    '虚假宣传/误导消费：禁止',
+    '侮辱诽谤真实人物：禁止',
+    '宣扬封建迷信：限制',
+  ],
+  scriptFormat: {
+    sceneHeading: '第{集号}集 | 场景{号}',
+    actionLine: '（客观描述，每句≤50字）',
+    dialogue: '角色名：台词（每句≤20字）',
+    emotionTag: '[情绪:强度/10]',
+    cameraNote: '【景别·运镜】',
+    transition: '→{转场方式}',
+  },
+};
+
+export const EXTENDED_SUBGENRES = [
+  { key: 'timeLoop', name: '时间循环', icon: '⏰', desc: '重复同一天→发现规律→打破循环', hookPattern: '开场就是"又是这一天"的绝望感', pacingRule: '每次循环必须比上次多揭示一个新信息' },
+  { key: 'contract', name: '契约婚姻', icon: '💍', desc: '假结婚→日久生情→身份暴露→真在一起', hookPattern: '契约的条款本身就是戏剧张力来源', pacingRule: '每5集一个"差点暴露"的危机' },
+  { key: 'switchBody', name: '灵魂互换', icon: '🔄', desc: '意外互换→体验对方人生→理解→换回', hookPattern: '互换后的第一个反应必须有喜剧效果', pacingRule: '互换后3集内必须完成"适应期"' },
+  { key: 'amnesia', name: '失忆寻真', icon: '🧩', desc: '失去记忆→碎片闪回→拼凑真相→震惊发现', hookPattern: '第一个闪回必须颠覆当前认知', pacingRule: '每3集一个新碎片，碎片之间必须有逻辑链' },
+  { key: 'undercover', name: '卧底潜伏', icon: '🕵️', desc: '潜入组织→获得信任→发现更大阴谋→抉择', hookPattern: '第一次差点暴露身份的时刻', pacingRule: '信任等级每5集提升一级，每级有一次危机' },
+  { key: 'ragsToRiches', name: '逆袭翻盘', icon: '📈', desc: '底层起步→抓住机遇→遭遇打压→绝地反击', hookPattern: '第一个被轻视的场景必须有"反转预告"', pacingRule: '每10集一个阶段性胜利，每次胜利后立即遇到更大困难' },
 ];
 
 export const STRUCTURE_TEMPLATES = {
