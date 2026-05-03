@@ -1,17 +1,19 @@
 import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
-import { getPipelineStatus, oneClickPipeline, startFullPipeline } from '../automation.js';
+import { getPipelineStatus } from '../automation.js';
+import { getApiConfig, getProviderInfo } from '../api.js';
+import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { $ } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
-import { PipelinePanel, SubtitleExportPanel } from '../components/PipelinePanel.js';
-import { PipelineProgressBar, MiniPipelineIndicator } from '../components/PipelineProgressBar.js';
+import { PipelinePanel } from '../components/PipelinePanel.js';
+import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
-import { exportSrtFile, exportVttFile, getComposeState } from '../compose.js';
 
 export function renderWorkflowView() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
+  if (!container) return;
   if (!proj) { container.innerHTML = '<div class="text-center text-rose-400/50 py-12">🩸 请先选择项目</div>'; return; }
 
   const s = getState();
@@ -85,7 +87,6 @@ export function renderWorkflowView() {
     <div class="mt-6 space-y-4">
       <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
-      <div id="subtitleExportMount"></div>
     </div>
   `;
 
@@ -109,24 +110,12 @@ export function renderWorkflowView() {
       mountComponent(PipelinePanel, '#pipelineMount', {
         status: pipelineStatus,
         onStart: async () => {
-          await startFullPipeline((status, stage, percent, data) => {
-            renderWorkflowView();
+          import('../state.js').then(({ setView }) => {
+            setView('workflow');
+            import('../render.js').then(({ renderAll }) => renderAll());
           });
         },
         onRefresh: () => renderWorkflowView(),
-      });
-    }
-
-    const subtitleMount = $('#subtitleExportMount');
-    if (subtitleMount) {
-      const proj = getCurrentProject();
-      const allPanels = proj?.storyboards?.flatMap(sb => sb.panels) || [];
-      const composeState = getComposeState();
-      const durations = allPanels.map(p => p.duration || 3);
-      mountComponent(SubtitleExportPanel, '#subtitleExportMount', {
-        panels: allPanels,
-        onExportSrt: () => exportSrtFile(allPanels, durations),
-        onExportVtt: () => exportVttFile(allPanels, durations),
       });
     }
 
@@ -619,16 +608,55 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
   const props = extractedAssets?.props || [];
   const shots = shotPrompts || [];
 
+  const apiConfig = getApiConfig();
+  const currentProviderId = apiConfig.provider || 'runninghub';
+  const providerInfo = getProviderInfo(currentProviderId);
+  const currentModels = providerInfo?.models || [];
+  const currentModelId = apiConfig.imageModel || providerInfo?.defaultModel || '';
+
+  let modelSelectorHtml = '';
+  if (currentModels.length > 0) {
+    let modelOpts = '';
+    if (currentProviderId === 'runninghub') {
+      const groups = {};
+      currentModels.forEach(m => {
+        const g = m.group || '其他';
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(m);
+      });
+      modelOpts = Object.entries(groups).map(([g, ms]) =>
+        `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}" ${currentModelId === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}</optgroup>`
+      ).join('');
+    } else {
+      modelOpts = currentModels.map(m => `<option value="${m.id}" ${currentModelId === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('');
+    }
+    const selModel = currentModels.find(m => m.id === currentModelId);
+    modelSelectorHtml = `
+      <div class="flex items-center gap-3 p-3 rounded-xl bg-bg-900/60 border border-line/30 mb-4">
+        <span class="text-xs text-gray-400 whitespace-nowrap">🤖 生图模型</span>
+        <select id="canvasModelSelect" class="flex-1 px-3 py-2 rounded-lg bg-bg-700 border border-line text-xs text-gray-200 focus:border-accent/50 focus:outline-none transition cursor-pointer">
+          ${modelOpts}
+        </select>
+        ${selModel ? `<span class="text-[11px] text-gray-500 whitespace-nowrap max-w-[200px] truncate" title="${escapeHtml(selModel.desc)}">${escapeHtml(selModel.desc)}</span>` : ''}
+      </div>`;
+  }
+
   let html = `
     <div class="py-4">
       <div class="text-center mb-6">
         <h3 class="text-xl font-bold blood-glow mb-1">🎨 画布 · 视觉生成预览</h3>
         <p class="text-sm text-rose-400/50">所有资产的可视化预览与一键生成</p>
       </div>
+      ${modelSelectorHtml}
   `;
 
   html += `<div class="canvas-section p-5 mb-4">
-    <h4 class="text-sm font-semibold text-accent mb-3 flex items-center gap-2">👤 角色立绘生成 <span class="badge badge-blood text-[11px]">4视角角色卡</span></h4>
+    <h4 class="text-sm font-semibold text-accent mb-3 flex items-center gap-2">👤 角色立绘生成</h4>
+    <div class="flex flex-wrap gap-1.5 mb-3">
+      ${IMAGE_TEMPLATES.character.map(t => `
+        <button class="canvas-template-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition border cursor-pointer ${t.id === 'standing_portrait' ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-bg-800 border-line/30 text-gray-400 hover:border-accent/30 hover:text-gray-200'}" data-template-type="character" data-template-id="${t.id}" title="${escapeHtml(t.desc)}">${t.name}</button>
+      `).join('')}
+    </div>
     <div class="grid grid-cols-2 md:grid-cols-3 gap-3">`;
   chars.forEach(c => {
     const prompt = buildCharacterPrompt(c);
@@ -650,7 +678,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
         </div>
         <div class="flex gap-1.5">
           <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-accent/10 text-[11px] text-gray-400 hover:text-accent transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
-          <button class="btn-submit-char flex-1 px-2 py-1.5 rounded-lg bg-accent/10 hover:bg-accent/20 text-[11px] text-accent transition border border-accent/20" data-char-id="${escapeHtml(c.id)}" data-char-name="${escapeHtml(c.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
+          <button class="btn-submit-char flex-1 px-2 py-1.5 rounded-lg bg-accent/10 hover:bg-accent/20 text-[11px] text-accent transition border border-accent/20" data-char-id="${escapeHtml(c.id)}" data-char-name="${escapeHtml(c.name)}" data-prompt="${escapeHtml(prompt)}" data-template="standing_portrait">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
         </div>
       </div>
     `;
@@ -659,6 +687,11 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
 
   html += `<div class="canvas-section p-5 mb-4">
     <h4 class="text-sm font-semibold text-electric mb-3 flex items-center gap-2">🏙 场景图生成</h4>
+    <div class="flex flex-wrap gap-1.5 mb-3">
+      ${IMAGE_TEMPLATES.scene.map(t => `
+        <button class="canvas-template-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition border cursor-pointer ${t.id === 'wide_shot' ? 'bg-electric/20 border-electric/40 text-electric' : 'bg-bg-800 border-line/30 text-gray-400 hover:border-electric/30 hover:text-gray-200'}" data-template-type="scene" data-template-id="${t.id}" title="${escapeHtml(t.desc)}">${t.name}</button>
+      `).join('')}
+    </div>
     <div class="grid grid-cols-2 md:grid-cols-3 gap-3">`;
   scenes.forEach(s => {
     const prompt = buildScenePrompt(s);
@@ -679,7 +712,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
         </div>
         <div class="flex gap-1.5">
           <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-electric/10 text-[11px] text-gray-400 hover:text-electric transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
-          <button class="btn-submit-scene flex-1 px-2 py-1.5 rounded-lg bg-electric/10 hover:bg-electric/20 text-[11px] text-electric transition border border-electric/20" data-script-id="${escapeHtml(scriptId)}" data-scene-id="${escapeHtml(sceneId)}" data-scene-name="${escapeHtml(s.name)}" data-prompt="${escapeHtml(prompt)}">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
+          <button class="btn-submit-scene flex-1 px-2 py-1.5 rounded-lg bg-electric/10 hover:bg-electric/20 text-[11px] text-electric transition border border-electric/20" data-script-id="${escapeHtml(scriptId)}" data-scene-id="${escapeHtml(sceneId)}" data-scene-name="${escapeHtml(s.name)}" data-prompt="${escapeHtml(prompt)}" data-template="wide_shot">${hasImage ? '🔄 重新生成' : '🤖 生成'}</button>
         </div>
       </div>
     `;

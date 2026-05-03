@@ -292,7 +292,7 @@ export class V3PipelineEngine extends EventEmitter {
 
       case 'flaw_visible':
         if (data?.characters) {
-          const noFlaw = data.characters.filter(c => c.role === '主角' && (!c.arc?.fatalFlaw || c.arc.fatalFlaw.length < 2));
+          const noFlaw = data.characters.filter(c => c.role === 'protagonist' && (!c.arc?.fatalFlaw || c.arc.fatalFlaw.length < 2));
           if (noFlaw.length > 0) {
             return { passed: false, message: `${noFlaw.map(c => c.name).join('、')}缺少具体致命缺陷` };
           }
@@ -302,13 +302,17 @@ export class V3PipelineEngine extends EventEmitter {
       case 'scene_logic':
         if (data?.scenes) {
           const scenes = data.scenes;
+          const issues = [];
           for (let i = 1; i < scenes.length; i++) {
             const prevChars = new Set(scenes[i - 1].characters || []);
             const currChars = new Set(scenes[i].characters || []);
             const newChars = [...currChars].filter(c => !prevChars.has(c));
             if (newChars.length > 0 && !scenes[i].transition && !scenes[i].purpose?.includes('介绍')) {
-              // 新角色突然出现且没有过渡
+              issues.push(`场景${i}: 角色 ${newChars.join('、')} 突然出现且没有过渡`);
             }
+          }
+          if (issues.length > 0) {
+            return { passed: false, message: issues.join('；') };
           }
         }
         return { passed: true };

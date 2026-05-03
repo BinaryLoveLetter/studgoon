@@ -298,6 +298,9 @@ export function addCharacter(charData) {
     visualAnchors: charData.visualAnchors || [],
     aiPrompt: charData.aiPrompt || '',
     lockedSeed: charData.lockedSeed || null,
+    viewAngleImages: charData.viewAngleImages || [],
+    wardrobes: charData.wardrobes || [],
+    cameoScore: charData.cameoScore || null,
     assets: [],
   };
   proj.characters.push(newChar);

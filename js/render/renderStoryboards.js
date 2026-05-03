@@ -13,6 +13,7 @@ let storyboardAbortCtrl = null;
 export function renderStoryboardView() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
+  if (!container) return;
   if (!proj) { container.innerHTML = '<div class="text-center text-gray-500 py-12">请先选择项目</div>'; return; }
   const comments = getProjectComments();
   const versions = getProjectVersions();

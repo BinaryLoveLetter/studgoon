@@ -65,6 +65,7 @@ export function getComposeState() {
     ttsVoice: '',
     useVideoGen: false,
     videoGenProvider: '',
+    keyframeMode: 'startEnd',
   };
 }
 
@@ -478,18 +479,22 @@ export async function exportProjectAsVideoViaBackend(onProgress) {
   if (!proj) throw new Error('请先选择项目');
   const backend = import.meta.env.VITE_BACKEND_URL || '';
   if (!backend) throw new Error('未配置后端地址 VITE_BACKEND_URL');
+  const token = localStorage.getItem('studgoon_auth_token') || '';
+  const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
   const submit = await fetch(`${backend.replace(/\/+$/, '')}/api/render/jobs`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify({ projectId: proj.id, profile: getComposeState().outputProfile }),
   });
-  if (!submit.ok) throw new Error('后端渲染任务创建失败');
+  if (!submit.ok) throw new Error(`后端渲染任务创建失败 (${submit.status})`);
   const { job } = await submit.json();
   onProgress?.('云端渲染排队中...', 20);
   let status = job;
   for (let i = 0; i < 20; i++) {
     await new Promise(r => setTimeout(r, 800));
-    const poll = await fetch(`${backend.replace(/\/+$/, '')}/api/render/jobs/${job.id}`);
+    const poll = await fetch(`${backend.replace(/\/+$/, '')}/api/render/jobs/${job.id}`, {
+      headers: { ...authHeaders },
+    });
     if (!poll.ok) continue;
     status = (await poll.json()).job;
     onProgress?.(`云端渲染中... ${status.progress || 0}%`, Math.min(90, status.progress || 0));

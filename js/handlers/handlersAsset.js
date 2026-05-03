@@ -1,9 +1,43 @@
-import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter } from '../state.js';
+import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast } from '../utils.js';
-import { getApiStatus, submitAndPoll, downloadImage } from '../api.js';
+import { getApiStatus, submitAndPoll, downloadImage, getApiConfig } from '../api.js';
 import { batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { closeAndToast, val, el, readFileAsDataURL, openFullscreenPreview, closeFullscreenPreview, downloadAssetFile } from './handlersCommon.js';
+import { saveData } from '../data.js';
+import { buildCharacterTurnaroundPrompt, buildSingleViewPrompt, buildWardrobePrompt, cameoVisionScore } from '../llm.js';
+import { CHARACTER_VIEW_ANGLES, CAMEO_VISION_CONFIG } from '../v3/schema.js';
+import { PROVIDERS, IMAGE_TEMPLATES } from '../providers/image.js';
+
+function buildSubmitOptions(extraOptions = {}) {
+  const config = getApiConfig();
+  const opts = { ...extraOptions };
+  if (config.runninghubApiKey) {
+    const modelId = config.imageModel;
+    if (modelId) {
+      const rhProvider = PROVIDERS.runninghub;
+      const modelInfo = rhProvider?.models?.find(m => m.id === modelId);
+      if (modelInfo) {
+        if (modelInfo.type === 'ai-app' && modelInfo.webappId) {
+          opts.webappId = modelInfo.webappId;
+          opts.promptNodeId = '1';
+          opts.promptFieldName = 'prompt';
+        }
+        opts.model = modelId;
+      }
+    } else {
+      const scannedModels = config.scannedModels || [];
+      const imageModels = scannedModels.filter(m => m.type === 'image');
+      if (imageModels.length > 0) {
+        const bestModel = imageModels.sort((a, b) => (b.useCount || 0) - (a.useCount || 0))[0];
+        opts.webappId = bestModel.id;
+        opts.promptNodeId = '1';
+        opts.promptFieldName = 'prompt';
+      }
+    }
+  }
+  return opts;
+}
 
 export function handleAssetNewChar(e, target) {
   openModal('new-character');
@@ -56,11 +90,18 @@ export function handleSubmitChar(e, target) {
   const prompt = target.dataset.prompt;
   const charId = target.dataset.charId;
   const charName = target.dataset.charName;
+  const templateId = target.dataset.template || 'standing_portrait';
   if (!prompt) { showToast('无可用提示词', false); return; }
   const apiStatus = getApiStatus();
   if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
-  showToast(`🤖 正在生成 ${charName} 立绘…`);
-  submitAndPoll(prompt, { size: '1024x1536' }).then(async (result) => {
+
+  const template = IMAGE_TEMPLATES.character.find(t => t.id === templateId) || IMAGE_TEMPLATES.character[0];
+  const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
+  const finalNeg = template.negSuffix || '';
+  const size = template.size || '1024x1536';
+
+  showToast(`🤖 正在生成 ${charName} ${template.name}…`);
+  submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
     const imgUrl = result.images?.[0]?.url || result.images?.[0];
     if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
     const dataUrl = await downloadImage(imgUrl);
@@ -83,11 +124,18 @@ export function handleSubmitScene(e, target) {
   const scriptId = target.dataset.scriptId;
   const sceneId = target.dataset.sceneId;
   const sceneName = target.dataset.sceneName;
+  const templateId = target.dataset.template || 'wide_shot';
   if (!prompt) { showToast('无可用提示词', false); return; }
   const apiStatus = getApiStatus();
   if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
-  showToast(`🤖 正在生成场景 ${sceneName}…`);
-  submitAndPoll(prompt, { size: '1344x768' }).then(async (result) => {
+
+  const template = IMAGE_TEMPLATES.scene.find(t => t.id === templateId) || IMAGE_TEMPLATES.scene[0];
+  const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
+  const finalNeg = template.negSuffix || '';
+  const size = template.size || '1344x768';
+
+  showToast(`🤖 正在生成场景 ${sceneName} ${template.name}…`);
+  submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
     const imgUrl = result.images?.[0]?.url || result.images?.[0];
     if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
     const dataUrl = await downloadImage(imgUrl);
@@ -147,6 +195,8 @@ export function handleCharRefImageUpload(e) {
     updateCharacter(ch.id, { referenceImages: refImages });
     renderAll();
     showToast('✓ 参考图已添加');
+  }).catch(err => {
+    showToast(err.message || '参考图读取失败', false);
   });
 }
 
@@ -242,4 +292,119 @@ export function handleImportCharacter(e) {
     }
   };
   reader.readAsText(file);
+}
+
+export function handleGenerateTurnaround(e, target) {
+  const charId = target.dataset.charId;
+  const charName = target.dataset.charName;
+  const proj = getCurrentProject();
+  const char = proj?.characters.find(c => c.id === charId);
+  if (!char) return;
+  const apiStatus = getApiStatus();
+  if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
+  const prompt = buildCharacterTurnaroundPrompt(char);
+  if (!prompt) { showToast('请先填写角色外貌描述', false); return; }
+  showToast(`🎨 正在生成 ${charName} 四视图…`);
+  submitAndPoll(prompt, buildSubmitOptions({ size: '2048x512' })).then(async (result) => {
+    const imgUrl = result.images?.[0]?.url || result.images?.[0];
+    if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
+    const dataUrl = await downloadImage(imgUrl);
+    const viewAngleImages = CHARACTER_VIEW_ANGLES.map(va => ({
+      key: va.key,
+      name: va.name,
+      angle: va.angle,
+      imageUrl: dataUrl,
+      isTurnaroundSheet: true,
+    }));
+    updateCharacter(charId, { viewAngleImages });
+    if (CAMEO_VISION_CONFIG.enabled) {
+      const score = await cameoVisionScore(dataUrl, charName, char.appearance);
+      if (score) {
+        updateCharacter(charId, { cameoScore: score });
+        if (score.overall < CAMEO_VISION_CONFIG.scoreThreshold) {
+          showToast(`⚠️ 评分 ${score.overall} 低于阈值 ${CAMEO_VISION_CONFIG.scoreThreshold}，建议重新生成`, false);
+        }
+      }
+    }
+    renderAll();
+    showToast(`✓ ${charName} 四视图生成完成`);
+  }).catch(err => {
+    showToast(err.message || '四视图生成失败', false);
+  });
+}
+
+export function handleGenerateViewAngle(e, target) {
+  const charId = target.dataset.charId;
+  const viewAngle = target.dataset.viewAngle;
+  const proj = getCurrentProject();
+  const char = proj?.characters.find(c => c.id === charId);
+  if (!char) return;
+  const apiStatus = getApiStatus();
+  if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
+  const prompt = buildSingleViewPrompt(char, viewAngle);
+  showToast(`🎨 正在生成 ${char.name} ${viewAngle} 视角…`);
+  submitAndPoll(prompt, buildSubmitOptions({ size: '768x1024' })).then(async (result) => {
+    const imgUrl = result.images?.[0]?.url || result.images?.[0];
+    if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
+    const dataUrl = await downloadImage(imgUrl);
+    const viewAngleImages = [...(char.viewAngleImages || [])];
+    const idx = viewAngleImages.findIndex(v => v.key === viewAngle);
+    const entry = { key: viewAngle, name: CHARACTER_VIEW_ANGLES.find(a => a.key === viewAngle)?.name || viewAngle, angle: CHARACTER_VIEW_ANGLES.find(a => a.key === viewAngle)?.angle || 0, imageUrl: dataUrl };
+    if (idx >= 0) viewAngleImages[idx] = entry;
+    else viewAngleImages.push(entry);
+    updateCharacter(charId, { viewAngleImages });
+    renderAll();
+    showToast(`✓ ${char.name} ${viewAngle} 视角生成完成`);
+  }).catch(err => {
+    showToast(err.message || '视角图生成失败', false);
+  });
+}
+
+export function handleGenerateWardrobe(e, target) {
+  const charId = target.dataset.charId;
+  const wardrobeSlot = target.dataset.wardrobeSlot;
+  const proj = getCurrentProject();
+  const char = proj?.characters.find(c => c.id === charId);
+  if (!char) return;
+  const apiStatus = getApiStatus();
+  if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
+  const clothingInput = document.getElementById('wardrobeClothingInput');
+  const customClothing = clothingInput?.value?.trim();
+  const prompt = buildWardrobePrompt(char, wardrobeSlot);
+  showToast(`👗 正在生成 ${char.name} ${wardrobeSlot} 造型…`);
+  submitAndPoll(prompt, buildSubmitOptions({ size: '768x1024' })).then(async (result) => {
+    const imgUrl = result.images?.[0]?.url || result.images?.[0];
+    if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
+    const dataUrl = await downloadImage(imgUrl);
+    const wardrobes = [...(char.wardrobes || [])];
+    const idx = wardrobes.findIndex(w => w.key === wardrobeSlot);
+    const entry = { key: wardrobeSlot, clothing: customClothing || '', imageUrl: dataUrl };
+    if (idx >= 0) wardrobes[idx] = entry;
+    else wardrobes.push(entry);
+    updateCharacter(charId, { wardrobes });
+    renderAll();
+    showToast(`✓ ${char.name} ${wardrobeSlot} 造型生成完成`);
+  }).catch(err => {
+    showToast(err.message || '造型生成失败', false);
+  });
+}
+
+export function handleCameoVisionScore(e, target) {
+  const charId = target.dataset.charId;
+  const proj = getCurrentProject();
+  const char = proj?.characters.find(c => c.id === charId);
+  if (!char) return;
+  const imageUrl = char.assets?.[0]?.imageUrl || char.avatarUrl;
+  if (!imageUrl) { showToast('请先生成角色图片后再评分', false); return; }
+  showToast('🔍 正在进行 Cameo Vision 评分…');
+  cameoVisionScore(imageUrl, char.name, char.appearance).then(score => {
+    if (!score) { showToast('评分失败，请检查 LLM API 配置', false); return; }
+    updateCharacter(charId, { cameoScore: score });
+    renderAll();
+    if (score.overall >= CAMEO_VISION_CONFIG.scoreThreshold) {
+      showToast(`✓ Cameo Vision 评分: ${score.overall}分 (达标)`);
+    } else {
+      showToast(`⚠️ Cameo Vision 评分: ${score.overall}分 (低于阈值${CAMEO_VISION_CONFIG.scoreThreshold})`, false);
+    }
+  });
 }

@@ -21,6 +21,8 @@ const CHARACTER_SYSTEM_PROMPT = `你是一位角色设计师，擅长创造有�
         "gender": "性别",
         "occupation": "职业"
       },
+      "appearance": "外貌描述（英文，用于AI生图，需包含：发型发色、瞳色、肤色、体型、标志性特征，如：long silver hair, piercing blue eyes, pale skin, athletic build, scar across left cheek）",
+      "clothing": "日常服装描述（英文，用于AI生图，如：black leather jacket, white tank top, dark jeans, combat boots）",
       "arc": {
         "type": "growth/redemption/tragedy/fall/corruption/flat",
         "initialState": "初始状态描述",
@@ -110,6 +112,8 @@ ${worldbuilding ? `世界观: ${worldbuilding.timeline}, ${worldbuilding.geograp
         name: charData.name,
         role: charData.role,
         basicInfo: charData.basicInfo || {},
+        appearance: charData.appearance || '',
+        clothing: charData.clothing || '',
         arc,
       };
     });

@@ -1,5 +1,6 @@
 import { isAuditMode, getAuditLogs, getLastCheckResult, runFullAudit, clearAuditLogs, toggleAuditMode } from '../audit.js';
 import { getState, getCurrentProject } from '../state.js';
+import { escapeHtml } from '../utils.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -29,11 +30,11 @@ export function renderAuditPanel() {
   const panelCount = proj ? proj.storyboards.reduce((s, sb) => s + (sb.panels?.length || 0), 0) : 0;
 
   const errorItems = result.errors.map(e =>
-    `<div class="audit-entry audit-error">✗ ${escHtml(e.msg)}</div>`
+    `<div class="audit-entry audit-error">✗ ${escapeHtml(e.msg)}</div>`
   ).join('');
 
   const warnItems = result.warnings.slice(0, 10).map(w =>
-    `<div class="audit-entry audit-warn">⚠ ${escHtml(w.msg)}</div>`
+    `<div class="audit-entry audit-warn">⚠ ${escapeHtml(w.msg)}</div>`
   ).join('');
 
   const logItems = logs.slice(0, 15).map(l => {
@@ -41,7 +42,7 @@ export function renderAuditPanel() {
     const cls = l.success ? 'audit-log-ok' : 'audit-log-fail';
     const t = new Date(l.time);
     const ts = `${t.getHours().toString().padStart(2, '0')}:${t.getMinutes().toString().padStart(2, '0')}:${t.getSeconds().toString().padStart(2, '0')}`;
-    return `<div class="audit-entry ${cls}">${icon} [${ts}] ${escHtml(l.action)} → ${escHtml(l.target)}</div>`;
+    return `<div class="audit-entry ${cls}">${icon} [${ts}] ${escapeHtml(l.action)} → ${escapeHtml(l.target)}</div>`;
   }).join('');
 
   panel.innerHTML = `
@@ -59,11 +60,11 @@ export function renderAuditPanel() {
         <div class="audit-stats">
           <div class="audit-stat-item">
             <span class="audit-stat-label">当前视图</span>
-            <span class="audit-stat-value">${escHtml(state.currentView)}</span>
+            <span class="audit-stat-value">${escapeHtml(state.currentView)}</span>
           </div>
           <div class="audit-stat-item">
             <span class="audit-stat-label">项目名</span>
-            <span class="audit-stat-value">${escHtml(proj?.name || '无')}</span>
+            <span class="audit-stat-value">${escapeHtml(proj?.name || '无')}</span>
           </div>
           <div class="audit-stat-item">
             <span class="audit-stat-label">人物数</span>
@@ -120,10 +121,4 @@ export function renderAuditPanel() {
     toggleAuditMode();
     renderAuditPanel();
   });
-}
-
-function escHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
 }

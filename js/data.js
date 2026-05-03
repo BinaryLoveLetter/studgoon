@@ -220,7 +220,8 @@ async function decompressValue(raw) {
     const text = new TextDecoder().decode(new Uint8Array(chunks.flat()));
     return JSON.parse(text);
   } catch {
-    return JSON.parse(raw);
+    console.warn('decompressValue: 解压失败，返回 null');
+    return null;
   }
 }
 

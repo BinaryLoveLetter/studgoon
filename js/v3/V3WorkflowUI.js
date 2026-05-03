@@ -23,7 +23,7 @@ function StepNavItem({ step, index, isActive, isCompleted, isCurrent, onClick })
 
 export function V3WorkflowNav({ currentStepKey, completedSteps, onStepClick, genreType }) {
   const steps = useMemo(() =>
-    V3_STEP_CONFIG.filter(s => !s.conditional || genreType === s.condition),
+    V3_STEP_CONFIG.filter(s => !s.conditional || (Array.isArray(s.condition) ? s.condition.includes(genreType) : genreType === s.condition)),
     [genreType]
   );
 
@@ -162,6 +162,13 @@ export function BreakdownOptions({ proposals, selectedIdx, onSelect, onVariant, 
             <div class="bg-bg-900/50 rounded-lg p-2.5 mb-3">
               <p class="text-xs text-gray-300 leading-relaxed">${option.logline || '暂无logline'}</p>
             </div>
+
+            ${option.openingHook ? html`
+              <div class="bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5 mb-3">
+                <div class="text-[10px] text-amber-400 font-bold mb-1">🎬 开场钩子（黄金3秒）</div>
+                <p class="text-[11px] text-amber-200/80 leading-relaxed">${option.openingHook}</p>
+              </div>
+            ` : null}
 
             <div class="space-y-2 text-[11px]">
               <div>

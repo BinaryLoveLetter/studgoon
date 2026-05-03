@@ -405,25 +405,89 @@ export function renderModal() {
         </div></details>
         <div class="mt-3 pt-3 border-t border-line"><span class="text-[11px] text-gray-500">没有密钥？</span> <a href="https://platform.deepseek.com/" target="_blank" class="text-[11px] text-accent hover:underline">DeepSeek 注册送额度</a></div>`;
     } else if (settingsTab === 'image') {
+      const recommendedProviders = apiProviders.filter(p => p.recommended);
+      const otherProviders = apiProviders.filter(p => !p.recommended);
+      const currentProviderInfo = apiProviders.find(p => p.id === currentApiProvider) || apiProviders[0];
+      const currentModels = currentProviderInfo?.models || [];
+      const modelOpts = currentModels.length > 0
+        ? (() => {
+            if (currentProviderInfo?.id === 'runninghub') {
+              const groups = {};
+              currentModels.forEach(m => {
+                const g = m.group || '其他';
+                if (!groups[g]) groups[g] = [];
+                groups[g].push(m);
+              });
+              return Object.entries(groups).map(([g, ms]) =>
+                `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('')}</optgroup>`
+              ).join('');
+            }
+            return currentModels.map(m => `<option value="${m.id}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('');
+          })()
+        : '';
+
       tabContent = `
-        <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 mb-4">
-          <div class="text-xs text-blue-400 font-medium">🖼️ 图像生成 API</div>
-          <div class="text-[11px] text-gray-500 mt-1">使用 ComfyUI/SD 供应商的图像生成能力，或接入 OpenAI DALL-E、Stability AI 等独立图像 API</div>
-        </div>
-        <p class="text-[11px] text-gray-400">图像生成使用「ComfyUI/SD」标签页配置的供应商。如需使用独立的图像 API（DALL-E、Stability AI、Replicate 等），请在「ComfyUI/SD」标签页切换供应商。</p>
-        <div class="mt-3 p-3 rounded-lg bg-bg-700 border border-line">
-          <div class="text-xs text-gray-400 mb-2">当前图像供应商状态</div>
+        <div class="p-3 rounded-xl ${apiStatus.isReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
           <div class="flex items-center gap-2">
-            <div class="w-2 h-2 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'}"></div>
-            <span class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'}">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '未配置'}</span>
+            <div class="w-2.5 h-2.5 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
+            <div class="flex-1">
+              <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠️ 需要配置生图 API'}</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">${apiStatus.mode === 'mock' ? 'Mock 模式（模拟图片）' : `Live 模式 · ${apiStatus.providerName}`}</div>
+            </div>
           </div>
-          <div class="text-[11px] text-gray-500 mt-1">模式: ${apiStatus.mode === 'mock' ? 'Mock' : 'Live'} · 已扫描模型: ${apiStatus.scannedModels.filter(m => m.type === 'image').length} 个图像模型</div>
         </div>
-        <div class="mt-3 text-[11px] text-gray-500">
-          <p>支持的图像供应商：</p>
-          <div class="flex flex-wrap gap-2 mt-2">
-            ${apiProviders.map(p => `<span class="px-2 py-1 rounded bg-bg-700 border border-line text-[11px]">${p.icon} ${p.name}</span>`).join('')}
+
+        <div class="mb-4">
+          <div class="text-xs font-bold text-accent/70 uppercase tracking-widest mb-2">🔥 推荐供应商（2025 最强）</div>
+          <div class="space-y-2">
+            ${recommendedProviders.map(p => `
+              <label class="flex items-start gap-3 p-3 rounded-xl border ${currentApiProvider === p.id ? 'border-accent/50 bg-accent/5' : 'border-line/30 bg-bg-900/30'} cursor-pointer hover:border-accent/30 transition">
+                <input type="radio" name="imageProvider" value="${p.id}" ${currentApiProvider === p.id ? 'checked' : ''} class="mt-1 accent-accent" />
+                <div class="flex-1">
+                  <div class="text-sm font-medium text-gray-200">${p.icon} ${p.name}</div>
+                  <div class="text-[11px] text-gray-400 mt-0.5">${p.description}</div>
+                  <div class="text-[10px] text-emerald-400/70 mt-1">✦ ${p.recommendedReason || ''}</div>
+                </div>
+              </label>
+            `).join('')}
           </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">其他供应商</div>
+          <div class="space-y-1.5">
+            ${otherProviders.map(p => `
+              <label class="flex items-center gap-3 p-2.5 rounded-lg border ${currentApiProvider === p.id ? 'border-accent/50 bg-accent/5' : 'border-line/20'} cursor-pointer hover:border-accent/20 transition">
+                <input type="radio" name="imageProvider" value="${p.id}" ${currentApiProvider === p.id ? 'checked' : ''} class="accent-accent" />
+                <div class="flex-1">
+                  <div class="text-xs font-medium text-gray-300">${p.icon} ${p.name}</div>
+                  <div class="text-[10px] text-gray-500">${p.description}</div>
+                </div>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${currentProviderInfo?.authType !== 'none' ? inputField('modalImageApiKey', currentProviderInfo?.authLabel || 'API Key', { type: 'password', value: currentApiProvider === 'runninghub' ? (apiConfig.runninghubApiKey || '') : (apiConfig.customApiKey || ''), placeholder: currentProviderInfo?.authPlaceholder || '输入 API Key' }) : ''}
+          ${modelOpts ? inputField('modalImageModel', '生图模型', { type: 'select', value: `<option value="">默认模型</option>${modelOpts}` }) : ''}
+          <div id="rhModelInfo" class="${currentApiProvider === 'runninghub' && currentModels.length > 0 ? '' : 'hidden'} p-2 rounded-lg bg-bg-800/50 border border-line/20">
+            <div class="text-[11px] text-gray-400" id="rhModelDesc">${(() => {
+              const sel = currentModels.find(m => m.id === (apiConfig.imageModel || currentProviderInfo?.defaultModel));
+              return sel ? `<span class="text-accent/70">${sel.name}</span>: ${sel.desc}${sel.type === 'ai-app' ? ' · <span class="text-amber-400/70">AI应用模式</span>' : ''}` : '选择模型查看详情';
+            })()}</div>
+          </div>
+          ${currentProviderInfo?.authType !== 'none' && currentProviderInfo?.id !== 'runninghub' ? inputField('modalImageApiUrl', 'API URL（可选）', { value: apiConfig.customApiUrl || '', placeholder: currentProviderInfo?.baseUrl || 'https://api.example.com' }) : ''}
+        </div>
+
+        <div class="mt-3 p-2.5 rounded-lg bg-bg-700/50 border border-line/30">
+          <div class="text-[10px] text-gray-500">💡 2025 生图模型 Elo 排名：GPT Image 1.5 (1284) > Gemini 3 Pro (1268) > FLUX 1.1 Pro (1265) > Midjourney v7 > Ideogram 2.0 (1218) > DALL-E 3 (1205)</div>
+        </div>
+
+        <div class="mt-3 flex gap-2">
+          <a href="https://cloud.siliconflow.cn/" target="_blank" class="text-[11px] text-accent hover:underline">🔥 硅基流动注册（送额度）</a>
+          <span class="text-gray-600">·</span>
+          <a href="https://fal.ai/" target="_blank" class="text-[11px] text-accent hover:underline">⚡ fal.ai 注册</a>
         </div>`;
     } else if (settingsTab === 'video') {
       tabContent = `
@@ -623,11 +687,28 @@ export function renderModal() {
             } catch (err) {
               const isCors = err.name === 'TypeError' && err.message.includes('Failed to fetch');
               if (testResult) {
-                testResult.innerHTML = `<div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20"><span class="text-xs text-rose-400">${isCors ? '✗ CORS 跨域限制 — 请在上方填写 CORS 代理地址' : `✗ 连接失败: ${err.message}`}</span></div>`;
+                testResult.innerHTML = `<div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20"><span class="text-xs text-rose-400">${isCors ? '✗ CORS 跨域限制 — 请在上方填写 CORS 代理地址' : `✗ 连接失败: ${escapeHtml(err.message)}`}</span></div>`;
               }
             } finally {
               testBtn.disabled = false;
               testBtn.textContent = '🔌 测试连接';
+            }
+          }, { signal });
+        }
+      }
+
+      if (settingsTab === 'image') {
+        const imageModelSelect = document.getElementById('modalImageModel');
+        if (imageModelSelect) {
+          imageModelSelect.addEventListener('change', () => {
+            const selModel = currentModels.find(m => m.id === imageModelSelect.value);
+            const descEl = document.getElementById('rhModelDesc');
+            const infoEl = document.getElementById('rhModelInfo');
+            if (descEl && selModel) {
+              descEl.innerHTML = `<span class="text-accent/70">${selModel.name}</span>: ${selModel.desc}${selModel.type === 'ai-app' ? ' · <span class="text-amber-400/70">AI应用模式</span>' : ''}`;
+            }
+            if (infoEl) {
+              infoEl.classList.toggle('hidden', !selModel);
             }
           }, { signal });
         }
@@ -694,11 +775,31 @@ export function renderModal() {
     const mock = isMockMode();
     const apiStatus = getApiStatus();
     const config = getApiConfig();
-    const modelOpts = (apiStatus.scannedModels || []).map(m =>
-      `<option value="${m.id}">${m.type === 'video' ? '🎬' : m.type === 'audio' ? '🔊' : '🖼'} ${m.name} (${m.categoryLabel})</option>`
-    ).join('');
+    const currentProviderId = config.detectedProviderId || config.provider || 'runninghub';
+    const providerInfo = getProviderInfo(currentProviderId);
+    const providerModels = providerInfo?.models || [];
+    let modelOpts = '';
+    if (providerModels.length > 0) {
+      if (currentProviderId === 'runninghub') {
+        const groups = {};
+        providerModels.forEach(m => {
+          const g = m.group || '其他';
+          if (!groups[g]) groups[g] = [];
+          groups[g].push(m);
+        });
+        modelOpts = Object.entries(groups).map(([g, ms]) =>
+          `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}" ${config.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('')}</optgroup>`
+        ).join('');
+      } else {
+        modelOpts = providerModels.map(m => `<option value="${m.id}" ${config.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('');
+      }
+    } else {
+      modelOpts = (apiStatus.scannedModels || []).map(m =>
+        `<option value="${m.id}">${m.type === 'video' ? '🎬' : m.type === 'audio' ? '🔊' : '🖼'} ${m.name} (${m.categoryLabel})</option>`
+      ).join('');
+    }
     const modelSelect = modelOpts
-      ? inputField('modalApiModel', '选择模型', { type: 'select', value: `<option value="">-- 选择模型 --</option>${modelOpts}` })
+      ? inputField('modalApiModel', '选择模型', { type: 'select', value: `<option value="">-- 默认模型 --</option>${modelOpts}` })
       : '';
     const modeBanner = `<div class="flex items-center gap-2 p-2.5 rounded-lg ${mock ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}"><div class="w-2 h-2 rounded-full ${mock ? 'bg-amber-400' : 'bg-emerald-400'}"></div><span class="text-xs ${mock ? 'text-amber-400' : 'text-emerald-400'}">${mock ? 'Mock 模式 — 将返回模拟图片' : `${apiStatus.providerIcon} ${apiStatus.providerName} — 将调用真实 API`}</span><button class="text-[11px] text-accent hover:underline ml-auto" onclick="document.getElementById('btnSettings')?.click()">切换配置</button></div>`;
     const progressHtml = `<div id="apiSubmitStatus" class="hidden text-sm text-gray-400"><div class="flex items-center gap-2"><div class="pulse-dot"></div><span id="apiSubmitStatusText">正在提交任务...</span></div><div class="progress-bar mt-2"><div id="apiSubmitProgress" class="progress-bar-fill" style="width: 0%"></div></div></div>`;

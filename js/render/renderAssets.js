@@ -1,8 +1,9 @@
-import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor, lockCharacterSeed, unlockCharacterSeed } from '../state.js';
+import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $, renderAll, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
-import { CharacterBibleEditor, ConsistencyAnchorList, SeedLockBadge } from '../components/CharacterBible.js';
+import { CharacterBibleEditor } from '../components/CharacterBible.js';
+import { CHARACTER_VIEW_ANGLES, WARDROBE_SYSTEM, CAMEO_VISION_CONFIG } from '../v3/schema.js';
 
 export function renderAssetView() {
   renderCharacterList();
@@ -77,11 +78,13 @@ export function renderCharacterList() {
   const proj = getCurrentProject();
   const state = getState();
   const list = $('#characterList');
+  if (!list) return;
   const q = state.filter.trim().toLowerCase();
 
   if (!proj || proj.characters.length === 0) {
     list.innerHTML = emptyState({ icon: '👤', title: '暂无角色', desc: '创建角色开始你的短剧创作之旅', actions: [{ label: '+ 新建角色', id: 'btnNewCharEmpty' }] });
-    $('#charCount').textContent = '0';
+    const charCountEl = $('#charCount');
+    if (charCountEl) charCountEl.textContent = '0';
     return;
   }
 
@@ -97,7 +100,8 @@ export function renderCharacterList() {
   });
 
   list.innerHTML = '';
-  $('#charCount').textContent = proj.characters.length;
+  const charCountEl = $('#charCount');
+  if (charCountEl) charCountEl.textContent = proj.characters.length;
 
   if (chars.length === 0) {
     list.innerHTML = '<div class="text-center text-xs text-gray-500 py-8">没有匹配的角色</div>';
@@ -147,6 +151,7 @@ export function renderCharacterList() {
 export function renderMainAssetContent() {
   const c = getCurrentCharacter();
   const container = $('#mainContent');
+  if (!container) return;
 
   if (!c) {
     container.innerHTML = `
@@ -236,6 +241,87 @@ export function renderMainAssetContent() {
       </div>
     </div>
 
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">🔄 角色四视图</span>
+        <div class="flex items-center gap-2">
+          <button id="btnGenTurnaround" class="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white transition" data-char-id="${c.id}" data-char-name="${escapeHtml(c.name)}">🎨 生成四视图</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-2">
+        ${CHARACTER_VIEW_ANGLES.map(va => {
+          const existing = (c.viewAngleImages || []).find(v => v.key === va.key);
+          return `
+            <div class="relative aspect-[3/4] rounded-xl overflow-hidden border border-line/40 bg-bg-700/50 group">
+              ${existing?.imageUrl
+                ? `<img src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${va.name}" />`
+                : `<div class="absolute inset-0 flex flex-col items-center justify-center text-gray-500">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mb-1 opacity-40"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    <span class="text-[10px]">${va.name}</span>
+                  </div>`
+              }
+              <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[10px] text-center text-gray-300 py-0.5">${va.name} ${va.angle}°</div>
+              ${existing?.imageUrl ? `<button class="view-angle-gen-single absolute top-1 right-1 w-5 h-5 rounded bg-black/60 flex items-center justify-center text-white hover:bg-accent/80 opacity-0 group-hover:opacity-100 transition" data-char-id="${c.id}" data-view-angle="${va.key}" title="重新生成"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+      ${c.viewAngleImages?.length > 0 ? `<div class="mt-2 text-[11px] text-gray-500">✓ 已有 ${c.viewAngleImages.length} 个视角图，可用于分镜参考</div>` : `<div class="mt-2 text-[11px] text-gray-600">生成四视图后，系统将自动在分镜中注入对应视角参考</div>`}
+    </div>
+
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">👗 衣橱系统</span>
+        <span class="text-[11px] text-gray-600">所有造型共享 Base Look</span>
+      </div>
+      <div class="grid grid-cols-5 gap-2">
+        ${WARDROBE_SYSTEM.slots.map(slot => {
+          const existing = (c.wardrobes || []).find(w => w.key === slot.key);
+          return `
+            <div class="relative rounded-xl overflow-hidden border border-line/40 bg-bg-700/50 group cursor-pointer hover:border-accent/40 transition" data-wardrobe-slot="${slot.key}" data-char-id="${c.id}">
+              ${existing?.imageUrl
+                ? `<div class="aspect-[3/4]"><img src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${slot.name}" /></div>`
+                : `<div class="aspect-[3/4] flex flex-col items-center justify-center text-gray-500">
+                    <span class="text-lg mb-1">${slot.key === 'daily' ? '👔' : slot.key === 'formal' ? '🤵' : slot.key === 'combat' ? '⚔️' : slot.key === 'injured' ? '🩹' : '📷'}</span>
+                    <span class="text-[10px]">${slot.name}</span>
+                  </div>`
+              }
+              <div class="px-2 py-1.5">
+                <div class="text-[11px] text-gray-300 font-medium">${slot.name}</div>
+                <div class="text-[10px] text-gray-500 truncate">${existing?.clothing || slot.desc}</div>
+                ${existing?.imageUrl
+                  ? `<button class="wardrobe-gen mt-1 text-[10px] px-2 py-0.5 rounded bg-accent/20 text-accent hover:bg-accent/30 transition opacity-0 group-hover:opacity-100" data-char-id="${c.id}" data-wardrobe-slot="${slot.key}">重新生成</button>`
+                  : `<button class="wardrobe-gen mt-1 text-[10px] px-2 py-0.5 rounded bg-accent/20 text-accent hover:bg-accent/30 transition" data-char-id="${c.id}" data-wardrobe-slot="${slot.key}">生成</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="mt-3">
+        <div class="text-[11px] text-gray-500 mb-1">自定义服装描述（点击造型卡片后编辑）</div>
+        <textarea id="wardrobeClothingInput" rows="1" class="w-full bg-bg-700/50 border border-line/40 rounded-xl px-3 py-2 text-xs text-gray-300 resize-none focus:outline-none focus:border-accent/50 leading-relaxed" placeholder="为选中造型输入服装描述，如：黑色皮夹克+破洞牛仔裤+军靴">${escapeHtml(c.wardrobes?.[0]?.clothing || '')}</textarea>
+      </div>
+    </div>
+
+    ${c.cameoScore ? `
+    <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">🔍 Cameo Vision 评分</span>
+        <span class="text-xs px-2 py-1 rounded-lg ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${c.cameoScore.overall}分 ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? '✓' : '⚠️'}</span>
+      </div>
+      <div class="grid grid-cols-4 gap-3 text-center">
+        ${CAMEO_VISION_CONFIG.scoringDimensions.map(dim => `
+          <div>
+            <div class="text-lg font-bold ${c.cameoScore[dim.key] >= 75 ? 'text-emerald-400' : c.cameoScore[dim.key] >= 50 ? 'text-amber-400' : 'text-rose-400'}">${c.cameoScore[dim.key]}</div>
+            <div class="text-[10px] text-gray-500">${dim.name}</div>
+          </div>
+        `).join('')}
+      </div>
+      ${c.cameoScore.feedback ? `<div class="mt-2 text-[11px] text-gray-400 italic">"${escapeHtml(c.cameoScore.feedback)}"</div>` : ''}
+    </div>
+    ` : ''}
+
     ${c.bible && Object.values(c.bible).some(v => v && typeof v === 'string' && v.trim()) ? `
     <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
       <div class="flex items-center justify-between mb-3">
@@ -290,7 +376,7 @@ export function renderMainAssetContent() {
       const t = document.createElement('button');
       t.className = `thumb relative aspect-square rounded-lg overflow-hidden border border-line hover:border-accent/60 transition group ${a && asset.id === a.id ? 'active' : ''}`;
       if (asset.imageUrl) {
-        t.style.backgroundImage = `url(${asset.imageUrl})`;
+        t.style.backgroundImage = `url("${asset.imageUrl.replace(/"/g, '%22')}")`;
         t.style.backgroundSize = 'cover';
         t.style.backgroundPosition = 'center';
       } else {
@@ -386,9 +472,9 @@ function renderAssetPreview(a) {
   let previewContent = '';
   if (a.imageUrl) {
     if (a.type === 'video') {
-      previewContent = `<video src="${a.imageUrl}" controls class="absolute inset-0 w-full h-full object-contain bg-black"></video><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">视频</div>`;
+      previewContent = `<video src="${escapeHtml(a.imageUrl)}" controls class="absolute inset-0 w-full h-full object-contain bg-black"></video><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">视频</div>`;
     } else {
-      previewContent = `<img src="${a.imageUrl}" alt="${escapeHtml(a.title)}" class="absolute inset-0 w-full h-full object-contain cursor-zoom-in" id="previewImageZoom" /><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">图片</div>`;
+      previewContent = `<img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.title)}" class="absolute inset-0 w-full h-full object-contain cursor-zoom-in" id="previewImageZoom" /><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">图片</div>`;
     }
   } else if (a.type === 'video') {
     previewContent = `

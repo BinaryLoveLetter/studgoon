@@ -5,6 +5,7 @@ import { $, emptyState } from './renderCommon.js';
 export function renderTemplateView() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
+  if (!container) return;
   if (!proj) { container.innerHTML = '<div class="text-center text-gray-500 py-12">请先选择项目</div>'; return; }
 
   const templates = getPromptTemplates();

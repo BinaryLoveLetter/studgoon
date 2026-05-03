@@ -1,12 +1,12 @@
 import { RateLimiter, withRetry } from './utils.js';
-import { PROVIDERS as _PROVIDERS, detectProvider as _detectProvider, getAllProviders as _getAllProviders, getProviderInfo as _getProviderInfo, detectProviderFromUrl as _detectProviderFromUrl } from './providers/image.js';
-import { VIDEO_PROVIDERS as _VIDEO_PROVIDERS, getAllVideoProviders as _getAllVideoProviders, getVideoProviderInfo as _getVideoProviderInfo, detectVideoProviderFromUrl as _detectVideoProviderFromUrl } from './providers/video.js';
-import { TTS_PROVIDERS as _TTS_PROVIDERS, getAllTTSProviders as _getAllTTSProviders, getTTSProviderInfo as _getTTSProviderInfo, detectTTSProviderFromUrl as _detectTTSProviderFromUrl } from './providers/tts.js';
+import { getAllProviders, getProviderInfo, detectProviderFromUrl } from './providers/image.js';
+import { getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl } from './providers/video.js';
+import { getAllTTSProviders, getTTSProviderInfo, detectTTSProviderFromUrl } from './providers/tts.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 
-export { _getAllProviders as getAllProviders, _getProviderInfo as getProviderInfo, _detectProviderFromUrl as detectProviderFromUrl };
-export { _getAllVideoProviders as getAllVideoProviders, _getVideoProviderInfo as getVideoProviderInfo, _detectVideoProviderFromUrl as detectVideoProviderFromUrl };
-export { _getAllTTSProviders as getAllTTSProviders, _getTTSProviderInfo as getTTSProviderInfo, _detectTTSProviderFromUrl as detectTTSProviderFromUrl };
+export { getAllProviders, getProviderInfo, detectProviderFromUrl };
+export { getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl };
+export { getAllTTSProviders, getTTSProviderInfo, detectTTSProviderFromUrl };
 
 const API_CONFIG_KEY = 'studgoon_api_config';
 const REQUEST_TIMEOUT = 30000;
@@ -37,12 +37,64 @@ const MOCK_IMAGES = [
 ];
 
 const PROVIDERS = {
+  siliconflow: {
+    id: 'siliconflow',
+    name: '硅基流动 SiliconFlow',
+    icon: '🔥',
+    description: '国内可直连！支持 FLUX.2-pro / FLUX.1-dev / FLUX.1-schnell 等顶级模型',
+    baseUrl: 'https://api.siliconflow.cn',
+    detectUrl: (url) => /siliconflow/i.test(url),
+    authType: 'bearer',
+    authLabel: 'API Key',
+    authPlaceholder: 'sk-...（硅基流动 API Key）',
+    capabilities: ['text-to-image', 'image-to-image'],
+    recommended: true,
+    recommendedReason: '国内直连 · FLUX.2 Pro · 新用户送额度',
+    apiEndpoints: {
+      images: '/v1/images/generations',
+      models: '/v1/models',
+    },
+    defaultModel: 'black-forest-labs/FLUX.1-schnell',
+    models: [
+      { id: 'black-forest-labs/FLUX.2-pro', name: 'FLUX.2 Pro', desc: '2025最强写实，Elo 1265' },
+      { id: 'black-forest-labs/FLUX.1-dev', name: 'FLUX.1 Dev', desc: '开源旗舰，Elo 1245' },
+      { id: 'black-forest-labs/FLUX.1-schnell', name: 'FLUX.1 Schnell', desc: '极速版，2秒出图' },
+      { id: 'stabilityai/stable-diffusion-3-5-large', name: 'SD 3.5 Large', desc: 'Stability AI 旗舰' },
+      { id: 'ByteDance/Seedream-3', name: 'Seedream 3', desc: '字节跳动美学模型' },
+    ],
+  },
+  fal: {
+    id: 'fal',
+    name: 'fal.ai',
+    icon: '⚡',
+    description: 'FLUX 系列官方 API 平台，支持 FLUX Pro/Ultra/Schnell 全系列',
+    baseUrl: 'https://queue.fal.run',
+    detectUrl: (url) => /fal\.ai/i.test(url),
+    authType: 'bearer',
+    authLabel: 'API Key',
+    authPlaceholder: 'fal-...（fal.ai API Key）',
+    capabilities: ['text-to-image', 'image-to-image'],
+    recommended: true,
+    recommendedReason: 'FLUX官方 · 最高画质 · $0.04/MP',
+    apiEndpoints: {
+      submit: '/fal-ai/flux-pro/v1.1',
+      status: '/fal-ai/flux-pro/v1.1/status',
+      result: '/fal-ai/flux-pro/v1.1/result',
+    },
+    defaultModel: 'fal-ai/flux-pro/v1.1',
+    models: [
+      { id: 'fal-ai/flux-pro/v1.1', name: 'FLUX 1.1 Pro', desc: 'Elo 1265，6x速度提升' },
+      { id: 'fal-ai/flux-pro', name: 'FLUX 1.0 Pro', desc: '原始旗舰版' },
+      { id: 'fal-ai/flux/schnell', name: 'FLUX Schnell', desc: '极速版，1-2秒' },
+      { id: 'fal-ai/flux/dev', name: 'FLUX Dev', desc: '开源开发版' },
+    ],
+  },
   runninghub: {
     id: 'runninghub',
     name: 'RunningHub',
     icon: '🚀',
     description: '云端 ComfyUI 工作流平台，支持图像/视频/音频生成',
-    baseUrl: 'https://www.runninghub.cn',
+    baseUrl: 'https://rhtv.runninghub.cn',
     detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
     authType: 'apiKey',
     authLabel: 'API Key',
@@ -304,7 +356,7 @@ const VIDEO_PROVIDERS = {
     name: 'RunningHub 视频',
     icon: '🚀',
     description: 'RunningHub 云端 ComfyUI 视频工作流',
-    baseUrl: 'https://www.runninghub.cn',
+    baseUrl: 'https://rhtv.runninghub.cn',
     detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
     authType: 'apiKey',
     authLabel: 'API Key',
@@ -496,6 +548,7 @@ export function getApiConfig() {
     apiMode: localConfig.apiMode || envConfig.apiMode,
     scannedModels: localConfig.scannedModels || [],
     lastScanTime: localConfig.lastScanTime || null,
+    imageModel: localConfig.imageModel || '',
   };
 }
 
@@ -791,75 +844,141 @@ async function submitRunningHubTask(prompt, options = {}) {
   const config = getApiConfig();
   if (!config.runninghubApiKey) throw new Error('请先配置 RunningHub API Key');
 
-  const provider = PROVIDERS.runninghub;
-  const headers = buildHeaders(config, provider);
-  const body = {
-    apiKey: config.runninghubApiKey,
-    nodeInfoList: [
-      {
-        nodeId: options.promptNodeId || '1',
-        fieldName: options.promptFieldName || 'prompt',
-        fieldType: 'STRING',
-        fieldValue: prompt,
-        description: '提示词',
-      },
-    ],
-  };
+  const rhBase = '/proxy/runninghub';
+  const v2Headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.runninghubApiKey}` };
 
-  if (options.neg) {
-    body.nodeInfoList.push({
-      nodeId: options.negNodeId || '2',
-      fieldName: options.negFieldName || 'negative_prompt',
-      fieldType: 'STRING',
-      fieldValue: options.neg,
-      description: '负面提示词',
-    });
-  }
+  const modelId = options.model || config.imageModel || 'youchuan_v6';
+  const rhProvider = getProviderInfo('runninghub');
+  const modelInfo = rhProvider?.models?.find(m => m.id === modelId);
 
-  if (options.referenceImageUrl) {
-    body.referenceImageUrl = options.referenceImageUrl;
-  }
-  if (options.loraId) {
-    body.loraId = options.loraId;
-  }
-  if (options.seedLock) {
-    body.seedLock = true;
+  if (modelInfo && modelInfo.type === 'ai-app' && !options.webappId) {
+    const webappId = modelInfo.webappId;
+    if (webappId) {
+      options.webappId = webappId;
+      options.promptNodeId = '1';
+      options.promptFieldName = 'prompt';
+    }
   }
 
   if (options.webappId) {
-    body.webappId = options.webappId;
-    const url = buildUrl(provider.baseUrl, provider.apiEndpoints.runAiApp, config.corsProxy);
-    const resp = await rateLimitedFetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    });
+    const provider = getProviderInfo('runninghub');
+    const headers = buildHeaders(config, provider);
+    const body = {
+      apiKey: config.runninghubApiKey,
+      webappId: options.webappId,
+      nodeInfoList: [
+        {
+          nodeId: options.promptNodeId || '1',
+          fieldName: options.promptFieldName || 'prompt',
+          fieldType: 'STRING',
+          fieldValue: prompt,
+          description: '提示词',
+        },
+      ],
+    };
+    if (options.neg) {
+      body.nodeInfoList.push({
+        nodeId: options.negNodeId || '2',
+        fieldName: options.negFieldName || 'negative_prompt',
+        fieldType: 'STRING',
+        fieldValue: options.neg,
+        description: '负面提示词',
+      });
+    }
+    if (options.referenceImageUrl) body.referenceImageUrl = options.referenceImageUrl;
+    if (options.loraId) body.loraId = options.loraId;
+    if (options.seedLock) body.seedLock = true;
+    const url = `${rhBase}/task/openapi/ai-app/run`;
+    const resp = await rateLimitedFetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
     return handleRunningHubResponse(resp);
   }
 
-  if (options.quickCreateCode) {
-    body.webappId = options.webappId;
-    body.quickCreateCode = options.quickCreateCode;
-    const url = buildUrl(provider.baseUrl, provider.apiEndpoints.runQuickAiApp, config.corsProxy);
-    const resp = await rateLimitedFetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    });
-    return handleRunningHubResponse(resp);
-  }
-
-  const comfyuiBody = {
-    apiKey: config.runninghubApiKey,
-    workflow: options.workflow || {},
+  const sizeToRatio = {
+    '1024x1024': '1:1',
+    '1024x1536': '2:3',
+    '1536x1024': '3:2',
+    '1344x768': '16:9',
+    '768x1024': '3:4',
+    '2048x512': '4:1',
+    '512x2048': '1:4',
   };
-  const url = buildUrl(provider.baseUrl, provider.apiEndpoints.runComfyui, config.corsProxy);
-  const resp = await rateLimitedFetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(comfyuiBody),
-  });
-  return handleRunningHubResponse(resp);
+  const aspectRatio = sizeToRatio[options.size] || '1:1';
+
+  if (modelInfo && modelInfo.type === 'text-to-image') {
+    const endpointMap = {
+      youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
+      rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
+      rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
+      rhart_pro_ultra: '/openapi/v2/rhart-image-n-pro-official/text-to-image-ultra',
+    };
+    const endpoint = endpointMap[modelId];
+    if (endpoint) {
+      const body = { prompt, aspectRatio };
+      if (modelId === 'youchuan_v6') {
+        if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
+        if (options.sref) { body.sref = options.sref; body.sw = options.sw || 100; }
+        if (options.imageUrl) { body.imageUrl = options.imageUrl; body.iw = options.iw || 1; }
+      }
+      const url = `${rhBase}${endpoint}`;
+      const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
+      if (!resp.ok) {
+        const text = await resp.text().catch(() => '');
+        if (resp.status === 401) throw new Error('RunningHub API Key 无效');
+        throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+      }
+      const data = await resp.json();
+      return { taskId: data.taskId, status: 'processing', _v2Mode: true };
+    }
+  }
+
+  if (modelInfo && modelInfo.type === 'image-to-image') {
+    const endpointMap = {
+      rhart_v1_i2i: '/openapi/v2/rhart-image-v1-official/image-to-image',
+      rhart_v2_flash: '/openapi/v2/rhart-image-n-g31-flash/image-to-image',
+      rhart_pro_edit: '/openapi/v2/rhart-image-n-pro-official/edit',
+    };
+    const endpoint = endpointMap[modelId];
+    if (endpoint && (options.referenceImageUrl || options.cref || options.imageUrl)) {
+      const body = {
+        imageUrls: options.referenceImageUrl ? [options.referenceImageUrl] : (options.imageUrl ? [options.imageUrl] : []),
+        prompt,
+        aspectRatio,
+        resolution: '1k',
+      };
+      const url = `${rhBase}${endpoint}`;
+      const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
+      if (!resp.ok) {
+        const text = await resp.text().catch(() => '');
+        if (resp.status === 401) throw new Error('RunningHub API Key 无效');
+        throw new Error(`RunningHub 图生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+      }
+      const data = await resp.json();
+      return { taskId: data.taskId, status: 'processing', _v2Mode: true };
+    }
+  }
+
+  const body = { prompt, aspectRatio };
+  if (options.cref) {
+    body.cref = options.cref;
+    body.cw = options.cw || 100;
+  }
+  if (options.sref) {
+    body.sref = options.sref;
+    body.sw = options.sw || 100;
+  }
+  if (options.imageUrl) {
+    body.imageUrl = options.imageUrl;
+    body.iw = options.iw || 1;
+  }
+  const url = `${rhBase}/openapi/v2/youchuan/text-to-image-v6`;
+  const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    if (resp.status === 401) throw new Error('RunningHub API Key 无效');
+    throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  return { taskId: data.taskId, status: 'processing', _v2Mode: true };
 }
 
 async function handleRunningHubResponse(resp) {
@@ -875,6 +994,85 @@ async function handleRunningHubResponse(resp) {
     throw new Error(data.msg || `API 返回错误 (code: ${data.code})`);
   }
   return data.data || data;
+}
+
+async function submitSiliconFlowTask(prompt, options = {}) {
+  const config = getApiConfig();
+  if (!config.customApiKey) throw new Error('请先配置硅基流动 API Key');
+  const provider = PROVIDERS.siliconflow;
+  const baseUrl = config.customApiUrl || provider.baseUrl;
+  const url = buildUrl(baseUrl, '/v1/images/generations', config.corsProxy);
+  const sizeMap = {
+    '1024x1024': '1024x1024',
+    '1024x1536': '768x1024',
+    '1536x1024': '1024x768',
+    '1344x768': '1344x768',
+    '768x1024': '768x1024',
+    '2048x512': '2048x512',
+  };
+  const body = {
+    model: options.model || provider.defaultModel,
+    prompt,
+    n: 1,
+    image_size: sizeMap[options.size] || options.size || '1024x1024',
+  };
+  if (options.neg) body.negative_prompt = options.neg;
+  if (options.seed) body.seed = parseInt(options.seed);
+  const resp = await rateLimitedFetch(url, {
+    method: 'POST',
+    headers: buildHeaders(config, provider),
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    if (resp.status === 401) throw new Error('硅基流动 API Key 无效');
+    if (resp.status === 402) throw new Error('硅基流动余额不足，请充值');
+    throw new Error(`硅基流动请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  const images = (data.images || data.data || []).map(img => ({ url: img.url || img.b64_json ? `data:image/png;base64,${img.b64_json}` : img.url }));
+  return { taskId: `sf_${Date.now()}`, status: 'completed', images };
+}
+
+async function submitFalImageTask(prompt, options = {}) {
+  const config = getApiConfig();
+  if (!config.customApiKey) throw new Error('请先配置 fal.ai API Key');
+  const provider = PROVIDERS.fal;
+  const baseUrl = config.customApiUrl || provider.baseUrl;
+  const modelId = options.model || provider.defaultModel;
+  const submitUrl = buildUrl(baseUrl, modelId, config.corsProxy);
+  const sizeMap = {
+    '1024x1024': { width: 1024, height: 1024 },
+    '1024x1536': { width: 768, height: 1024 },
+    '1536x1024': { width: 1024, height: 768 },
+    '1344x768': { width: 1344, height: 768 },
+    '768x1024': { width: 768, height: 1024 },
+    '2048x512': { width: 2048, height: 512 },
+  };
+  const imageSize = sizeMap[options.size] || { width: 1024, height: 1024 };
+  const body = {
+    prompt,
+    image_size: imageSize,
+    num_images: 1,
+    sync_mode: true,
+  };
+  if (options.seed) body.seed = parseInt(options.seed);
+  const resp = await rateLimitedFetch(submitUrl, {
+    method: 'POST',
+    headers: buildHeaders(config, provider),
+    body: JSON.stringify(body),
+  }, 60000);
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    if (resp.status === 401) throw new Error('fal.ai API Key 无效');
+    throw new Error(`fal.ai 请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  if (data.request_id && !data.images) {
+    return { taskId: `fal_${data.request_id}`, status: 'processing', request_id: data.request_id };
+  }
+  const images = (data.images || []).map(img => ({ url: img.url }));
+  return { taskId: `fal_${data.request_id || Date.now()}`, status: 'completed', images };
 }
 
 async function submitOpenAITask(prompt, options = {}) {
@@ -1049,6 +1247,10 @@ export async function submitTask(prompt, options = {}) {
   const providerId = config.detectedProviderId || config.provider;
 
   switch (providerId) {
+    case 'siliconflow':
+      return submitSiliconFlowTask(prompt, options);
+    case 'fal':
+      return submitFalImageTask(prompt, options);
     case 'runninghub':
       return submitRunningHubTask(prompt, options);
     case 'openai':
@@ -1093,9 +1295,26 @@ export async function getTaskStatus(taskId) {
 
   if (providerId === 'runninghub') {
     if (!config.runninghubApiKey) throw new Error('请先配置 API Key');
+    const v2Headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.runninghubApiKey}` };
+    const v2Url = '/proxy/runninghub/openapi/v2/query';
+    const v2Resp = await rateLimitedFetch(v2Url, {
+      method: 'POST',
+      headers: v2Headers,
+      body: JSON.stringify({ taskId }),
+    }, 10000);
+    if (v2Resp.ok) {
+      const v2Data = await v2Resp.json();
+      if (v2Data.taskId || v2Data.status) {
+        const status = v2Data.status === 'SUCCESS' ? 'completed'
+          : v2Data.status === 'FAILED' ? 'failed'
+          : 'processing';
+        const images = (v2Data.results || []).filter(r => r.url).map(r => ({ url: r.url }));
+        return { taskId, status, images, _v2Mode: true };
+      }
+    }
     const provider = PROVIDERS.runninghub;
-    const url = buildUrl(provider.baseUrl, `${provider.apiEndpoints.getTaskOutput}/${taskId}`, config.corsProxy);
     const headers = buildHeaders(config, provider);
+    const url = `/proxy/runninghub${provider.apiEndpoints.getTaskOutput}/${taskId}`;
     const resp = await rateLimitedFetch(url, { method: 'GET', headers });
     if (!resp.ok) throw new Error(`查询任务状态失败 (${resp.status})`);
     const data = await resp.json();
@@ -1178,17 +1397,34 @@ export async function submitAndPoll(prompt, options = {}, onProgress) {
 
 export async function downloadImage(url) {
   if (url.startsWith('data:')) return url;
+  if (!url) return '';
+  const config = getApiConfig();
+  const fetchUrl = config.corsProxy && !url.includes(config.corsProxy) ? `${config.corsProxy}${encodeURIComponent(url)}` : url;
   try {
-    const response = await fetchWithTimeout(url, {}, 60000);
-    if (!response.ok) throw new Error('下载图片失败');
+    const response = await fetchWithTimeout(fetchUrl, {}, 60000);
+    if (!response.ok) throw new Error(`下载图片失败 (${response.status})`);
     const blob = await response.blob();
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (e) => resolve(e.target.result);
+      reader.onerror = () => resolve(url);
       reader.readAsDataURL(blob);
     });
   } catch (err) {
-    console.warn('下载图片失败，返回原始URL:', err);
+    if (fetchUrl !== url) {
+      try {
+        const response = await fetchWithTimeout(url, {}, 60000);
+        if (!response.ok) throw new Error(`下载图片失败 (${response.status})`);
+        const blob = await response.blob();
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => resolve(e.target.result);
+          reader.onerror = () => resolve(url);
+          reader.readAsDataURL(blob);
+        });
+      } catch {}
+    }
+    console.warn('图片下载失败(24h后链接失效):', err.message);
     return url;
   }
 }

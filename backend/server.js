@@ -5,7 +5,7 @@ import multer from 'multer';
 import { registerUser, loginUser, verifyToken, getUserById } from './services/auth.js';
 import { getUsage, incrementUsage, checkLimit } from './services/usage.js';
 import { createStripeCheckout, handleStripeWebhookEvent, verifyAndParseWebhook, createMockChinaCheckout } from './services/billing.js';
-import { proxyChat, proxyImageStatus, proxyImageSubmit } from './services/proxy.js';
+import { proxyChat, proxyImageStatus, proxyImageSubmit, proxyVideoSubmit, proxyVideoStatus, proxyTTS } from './services/proxy.js';
 import { addComment, getComments, getVersions, listProjects, saveProject } from './services/projects.js';
 import { enqueueRenderJob, getRenderJob } from './services/render.js';
 import { listMarketplaceItems, publishMarketplaceItem } from './services/marketplace.js';
@@ -149,6 +149,34 @@ app.post('/api/image/proxy/status/:taskId', authGuard, proxyRateLimit, async (re
   try {
     const data = await proxyImageStatus({ config: req.body.config || {}, taskId: req.params.taskId });
     res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/video/proxy/submit', authGuard, proxyRateLimit, async (req, res) => {
+  try {
+    const data = await proxyVideoSubmit(req.body);
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/video/proxy/status/:taskId', authGuard, proxyRateLimit, async (req, res) => {
+  try {
+    const data = await proxyVideoStatus({ config: req.body.config || {}, taskId: req.params.taskId, provider: req.body.provider });
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/tts/proxy', authGuard, proxyRateLimit, async (req, res) => {
+  try {
+    const result = await proxyTTS(req.body);
+    res.setHeader('Content-Type', result.contentType || 'audio/mpeg');
+    res.send(result.buffer);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

@@ -484,16 +484,37 @@ export async function generateScript(projectInfo, characters) {
   const messages = [
     {
       role: 'system',
-      content: `你是一位专业的短剧/漫剧编剧。请根据项目信息和角色设定，创作完整的短剧剧本。
+      content: `你是一位专业的短剧编剧，严格遵循红果短剧剧本格式规范。
+
+剧本格式规范：
+- 场景标注：场X-Y 地点 时间 内/外
+- 动作描述：用△开头，必须具体可执行（演员能演）
+- 对白：角色名：台词（每句≤10字，说完就切）
+- 内心想法：角色 os：内心独白（不出声）
+- 画外音：角色 VO：画外音（人物不在画面中）
+- 回忆：【闪回】开始，【闪出】结束
+- 每集结尾：（第X集完）
+
+节奏公式：3秒抓、10秒冲、30秒转、90秒环、结尾钩
+- 黄金3秒：极致绝境/亲眼撞见/身份震撼/死亡重生/荒诞反差
+- 每集结尾必须有断崖悬念
+
 输出格式为 JSON 对象，包含：
 - title: 剧本标题
 - scenes: 场景数组，每个场景包含：
+  - order: 场景序号
   - location: 地点
-  - time: 时间
-  - description: 场景描述（100字以内）
+  - time: 时间（日/夜/黄昏/黎明）
+  - interiorExterior: 内/外
   - characters: 出场角色名称数组
-  - dialogues: 对白数组，每项包含 character(角色名) 和 line(台词)
-  - notes: 拍摄备注
+  - action: 动作描述（用△格式，具体可执行）
+  - dialogue: 对白数组，每项包含 character(角色名)、line(台词)、direction(表演指导，如os/VO/冷笑/攥拳)
+  - narration: 旁白/解说词（可为空字符串）
+  - emotionTone: 主导情绪
+  - emotionIntensity: 情绪强度(1-10)
+  - soundCue: 音效提示
+  - durationEstimate: 预估时长(秒)
+  - cliffhanger: 本场景结尾悬念描述（如有）
 只输出JSON，不要其他文字。`,
     },
     {
@@ -509,9 +530,12 @@ ${charDesc}
 
 要求：
 1. 场景数量符合时长要求
-2. 对白自然有张力
-3. 每个场景有明确的视觉描述
-4. 结尾要有反转或悬念`,
+2. 开场3秒必须有黄金钩子（极致绝境/亲眼撞见/身份震撼/死亡重生/荒诞反差）
+3. 对白短狠有钩子，每句≤10字
+4. 动作描写具体可执行，用△标注
+5. 每个场景结尾必须有悬念或反转
+6. 区分os（内心独白）和VO（画外音）
+7. 结尾要有断崖悬念`,
     },
   ];
 
@@ -1398,6 +1422,80 @@ export function buildCharacterPrompt(char) {
   return parts.filter(Boolean).join(', ');
 }
 
+export function buildCharacterTurnaroundPrompt(char) {
+  const bible = char.bible || {};
+  const parts = [
+    `Character turnaround sheet of ${char.name}, 4 views arranged in a row`,
+    `LEFT: front view facing camera, CENTER-LEFT: three-quarter view (45 degrees), CENTER-RIGHT: side profile (90 degrees), RIGHT: back view`,
+    bible.appearance || char.appearance || '',
+    `Same character in all 4 views, consistent face and body, white background`,
+    `Full body shot, standing pose, neutral expression`,
+  ];
+  if (bible.clothingDaily || char.clothing?.daily) {
+    parts.push(`Wearing: ${bible.clothingDaily || char.clothing?.daily}`);
+  }
+  if (bible.consistencyAnchor) {
+    parts.push(`Consistency anchor: ${bible.consistencyAnchor}`);
+  }
+  if (char.lockedSeed) {
+    parts.push(`(seed-locked: ${char.lockedSeed})`);
+  }
+  parts.push('character design sheet, concept art, clean lines, professional illustration, high detail');
+  return parts.filter(Boolean).join(', ');
+}
+
+export function buildSingleViewPrompt(char, viewAngle) {
+  const bible = char.bible || {};
+  const viewDescMap = {
+    front: 'front view, facing camera directly, full face visible',
+    three_quarter: 'three-quarter view, 45 degree angle, showing facial depth',
+    profile: 'side profile view, 90 degree angle, silhouette visible',
+    back: 'back view, showing rear of character',
+  };
+  const parts = [
+    `${char.name}, ${viewDescMap[viewAngle] || viewAngle + ' view'}`,
+    bible.appearance || char.appearance || '',
+  ];
+  if (bible.clothingDaily || char.clothing?.daily) {
+    parts.push(`Wearing: ${bible.clothingDaily || char.clothing?.daily}`);
+  }
+  if (bible.consistencyAnchor) {
+    parts.push(`Consistency anchor: ${bible.consistencyAnchor}`);
+  }
+  if (char.lockedSeed) {
+    parts.push(`(seed-locked: ${char.lockedSeed})`);
+  }
+  parts.push('cinematic portrait, professional lighting, 8k, hyperdetailed');
+  return parts.filter(Boolean).join(', ');
+}
+
+export function buildWardrobePrompt(char, wardrobeSlot) {
+  const bible = char.bible || {};
+  const slotDescMap = {
+    daily: 'casual everyday outfit',
+    formal: 'formal attire, elegant clothing',
+    combat: 'combat gear, action-ready outfit with tactical elements',
+    injured: 'injured appearance, bandages, scratches, damaged clothing',
+    flashback: 'younger version, different era clothing, nostalgic style',
+  };
+  const parts = [
+    `${char.name}, wearing ${slotDescMap[wardrobeSlot] || wardrobeSlot}`,
+    bible.appearance || char.appearance || '',
+  ];
+  const wardrobe = (char.wardrobes || []).find(w => w.key === wardrobeSlot);
+  if (wardrobe?.clothing) {
+    parts.push(`Specific outfit: ${wardrobe.clothing}`);
+  }
+  if (bible.consistencyAnchor) {
+    parts.push(`Consistency anchor: ${bible.consistencyAnchor}`);
+  }
+  if (char.lockedSeed) {
+    parts.push(`(seed-locked: ${char.lockedSeed})`);
+  }
+  parts.push('character design, consistent face and body with different outfit, cinematic lighting, 8k');
+  return parts.filter(Boolean).join(', ');
+}
+
 export function buildCharacterAppearanceTag(char) {
   if (!char) return '';
   const bible = char.bible || {};
@@ -1458,10 +1556,24 @@ export function buildMultiReferenceInjection(characterIds, proj) {
       promptParts.push(`@anchor:${char.name} ${bible.consistencyAnchor}`);
     }
     const charRefs = char.referenceImages || [];
-    const doneAssets = (char.assets || []).filter(a => a.imageUrl && a.status === 'done');
+    const doneAssets = (char.assets || []).filter(a => a.imageUrl && (a.status === 'done' || a.status === 'completed'));
     const allImages = [...charRefs, ...doneAssets.map(a => a.imageUrl)];
     for (const img of allImages.slice(0, 3)) {
       if (!refImages.includes(img)) refImages.push(img);
+    }
+    const viewAngles = char.viewAngleImages || [];
+    for (const va of viewAngles) {
+      if (va.imageUrl && !refImages.includes(va.imageUrl)) {
+        refImages.push(va.imageUrl);
+        promptParts.push(`@view:${va.name} ${va.key} angle`);
+      }
+    }
+    const wardrobes = char.wardrobes || [];
+    for (const w of wardrobes) {
+      if (w.imageUrl && !refImages.includes(w.imageUrl)) {
+        refImages.push(w.imageUrl);
+        promptParts.push(`@wardrobe:${w.key} ${w.clothing || ''}`);
+      }
     }
   }
   return {
@@ -1485,6 +1597,45 @@ export function buildScenePrompt(scene) {
 export function getCameraMoves() { return CAMERA_MOVES; }
 export function getAtmosphereKeywords() { return ATMOSPHERE_KEYWORDS; }
 export function getEmotionPeakPositions() { return EMOTION_PEAK_POSITIONS; }
+
+export async function cameoVisionScore(imageUrl, charName, appearanceDesc) {
+  const config = getLlmConfig();
+  if (!config.apiUrl) return null;
+  const messages = [
+    {
+      role: 'system',
+      content: 'You are a professional character art reviewer. Score the generated character image on 4 dimensions. Return ONLY a JSON object.',
+    },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: `Score this character image of "${charName}" (expected appearance: ${appearanceDesc || 'not specified'}). Rate each dimension 0-100:
+1. face_match: How well does the face match the description?
+2. clothing_match: How well does the clothing/outfit match?
+3. style_match: How consistent is the art style?
+4. composition: How good is the overall composition and quality?
+
+Return JSON: {"face_match": N, "clothing_match": N, "style_match": N, "composition": N, "overall": N, "feedback": "brief feedback"}` },
+        { type: 'image_url', image_url: { url: imageUrl } },
+      ],
+    },
+  ];
+  try {
+    const result = await chatCompletion(messages, { temperature: 0.2, maxTokens: 500, taskType: 'qa' });
+    const jsonStr = result.content.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+    const scores = JSON.parse(jsonStr);
+    return {
+      face_match: scores.face_match || 0,
+      clothing_match: scores.clothing_match || 0,
+      style_match: scores.style_match || 0,
+      composition: scores.composition || 0,
+      overall: scores.overall || Math.round((scores.face_match + scores.clothing_match + scores.style_match + scores.composition) / 4),
+      feedback: scores.feedback || '',
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function lintEpisode(bible, episode) {
   const issues = [];

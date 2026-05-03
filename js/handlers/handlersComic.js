@@ -7,7 +7,7 @@ import {
 } from '../comic/comicEditor.js';
 import {
   createComicPage, createComicPanel, createDialogueBubble,
-  getPanelLayouts, getComicFonts,
+  getPanelLayouts, getComicFonts, autoLayoutPanels,
 } from '../comic/comicConfig.js';
 import { exportComicAsImage, exportComicAsPDF, exportAllComicPages } from '../comic/comicExport.js';
 
@@ -54,18 +54,37 @@ export function handleComicAutoLayout() {
     }
   }
 
-  initComicPagesFromProject();
-  const pages = getComicPages();
-
-  if (pages.length === 0) {
+  const allPanels = proj.storyboards?.flatMap(sb => sb.panels || []) || [];
+  if (allPanels.length === 0) {
     showToast('当前项目没有分镜数据，请先生成分镜', false);
     return;
   }
 
-  setSelectedPageId(pages[0]?.id || null);
+  initComicPagesFromProject();
+  const rawPages = getComicPages();
+  if (rawPages.length === 0) {
+    showToast('排版失败', false);
+    return;
+  }
+
+  const layoutResult = autoLayoutPanels(allPanels.map(p => ({
+    ...p,
+    isEmotionPeak: p.emotion === 'peak' || p.emotion === '高潮',
+  })));
+
+  if (layoutResult.length > 0) {
+    rawPages.forEach((page, i) => {
+      if (layoutResult[i]) {
+        page.layoutId = layoutResult[i].layoutId;
+      }
+    });
+    setComicPages(rawPages);
+  }
+
+  setSelectedPageId(rawPages[0]?.id || null);
   setSelectedPanelId(null);
   renderComicView();
-  showToast(`✓ 自动排版完成，共 ${pages.length} 页`);
+  showToast(`✓ 智能排版完成，共 ${rawPages.length} 页`);
 }
 
 export function handleComicSelectPage(e, target) {

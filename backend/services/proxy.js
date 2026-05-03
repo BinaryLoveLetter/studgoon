@@ -121,3 +121,110 @@ export async function proxyImageStatus({ config, taskId }) {
   }
   return { taskId, status: 'completed', images: [] };
 }
+
+export async function proxyVideoSubmit({ prompt, options = {}, config = {} }) {
+  const provider = config.provider || 'runninghub_video';
+  const apiKey = config.apiKey || config.runninghubApiKey || '';
+  if (!apiKey && provider !== 'browser') throw new Error('视频 API Key 未配置');
+
+  if (provider === 'runninghub_video') {
+    const url = 'https://www.runninghub.cn/task/openapi/ai-app/run';
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        apiKey,
+        webappId: options.webappId || options.model || '',
+        nodeInfoList: [
+          { nodeId: '1', fieldName: 'prompt', fieldType: 'STRING', fieldValue: prompt, description: '提示词' },
+          ...(options.imageUrl ? [{ nodeId: '2', fieldName: 'image', fieldType: 'IMAGE', fieldValue: options.imageUrl, description: '参考图' }] : []),
+        ],
+      }),
+    }, 60000);
+    if (!resp.ok) throw new Error(`视频代理失败 (${resp.status})`);
+    const data = await resp.json();
+    const d = data.data || data;
+    return { taskId: d.taskId || d.id || `vid_${Date.now()}`, status: 'processing' };
+  }
+
+  const apiUrl = `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/videos/generations`;
+  const resp = await fetchWithTimeout(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ prompt, model: options.model, image_url: options.imageUrl, ...options }),
+  }, 60000);
+  if (!resp.ok) throw new Error(`视频代理失败 (${resp.status})`);
+  const data = await resp.json();
+  const d = data.data || data;
+  return { taskId: d.id || d.taskId || `vid_${Date.now()}`, status: 'processing' };
+}
+
+export async function proxyVideoStatus({ config = {}, taskId, provider }) {
+  const apiKey = config.apiKey || config.runninghubApiKey || '';
+  const pid = provider || config.provider || 'runninghub_video';
+
+  if (pid === 'runninghub_video') {
+    const url = `https://www.runninghub.cn/task/openapi/output/${encodeURIComponent(taskId)}`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!resp.ok) throw new Error(`视频状态代理失败 (${resp.status})`);
+    const data = await resp.json();
+    const result = data.data || data;
+    return {
+      taskId,
+      status: result.status === 'SUCCESS' ? 'completed' : result.status === 'FAILED' ? 'failed' : 'processing',
+      outputs: result.outputs || [],
+      videos: (result.outputs || []).filter(o => o.url).map(o => ({ url: o.url })),
+    };
+  }
+
+  return { taskId, status: 'processing' };
+}
+
+export async function proxyTTS({ text, options = {}, config = {} }) {
+  const provider = config.provider || 'browser';
+  const apiKey = config.apiKey || '';
+
+  if (provider === 'elevenlabs') {
+    const voiceId = options.voiceId || config.voiceId || '21m00Tcm4TlvDq8ikWAM';
+    const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'xi-api-key': apiKey,
+        Accept: 'audio/mpeg',
+      },
+      body: JSON.stringify({
+        text,
+        model_id: options.modelId || 'eleven_multilingual_v2',
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+    }, 60000);
+    if (!resp.ok) throw new Error(`TTS 代理失败 (${resp.status})`);
+    const buffer = Buffer.from(await resp.arrayBuffer());
+    return { buffer, contentType: 'audio/mpeg' };
+  }
+
+  if (provider === 'fish_audio') {
+    const url = 'https://api.fish.audio/v1/tts';
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        text,
+        reference_id: options.referenceId || config.voiceId || '',
+      }),
+    }, 60000);
+    if (!resp.ok) throw new Error(`TTS 代理失败 (${resp.status})`);
+    const buffer = Buffer.from(await resp.arrayBuffer());
+    return { buffer, contentType: resp.headers.get('content-type') || 'audio/mpeg' };
+  }
+
+  throw new Error(`后端 TTS 代理不支持供应商: ${provider}，请使用浏览器内置 TTS`);
+}

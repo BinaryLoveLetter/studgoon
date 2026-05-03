@@ -1,7 +1,7 @@
 import { getState, setCurrentProject, setFilter, closeModal, getCurrentCharacter, getCurrentAsset, updateAsset, addAsset, getData } from '../state.js';
 import { renderAll, renderAssetView } from '../render.js';
 import { showToast, escapeHtml } from '../utils.js';
-import { scanModels } from '../api.js';
+import { scanModels, saveApiConfig } from '../api.js';
 import { importData, saveData } from '../data.js';
 import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
 import { handleCharRefImageUpload, handleCharVisualLock, handleCharAppearanceChange, handleImportCharacter, handleCharVoiceIdChange, handleCharTtsProviderChange } from './handlersAsset.js';
@@ -117,6 +117,10 @@ export function handleDelegatedInput(e) {
 }
 
 export function handleDelegatedChange(e) {
+  if (e.target.id === 'canvasModelSelect') {
+    saveApiConfig({ imageModel: e.target.value });
+    return;
+  }
   if (e.target.id === 'projectSelect') {
     setCurrentProject(e.target.value);
     renderAll();
@@ -131,6 +135,8 @@ export function handleDelegatedChange(e) {
       updateAsset(char.id, a.id, { imageUrl: url, type: file.type.startsWith('video/') ? 'video' : 'image' });
       renderAll();
       showToast('文件已替换');
+    }).catch(err => {
+      showToast(err.message || '文件读取失败', false);
     });
   }
   if (e.target.id === 'comicFontSelect') {
@@ -243,10 +249,10 @@ export async function handleFileImport(e) {
 }
 
 export function readFileAsDataURL(file) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => resolve(e.target.result);
-    reader.onerror = () => resolve('');
+    reader.onerror = () => reject(new Error('文件读取失败'));
     reader.readAsDataURL(file);
   });
 }

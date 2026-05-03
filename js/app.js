@@ -5,11 +5,11 @@ import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
-import { syncFromLegacyState, watchView, watchModal } from './store/signals.js';
+import { syncFromLegacyState } from './store/signals.js';
 
 // Handler imports
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
-import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter } from './handlers/handlersAsset.js';
+import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter, handleGenerateTurnaround, handleGenerateViewAngle, handleGenerateWardrobe, handleCameoVisionScore } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
@@ -318,6 +318,9 @@ const CLICK_HANDLERS = {
   '.btn-batch-gen-storyboard': handleBatchGenStoryboard,
   '.char-ref-delete': handleCharRefImageDelete,
   '#btnExportChar': handleExportCharacter,
+  '#btnGenTurnaround': handleGenerateTurnaround,
+  '.view-angle-gen-single': handleGenerateViewAngle,
+  '.wardrobe-gen': handleGenerateWardrobe,
   '#btnAICritique': handleAICritique,
   '#btnStyleCheck': handleStyleCheck,
 
@@ -403,6 +406,27 @@ const CLICK_HANDLERS = {
   '#btnResetOnboarding': () => { resetOnboarding(); closeModal(); render(); },
   '.btn-submit-api': handleSubmitApi,
   '#btnScanModels': (e, target) => handleScanModels(),
+  '.canvas-template-btn': (e, target) => {
+    const templateId = target.dataset.templateId;
+    const templateType = target.dataset.templateType;
+    const section = target.closest('.canvas-section');
+    if (!section) return;
+    section.querySelectorAll('.canvas-template-btn').forEach(btn => {
+      const isActive = btn.dataset.templateId === templateId && btn.dataset.templateType === templateType;
+      const colorClass = templateType === 'character' ? 'accent' : 'electric';
+      if (isActive) {
+        btn.classList.add(`bg-${colorClass}/20`, `border-${colorClass}/40`, `text-${colorClass}`);
+        btn.classList.remove('bg-bg-800', 'border-line/30', 'text-gray-400');
+      } else {
+        btn.classList.remove(`bg-${colorClass}/20`, `border-${colorClass}/40`, `text-${colorClass}`);
+        btn.classList.add('bg-bg-800', 'border-line/30', 'text-gray-400');
+      }
+    });
+    const submitBtnSelector = templateType === 'character' ? '.btn-submit-char' : '.btn-submit-scene';
+    section.querySelectorAll(submitBtnSelector).forEach(btn => {
+      btn.dataset.template = templateId;
+    });
+  },
 
   // Data handlers
   '#btnImport': handleBtnImport,

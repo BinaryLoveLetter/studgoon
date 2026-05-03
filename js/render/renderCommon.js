@@ -5,8 +5,8 @@ import { renderScriptView } from './renderScripts.js';
 import { renderStoryboardView } from './renderStoryboards.js';
 import { renderTemplateView } from './renderTemplates.js';
 import { renderSeriesView } from './renderSeries.js';
-import { renderWorkflowView } from './renderWorkflow.js';
 import { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
+import { renderComposeView } from './renderCompose.js';
 import { renderModal } from './renderModal.js';
 import { renderComicView } from '../comic/comicEditor.js';
 
@@ -267,6 +267,7 @@ export function renderAll() {
   const promptMobile = $('#btnPromptMobile');
 
   const container = $('#mainContent');
+  if (!container) return;
 
   const stepInfo = getStepInfo(view);
   const stepHeader = stepInfo ? `
@@ -308,7 +309,7 @@ export function renderAll() {
     else if (view === 'templates') renderTemplateView();
     else if (view === 'series') renderSeriesView();
     else if (view === 'workflow') renderWorkflowV3View();
-    else if (view === 'compose') renderWorkflowView();
+    else if (view === 'compose') renderComposeView();
   }
 
   setupStepNavigation(view);
@@ -446,7 +447,7 @@ export function renderProjectSelector() {
   sel.innerHTML = data.projects.map(p => {
     const info = [p.genre, p.style, p.duration].filter(Boolean).join(' · ');
     const label = info ? `${p.name}（${info}）` : p.name;
-    return `<option value="${p.id}" ${p.id === state.currentProjectId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+    return `<option value="${escapeHtml(p.id)}" ${p.id === state.currentProjectId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
   }).join('');
 }
 

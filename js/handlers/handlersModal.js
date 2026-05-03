@@ -1,4 +1,4 @@
-﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, closeModal, addProject, addCharacter, updateCharacter, addAsset, updateAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, addPromptTemplate, updatePromptTemplate, setProjectConfig, getProjectConfig } from '../state.js';
+﻿﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, closeModal, addProject, addCharacter, updateCharacter, addAsset, updateAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, addPromptTemplate, updatePromptTemplate, setProjectConfig, getProjectConfig } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, randomAvatarColor } from '../utils.js';
 import { getApiConfig, saveApiConfig, submitAndPoll, downloadImage, getProviderInfo, saveVideoConfig, saveTTSConfig, isMockMode } from '../api.js';
@@ -123,8 +123,35 @@ export function handleSettingsModal(state) {
     saveTTSConfig({ provider, apiKey, voice, apiUrl, model, corsProxy });
     savedParts.push(`配音: ${provider}`);
   } else if (settingsTab === 'image') {
-    closeAndToast('图像 API 使用 ComfyUI/SD 标签页的配置');
-    return;
+    const providerRadio = document.querySelector('input[name="imageProvider"]:checked');
+    const provider = providerRadio?.value || 'siliconflow';
+    const providerInfo = getProviderInfo(provider);
+    const isRunningHub = provider === 'runninghub';
+    const apiKey = el('modalImageApiKey')?.value?.trim() || '';
+    const model = el('modalImageModel')?.value || '';
+    const customApiUrl = el('modalImageApiUrl')?.value?.trim() || '';
+
+    if (providerInfo?.authType !== 'none' && !apiKey && !isRunningHub) {
+      showToast('请填写 API Key', false);
+      return;
+    }
+
+    saveApiConfig({
+      provider,
+      runninghubApiKey: isRunningHub ? apiKey : '',
+      customApiUrl: isRunningHub ? '' : (customApiUrl || providerInfo?.baseUrl || ''),
+      customApiKey: isRunningHub ? '' : apiKey,
+      apiMode: apiKey || isRunningHub ? 'live' : 'mock',
+      imageModel: model || providerInfo?.defaultModel || '',
+    });
+
+    savedParts.push(`${providerInfo?.icon || '🖼️'} ${providerInfo?.name || provider}`);
+    if (isRunningHub && model) {
+      const selModel = providerInfo?.models?.find(m => m.id === model);
+      if (selModel) {
+        savedParts.push(`· ${selModel.name}`);
+      }
+    }
   }
 
   closeAndToast(`配置已保存（${savedParts.join('、')}）`);
@@ -315,9 +342,6 @@ export async function handleSubmitToApiModal() {
       steps: el('modalApiSteps')?.value || '20',
       model: selectedModel || undefined,
     };
-    if (selectedModel && config.provider === 'runninghub') {
-      submitOptions.webappId = selectedModel;
-    }
 
     const result = await submitAndPoll(prompt, submitOptions, (status, attempt) => {
       const pct = Math.min(10 + attempt * 5, 90);

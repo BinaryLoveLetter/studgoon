@@ -287,14 +287,14 @@ export const STRUCTURE_TEMPLATES = {
     desc: '每集3秒钩子+断崖悬念，60-100集付费卡点结构',
     beats: [
       { name: '开局炸裂', position: 0, pct: '0-3%', desc: '前3集必须有一个震撼开场（死亡/背叛/重生/身份揭露）' },
-      { name: '第一卷·身份初现', position: 3, pct: '3-25%', desc: '主角身份/秘密/势力初现，每2集一个小反转' },
       { name: '第一次付费墙', position: 5, pct: '5-8%', desc: '在观众上瘾的爽点前设置付费卡点', isPaywall: true },
+      { name: '第一卷·身份初现', position: 10, pct: '3-25%', desc: '主角身份/秘密/势力初现，每2集一个小反转' },
+      { name: '第二次付费墙', position: 20, pct: '20-25%', desc: '身份初现后观众最想知道后续时设置付费', isPaywall: true },
       { name: '第二卷·真相剥开', position: 25, pct: '25-50%', desc: '层层揭露真相，盟友变敌人，敌人变盟友' },
       { name: '中段大反转', position: 40, pct: '40%', desc: '颠覆观众认知的超级反转', isMegaTwist: true },
-      { name: '第二次付费墙', position: 20, pct: '20-25%', desc: '大反转后观众最想知道后续时设置付费', isPaywall: true },
+      { name: '第三次付费墙', position: 45, pct: '40-45%', desc: '大反转后观众最想知道后续时设置付费', isPaywall: true },
       { name: '第三卷·危机爆发', position: 50, pct: '50-75%', desc: '一切失控，主角跌入最低谷' },
       { name: '灵魂黑夜', position: 65, pct: '65-70%', desc: '主角失去一切，观众心疼到极点' },
-      { name: '第三次付费墙', position: 40, pct: '40-45%', desc: '灵魂黑夜最深处，观众必须看到主角翻身', isPaywall: true },
       { name: '第四卷·终极逆袭', position: 75, pct: '75-95%', desc: '主角觉醒/反击/揭露终极真相' },
       { name: '终极对决', position: 90, pct: '90-95%', desc: '所有线索收束，终极对抗' },
       { name: '爽感收尾', position: 100, pct: '95-100%', desc: '主角站在巅峰，所有委屈得到补偿' },
@@ -480,12 +480,14 @@ export function createBreakdownOption(overrides = {}) {
     label: 'A',
     title: '',
     logline: '',
+    openingHook: '',
     innerConflict: '',
     outerConflict: '',
     targetEmotions: [],
     styleTags: [],
     mainCharacters: [],
     emotionCurve: [],
+    themeStatement: '',
     ...overrides,
   };
 }
@@ -604,4 +606,276 @@ export const LIGHT_REVIEW_CHECKS = {
       { id: 'reversal_frequency', label: '反转频率是否达标？', severity: 'warning' },
     ],
   },
+};
+
+export const CHARACTER_VIEW_ANGLES = [
+  { key: 'front', name: '正面', angle: 0, desc: '角色正面全脸视图' },
+  { key: 'three_quarter', name: '四分之三侧面', angle: 45, desc: '最常用角度，展示面部立体感' },
+  { key: 'profile', name: '侧面', angle: 90, desc: '角色侧面轮廓' },
+  { key: 'back', name: '背面', angle: 180, desc: '角色背面视图' },
+];
+
+export const KEYFRAME_MODES = {
+  startEnd: {
+    key: 'startEnd',
+    name: '首尾帧模式',
+    desc: '先生成起始帧和结束帧，再用视频模型插值',
+    advantage: '精准控制运镜起止画面',
+    providers: ['seedance', 'kling', 'veo', 'minimax'],
+  },
+  sceneRef: {
+    key: 'sceneRef',
+    name: '场景参考帧模式',
+    desc: '用场景概念图+角色定妆照作为约束生成分镜',
+    advantage: '场景光影统一，角色不变形',
+    providers: ['midjourney', 'flux', 'dalle'],
+  },
+  universalSegment: {
+    key: 'universalSegment',
+    name: '全能片段模式',
+    desc: '片段描述中用@图片N引用多张参考图',
+    advantage: '支持多素材参考图一键提交',
+    providers: ['volcengine_omni', 'kling_omni'],
+  },
+};
+
+export const CAMERA_TRANSITIONS = [
+  { key: 'hard_cut', name: '硬切', desc: '直接切换，节奏快', icon: '✂️' },
+  { key: 'cross_dissolve', name: '交叉溶解', desc: '画面渐变过渡', icon: '🔄' },
+  { key: 'j_cut', name: 'J-Cut', desc: '声音先于画面出现', icon: '🔊→👁️' },
+  { key: 'l_cut', name: 'L-Cut', desc: '画面先于声音切换', icon: '👁️→🔊' },
+  { key: 'match_cut', name: '匹配剪辑', desc: '形状/动作/颜色匹配转场', icon: '🎯' },
+  { key: 'whip_pan', name: '甩镜头', desc: '快速水平移动转场', icon: '💨' },
+  { key: 'smash_cut', name: '撞击剪辑', desc: '突然切换，制造冲击', icon: '💥' },
+  { key: 'fade_in', name: '淡入', desc: '从黑屏渐显', icon: '🌅' },
+  { key: 'fade_out', name: '淡出', desc: '渐隐至黑屏', icon: '🌇' },
+  { key: 'iris_in', name: '圈入', desc: '从中心圆形展开', icon: '⭕' },
+  { key: 'iris_out', name: '圈出', desc: '向中心圆形收缩', icon: '🔘' },
+  { key: 'wipe', name: '擦除', desc: '新画面推掉旧画面', icon: '➡️' },
+  { key: 'zoom_cut', name: '缩放剪辑', desc: '放大/缩小转场', icon: '🔍' },
+  { key: 'freeze_frame', name: '定格转场', desc: '画面定格后切换', icon: '⏸️' },
+];
+
+export const CAMEO_VISION_CONFIG = {
+  enabled: true,
+  scoreThreshold: 75,
+  maxRetries: 2,
+  cwBoostOnRetry: [100, 125],
+  scoringDimensions: [
+    { key: 'face_match', name: '面部匹配', weight: 0.4 },
+    { key: 'clothing_match', name: '服装匹配', weight: 0.2 },
+    { key: 'style_match', name: '风格匹配', weight: 0.2 },
+    { key: 'composition', name: '构图质量', weight: 0.2 },
+  ],
+};
+
+export const WARDROBE_SYSTEM = {
+  slots: [
+    { key: 'daily', name: '日常装', desc: '角色默认造型' },
+    { key: 'formal', name: '正式装', desc: '正装/礼服' },
+    { key: 'combat', name: '战斗装', desc: '动作场景专用' },
+    { key: 'injured', name: '受伤状态', desc: '带伤/血迹造型' },
+    { key: 'flashback', name: '回忆造型', desc: '过去时间线造型' },
+  ],
+  consistencyRule: '所有造型共享同一Base Look（面部特征+体型+发色），仅更换服装/配饰',
+};
+
+export const COMPETITOR_KNOWLEDGE_BASE = {
+  windComic: {
+    name: 'Wind Comic',
+    url: 'https://github.com/ChrisChen667788/wind-comic',
+    techStack: 'Next.js 16 + React 19 + SQLite + Drizzle',
+    coreAdvantage: 'Multi-Agent Pipeline + Cameo Vision自动评分重试',
+    keyFeatures: [
+      '5个专职Agent (Writer/Director/Cameo/Storyboard/Editor)',
+      'Cameo Vision: 用GPT-4o Vision评分，低于75分自动重试+cw提升',
+      '14种专业转场词汇表 (match-cut/j-cut/l-cut/whip-pan等)',
+      'Polish Studio Pro: McKee+Field+Seger框架的剧本润色',
+      '6-D Character Bible: 性别/年龄/肤色/体型/衣橱/性格',
+      '3层一致性策略: 锁定脸(cw125)/主角(100)/配角(80)',
+      'TTS/BGM弹性: TTS失败时静音mp3保时轴',
+      '343个vitest测试',
+    ],
+    borrowable: ['Cameo Vision评分机制', '14种转场词汇', '3层cw策略', 'Polish Studio'],
+  },
+  aiComicBuilder: {
+    name: 'AIComicBuilder',
+    url: 'https://github.com/twwch/AIComicBuilder',
+    techStack: 'Next.js 16 + React 19 + SQLite + Zustand',
+    coreAdvantage: '角色四视图 + 首尾帧关键帧',
+    keyFeatures: [
+      '角色四视图 (正面/四分之三/侧面/背面)',
+      '首尾帧模式: 先生成Start/End帧再插值',
+      '场景参考帧模式: 用概念图约束',
+      '分镜看板视图: 按生成进度自动分列',
+      '分镜版本管理: 多版本对比迭代',
+      '风格自适应: 自动识别动漫/写实',
+      '视频比例统一: 16:9/9:16/1:1',
+      '多语言: 中/英/日/韩',
+    ],
+    borrowable: ['角色四视图', '首尾帧关键帧', '分镜看板视图', '版本管理'],
+  },
+  localMiniDrama: {
+    name: 'LocalMiniDrama',
+    url: 'https://github.com/xuanyustudio/LocalMiniDrama',
+    techStack: 'Vue 3 + Express + SQLite + Electron',
+    coreAdvantage: '本地离线 + 一键流水线 + 多模型支持',
+    keyFeatures: [
+      '8步完整流程: 故事→剧本→角色→场景→道具→分镜→图片/视频→合成',
+      '一键流水线: 失败自动重试3次',
+      '补全并生成: 智能跳过已有内容',
+      '全能模式: @图片N引用多参考图',
+      '解说旁白: 独立于角色对白的narration轨',
+      '视频历史记录: 保留历史版本可切换',
+      '工程导出/导入: ZIP打包含所有素材',
+      'AI并发生成: 图片/视频各3路',
+    ],
+    borrowable: ['一键流水线+智能补全', '解说旁白轨', '视频历史版本', '工程ZIP导出'],
+  },
+  bigBananaDirector: {
+    name: 'BigBanana AI Director',
+    url: 'https://github.com/shuyu-labs/BigBanana-AI-Director',
+    techStack: 'React 19 + IndexedDB (纯前端)',
+    coreAdvantage: 'Script→Asset→Keyframe 工业化工作流',
+    keyFeatures: [
+      '关键帧驱动: 先画后动，首尾帧插值',
+      '衣橱系统: 多套造型共享Base Look',
+      '场景概念图: 环境参考图确保光影统一',
+      '导演工作台: 网格化分镜表+上下文感知',
+      '纯前端IndexedDB存储: 无后端依赖',
+    ],
+    borrowable: ['衣橱系统', '关键帧驱动理念', '导演工作台网格视图'],
+  },
+};
+
+export const HONGGUO_SCRIPT_STANDARD = {
+  name: '红果短剧剧本规范',
+  version: '2025',
+  format: {
+    sceneHeader: '场X-Y 地点 时间 内/外',
+    actionSymbol: '△',
+    innerThought: '角色 os：内心想法（不出声）',
+    voiceOver: '角色 VO：画外音（人物不在画面中）',
+    flashbackStart: '【闪回】',
+    flashbackEnd: '【闪出】',
+    episodeEnd: '（第X集完）',
+    example: `第1集
+
+场1-1 医院 日 内
+人物：魏语娴 医生
+
+△魏语娴拿着检查报告单
+
+医生：魏语娴是吧？恭喜你啊，怀孕了，而且还是个双胞胎。
+
+△魏语娴看着检查报告单不可置信
+
+医生：我看你还是个学生，我需要打电话通知你的家人。
+
+△医生拿起电话，魏语娴惊慌地按住医生的手
+
+魏语娴：不能打！他们会要了我和孩子的命的。
+
+【闪回】
+（闪回一个月前）
+
+场1-2 京都大学食堂 日 内
+人物：魏语娴 学生们 食堂阿姨
+
+魏语娴：阿姨，一个馒头，一碗白粥。
+
+食堂阿姨：1块5。
+
+△魏语娴刷饭卡
+
+VO（卡机提示音）：余额不足
+
+【闪出】
+
+场1-3 医院 日 内
+人物：魏语娴 医生
+
+△跳转回现在
+
+魏语娴 os：那天如果不是去食堂，我也不会推开那扇门...
+
+（第1集完）`,
+  },
+  rhythm: {
+    goldenRule: '3秒抓、10秒冲、30秒转、90秒环、结尾钩',
+    perEpisode: {
+      open_0_3s: '黄金3秒：直接冲突/强悬念/极致反差',
+      hook_3_10s: '10秒入戏：抛出核心冲突+人物关系+主角目标',
+      twist_30s: '30秒反转：第一次情绪高潮（压→爆→压→爆）',
+      middle_50_80s: '中段50-80秒：每15-20秒一个小冲突/爽点/悬念',
+      ending_10s: '结尾10秒：强钩子（悬念/危机/反转）',
+    },
+    fullSeries: {
+      ep1_5: '极速建世界+立人设+抛主线+3集小爆',
+      ep6_30: '三集一小爆、五集一大爆，爽点与虐点交替',
+      ep31_60: '终极冲突+连环反转+最大爽点',
+      ep61_90: '矛盾解决+剧情收尾+再次提速',
+      ep91_100: '大结局+彩蛋+伏笔+续集钩子',
+    },
+  },
+  paywall: {
+    formula: '卡点 = 高潮时刻 + 悬念/未完成 + 强烈情绪',
+    types: [
+      { key: 'identity_reveal', name: '身份揭秘型', example: '"其实，你的亲生父亲是..."（戛然而止）' },
+      { key: 'life_death', name: '生死悬念型', example: '女主遇险，画面定格黑屏' },
+      { key: 'emotion_reverse', name: '情感逆转型', example: '"我爱的人，从来不是你。"' },
+      { key: 'truth_reverse', name: '真相反转型', example: '"那晚的人，不是他。"' },
+    ],
+    placement: '每10集一个强力卡点，卡点位置通常在该段的第8-10集',
+  },
+  dialogue: {
+    maxLinesPerSpeech: 2,
+    rules: [
+      '单行台词优先，不超过2行',
+      '口语化，符合人物身份',
+      '有潜台词，不说废话',
+      '每句≤10字，说完就切',
+      '多用短句、反问、命令句，少陈述句',
+    ],
+    badExample: '傅祁白：徐溺，我知道你现在心里一定很难受，但是我希望你能够理解我，我和她之间真的只是一场误会，我发誓我对你的感情是真的，你一定要相信我。',
+    goodExample: `傅祁白：徐溺，我和她只是误会，我是真心爱你的。
+徐溺：（冷笑）误会？我亲眼看见的也是误会？`,
+  },
+  visualWriting: {
+    rules: [
+      '每个场景都能想象出具体镜头',
+      '人物动作具体可执行（演员能演）',
+      '场景描述有视觉细节',
+      '能用画面展示的，不用台词说',
+      '多用动作、表情，少用抽象描述',
+    ],
+    badExample: '△徐溺很生气',
+    goodExample: '△徐溺攥紧拳头，指甲陷入掌心，眼眶通红\n△徐溺猛地转身，摔门而出',
+  },
+  qualityChecklist: [
+    '每集≥500字，推荐600-800字',
+    '开篇3集有爆点',
+    '每集至少1个冲突/爽点',
+    '台词≤2行',
+    '有台词人设≤20个',
+    '每10集有一个强力卡点',
+    '主要角色前10集全部登场',
+    '核心矛盾前5集建立',
+    '避免连续3个静态对话场景',
+  ],
+  hitGenres: [
+    { key: 'revenge', name: '复仇打脸', tags: ['真假千金', '渣男被虐', '逆袭翻盘'], heat: 5 },
+    { key: 'sweet_pet', name: '甜宠霸总', tags: ['契约婚姻', '先婚后爱', '独宠'], heat: 5 },
+    { key: 'rebirth', name: '重生逆袭', tags: ['重生复仇', '前世记忆', '改命'], heat: 4 },
+    { key: 'time_travel', name: '穿越古言', tags: ['穿书', '宫斗', '种田'], heat: 4 },
+    { key: 'urban_fantasy', name: '都市玄幻', tags: ['赘婿', '神医', '战神归来'], heat: 4 },
+    { key: 'suspense', name: '悬疑推理', tags: ['缉凶', '密室', '反转'], heat: 3 },
+  ],
+  openingHooks: [
+    { type: 'extreme_crisis', name: '极致绝境', template: '断头台铡刀落下前3秒/丧尸破门倒计时/炸弹引爆前', example: '断头台铡刀落下前3秒，我突然想起——我穿成了被灭门的废柴嫡女' },
+    { type: 'witness_betrayal', name: '亲眼撞见', template: '撞见出轨/撞见阴谋/撞见真面目', example: '推开包厢门的那一刻，我看见未婚夫正搂着我同父异母的姐姐' },
+    { type: 'identity_shock', name: '身份震撼', template: 'DNA报告/亲子鉴定/遗书曝光', example: '管家递来一份DNA报告："小姐，您才是顾家真正的千金"' },
+    { type: 'death_rebirth', name: '死亡重生', template: '前世惨死+重生到关键节点', example: '我被推进火海的那一刻，再睁眼——回到了被他求婚的那天' },
+    { type: 'absurd_contrast', name: '荒诞反差', template: '上一秒天堂下一秒地狱', example: '婚礼进行到交换戒指，新郎却转身单膝跪向了伴娘' },
+  ],
 };

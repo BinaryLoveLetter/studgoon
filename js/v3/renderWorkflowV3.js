@@ -1,10 +1,13 @@
 import { html, render } from 'htm/preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
-import { getCurrentProject, getState, addAsset, updateAsset } from '../state.js';
+import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } from '../state.js';
+import { saveData } from '../data.js';
+import { getApiStatus, getApiConfig, getProviderInfo, saveApiConfig } from '../api.js';
+import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus } from '../llm.js';
 import { V3PipelineEngine } from './V3PipelineEngine.js';
-import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, createHitDramaEpisodePlan, getStepsForGenre } from './schema.js';
+import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, createHitDramaEpisodePlan, getStepsForGenre, HONGGUO_SCRIPT_STANDARD } from './schema.js';
 import {
   V3WorkflowNav,
   GenreSelector,
@@ -290,10 +293,113 @@ function V3WorkflowApp() {
   }, [runStep]);
 
   const handleCharacterConfirm = useCallback(() => {
+    if (characterData.value?.characters?.length) {
+      const proj = getCurrentProject();
+      if (proj) {
+        for (const char of characterData.value.characters) {
+          if (char._refImageUrl && char.name) {
+            const existing = proj.characters.find(c => c.name === char.name);
+            if (existing) {
+              if (!existing.referenceImages.includes(char._refImageUrl)) {
+                existing.referenceImages.push(char._refImageUrl);
+              }
+              if (char.appearance && !existing.appearance) {
+                existing.appearance = char.appearance;
+              }
+            } else {
+              const newChar = addCharacter({
+                name: char.name,
+                role: char.role,
+                desc: `${char.arc?.innerDesire || ''} ${char.arc?.fatalFlaw || ''}`,
+                appearance: char.appearance || '',
+                clothing: { daily: char.clothing || '' },
+                referenceImages: char._refImageUrl ? [char._refImageUrl] : [],
+              });
+            }
+          }
+        }
+        saveData();
+      }
+    }
     setCompletedSteps(prev => new Set([...prev, 'characterArc']));
     setCurrentStep('sceneWorkshop');
     runStep('sceneWorkshop');
   }, [runStep]);
+
+  const handleGenerateCharRefImage = useCallback(async (charIdx) => {
+    const chars = [...(characterData.value?.characters || [])];
+    const char = chars[charIdx];
+    if (!char) return;
+
+    const { getApiConfig } = await import('../api.js');
+    const config = getApiConfig();
+    const hasKey = !!(config.runninghubApiKey || config.customApiKey);
+    if (!hasKey) {
+      const { showToast } = await import('../utils.js');
+      showToast('请先配置图像生成 API Key', false);
+      return;
+    }
+
+    chars[charIdx] = { ...char, _refImageLoading: true };
+    characterData.value = { ...characterData.value, characters: chars };
+
+    try {
+      const { submitAndPoll, downloadImage } = await import('../api.js');
+      const { buildCharacterPrompt } = await import('../llm.js');
+
+      const fakeChar = { name: char.name, appearance: char.appearance, clothing: { daily: char.clothing }, bible: null, consistencyAnchors: [], lockedSeed: null, visualLocked: false };
+      const prompt = buildCharacterPrompt(fakeChar);
+
+      const { IMAGE_TEMPLATES } = await import('../providers/image.js');
+      const templateId = selectedCharTemplate.value || 'standing_portrait';
+      const template = IMAGE_TEMPLATES.character.find(t => t.id === templateId) || IMAGE_TEMPLATES.character[0];
+      const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
+      const finalNeg = template.negSuffix || '';
+
+      const submitOptions = { size: template.size || '768x1024', neg: finalNeg };
+
+      if (config.runninghubApiKey) {
+        const modelId = config.imageModel;
+        if (modelId) {
+          const { getProviderInfo } = await import('../api.js');
+          const rhProvider = getProviderInfo('runninghub');
+          const modelInfo = rhProvider?.models?.find(m => m.id === modelId);
+          if (modelInfo) {
+            if (modelInfo.type === 'ai-app' && modelInfo.webappId) {
+              submitOptions.webappId = modelInfo.webappId;
+              submitOptions.promptNodeId = '1';
+              submitOptions.promptFieldName = 'prompt';
+            }
+            submitOptions.model = modelId;
+          }
+        } else {
+          const scannedModels = config.scannedModels || [];
+          const imageModels = scannedModels.filter(m => m.type === 'image');
+          if (imageModels.length > 0) {
+            const bestModel = imageModels.sort((a, b) => (b.useCount || 0) - (a.useCount || 0))[0];
+            submitOptions.webappId = bestModel.id;
+            submitOptions.promptNodeId = '1';
+            submitOptions.promptFieldName = 'prompt';
+          }
+        }
+      }
+
+      const result = await submitAndPoll(finalPrompt, submitOptions);
+      const imgUrl = result.images?.[0]?.url || result.images?.[0];
+      if (!imgUrl) throw new Error('未获取到图片');
+
+      const dataUrl = await downloadImage(imgUrl);
+      const updatedChars = [...(characterData.value?.characters || [])];
+      updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageUrl: dataUrl, _refImageLoading: false };
+      characterData.value = { ...characterData.value, characters: updatedChars };
+    } catch (err) {
+      const updatedChars = [...(characterData.value?.characters || [])];
+      updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageLoading: false };
+      characterData.value = { ...characterData.value, characters: updatedChars };
+      const { showToast } = await import('../utils.js');
+      showToast(err.message || '参考图生成失败', false);
+    }
+  }, []);
 
   const handleSceneConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'sceneWorkshop']));
@@ -325,26 +431,35 @@ function V3WorkflowApp() {
     if (characterData?.characters) {
       for (const char of characterData.characters) {
         const existing = proj.characters?.find(c => c.name === char.name);
-        const charAsset = {
-          name: char.name,
+        const charUpdates = {
           role: char.role || '角色',
+          desc: char.arc?.fatalFlaw || '',
           appearance: char.basicInfo?.appearance || '',
-          clothing_daily: char.basicInfo?.clothing || '',
-          personality: char.arc?.fatalFlaw || '',
-          color_primary: '#8b5cf6',
-          color_secondary: '#6366f1',
-          color_accent: '#a78bfa',
-          visual_focus: char.arc?.voice?.speechPattern || '',
-          consistency_anchor: char.name,
-          ai_prompt: `${char.basicInfo?.appearance || ''}, ${char.basicInfo?.clothing || ''}`,
-          character_tag: char.name,
-          arc_type: char.arc?.type || 'growth',
-          voice: char.arc?.voice || {},
+          clothing: { daily: char.basicInfo?.clothing || '', key: '', alt: [] },
+          tags: [char.name],
+          aiPrompt: `${char.basicInfo?.appearance || ''}, ${char.basicInfo?.clothing || ''}`,
+          bible: {
+            name: char.name,
+            role: char.role || '角色',
+            appearance: char.basicInfo?.appearance || '',
+            personality: char.arc?.fatalFlaw || '',
+            clothingDaily: char.basicInfo?.clothing || '',
+            colorPrimary: '#8b5cf6',
+            colorSecondary: '#6366f1',
+            colorAccent: '#a78bfa',
+            visualFocus: char.arc?.voice?.speechPattern || '',
+            consistencyAnchor: char.name,
+            speechStyle: char.arc?.voice?.speechPattern || '',
+            coreDesire: char.arc?.innerDesire || '',
+            fatalWeakness: char.arc?.fatalFlaw || '',
+            arcDirection: char.arc?.type || 'growth',
+            aiPrompt: `${char.basicInfo?.appearance || ''}, ${char.basicInfo?.clothing || ''}`,
+          },
         };
         if (existing) {
-          updateAsset('characters', existing.id, charAsset);
+          updateCharacter(existing.id, charUpdates);
         } else {
-          addAsset('characters', charAsset);
+          addCharacter({ name: char.name, ...charUpdates });
         }
       }
     }
@@ -758,12 +873,73 @@ function V3WorkflowApp() {
     </div>
   `;
 
-  const renderCharacterStep = () => html`
+  const [selectedCharTemplate, setSelectedCharTemplate] = useState('standing_portrait');
+
+  const renderCharacterStep = () => {
+    const apiConfig = getApiConfig();
+    const currentProviderId = apiConfig.provider || 'runninghub';
+    const providerInfo = getProviderInfo(currentProviderId);
+    const currentModels = providerInfo?.models || [];
+    const currentModelId = apiConfig.imageModel || providerInfo?.defaultModel || '';
+    const selModel = currentModels.find(m => m.id === currentModelId);
+
+    const handleModelChange = useCallback((e) => {
+      const modelId = e.target.value;
+      saveApiConfig({ imageModel: modelId });
+    }, []);
+
+    let modelSelectorHtml = null;
+    if (currentModels.length > 0) {
+      let modelOpts = [];
+      if (currentProviderId === 'runninghub') {
+        const groups = {};
+        currentModels.forEach(m => {
+          const g = m.group || '其他';
+          if (!groups[g]) groups[g] = [];
+          groups[g].push(m);
+        });
+        modelOpts = Object.entries(groups).flatMap(([g, ms]) =>
+          ms.map(m => html`<option value=${m.id} selected=${currentModelId === m.id}>${m.name}</option>`)
+        );
+      } else {
+        modelOpts = currentModels.map(m =>
+          html`<option value=${m.id} selected=${currentModelId === m.id}>${m.name} — ${m.desc}</option>`
+        );
+      }
+      modelSelectorHtml = html`
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-bg-900/60 border border-line/30">
+          <span class="text-xs text-gray-400 whitespace-nowrap">🤖 生图模型</span>
+          <select class="flex-1 px-3 py-2 rounded-lg bg-bg-700 border border-line text-xs text-gray-200 focus:border-accent/50 focus:outline-none transition cursor-pointer" onChange=${handleModelChange}>
+            ${modelOpts}
+          </select>
+          ${selModel ? html`<span class="text-[11px] text-gray-500 whitespace-nowrap max-w-[200px] truncate" title=${selModel.desc}>${selModel.desc}</span>` : null}
+        </div>
+      `;
+    }
+
+    const templateSelectorHtml = html`
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs text-gray-400">📐 模板</span>
+        ${IMAGE_TEMPLATES.character.map(t => html`
+          <button
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition border cursor-pointer ${selectedCharTemplate.value === t.id ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-bg-800 border-line/30 text-gray-400 hover:border-accent/30 hover:text-gray-200'}"
+            title=${t.desc}
+            onClick=${() => setSelectedCharTemplate(t.id)}
+          >${t.name}</button>
+        `)}
+      </div>
+    `;
+
+    return html`
     <div class="space-y-6">
       <div>
         <h3 class="text-lg font-bold text-gray-100 mb-1">👤 人物弧光</h3>
         <p class="text-xs text-gray-500">每个角色的深度弧光、声音定义和关键道具</p>
       </div>
+
+      ${modelSelectorHtml}
+
+      ${templateSelectorHtml}
 
       ${loading ? html`
         <div class="flex flex-col items-center py-12">
@@ -775,14 +951,36 @@ function V3WorkflowApp() {
           ${characterData.characters.map((char, i) => html`
             <div key=${i} class="p-4 rounded-xl bg-bg-800 border border-line">
               <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-lg">
-                  ${char.role === '主角' ? '⭐' : char.role === '对手' ? '😈' : '🤝'}
+                <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-lg overflow-hidden">
+                  ${char._refImageUrl ? html`<img src=${char._refImageUrl} class="w-full h-full object-cover" />` : (char.role === 'protagonist' ? '⭐' : char.role === 'antagonist' ? '😈' : '🤝')}
                 </div>
-                <div>
+                <div class="flex-1">
                   <h4 class="text-sm font-bold text-gray-200">${char.name}</h4>
-                  <span class="text-[10px] text-gray-500">${char.role} · ${char.arc?.type || '?'}型弧光</span>
+                  <span class="text-[10px] text-gray-500">${{ protagonist: '主角', antagonist: '对手', ally: '盟友', mentor: '导师', trickster: '捣蛋鬼' }[char.role] || char.role} · ${char.arc?.type || '?'}型弧光</span>
                 </div>
+                <button
+                  class="px-3 py-1.5 rounded-lg text-[10px] bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white transition"
+                  onClick=${() => handleGenerateCharRefImage(i)}
+                  disabled=${char._refImageLoading}
+                >
+                  ${char._refImageLoading ? '⏳ 生成中…' : char._refImageUrl ? '🔄 重新生成' : '🎨 生成参考图'}
+                </button>
               </div>
+
+              ${char._refImageUrl ? html`
+                <div class="mb-3 rounded-xl overflow-hidden border border-line/40 bg-bg-900/50">
+                  <img src=${char._refImageUrl} class="w-full max-h-64 object-cover" alt=${char.name} />
+                  <div class="px-2 py-1 text-[10px] text-gray-500 bg-bg-900/80">✓ ${char.name} 参考图已生成，将自动同步到资产库</div>
+                </div>
+              ` : null}
+
+              ${char.appearance ? html`
+                <div class="p-2 rounded-lg bg-bg-900/50 border border-line/30 mb-2">
+                  <div class="text-[10px] text-gray-500 mb-0.5">👤 外貌（生图用）</div>
+                  <div class="text-[11px] text-gray-400">${char.appearance}</div>
+                  ${char.clothing ? html`<div class="text-[10px] text-gray-500 mt-0.5">👗 ${char.clothing}</div>` : null}
+                </div>
+              ` : null}
 
               <div class="grid grid-cols-2 gap-2 text-[11px] mb-3">
                 <div>
@@ -856,6 +1054,7 @@ function V3WorkflowApp() {
       />
     </div>
   `;
+  };
 
   const renderSceneStep = () => html`
     <div class="space-y-6">
@@ -875,38 +1074,52 @@ function V3WorkflowApp() {
             <div key=${i} class="p-4 rounded-xl bg-bg-800 border border-line">
               <div class="flex items-center justify-between mb-2">
                 <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded bg-accent/10 text-accent text-[10px] font-bold">场景 ${scene.order || i + 1}</span>
+                  <span class="px-2 py-0.5 rounded bg-accent/10 text-accent text-[10px] font-bold">场${scene.order || i + 1}-${(i % 8) + 1}</span>
                   <span class="text-sm font-medium text-gray-200">${scene.title || '未命名'}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] text-gray-500">${scene.interiorExterior || '?'}景</span>
-                  <span class="text-[10px] text-gray-600">·</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded ${scene.interiorExterior === '内' ? 'bg-blue-500/10 text-blue-400' : 'bg-emerald-500/10 text-emerald-400'}">${scene.interiorExterior || '?'}景</span>
                   <span class="text-[10px] text-gray-500">${scene.timeOfDay || '?'}</span>
                   <span class="text-[10px] text-gray-600">·</span>
                   <span class="text-[10px] text-gray-500">${scene.location || '?'}</span>
                 </div>
               </div>
 
-              ${scene.action ? html`
-                <p class="text-xs text-gray-300 leading-relaxed mb-2 italic">${scene.action}</p>
-              ` : null}
+              <div class="bg-bg-900/60 rounded-lg p-3 mb-2 font-mono text-xs leading-relaxed">
+                ${scene.action ? html`<div class="text-gray-400"><span class="text-gray-600">△</span> ${scene.action}</div>` : null}
 
-              ${scene.dialogue?.length ? html`
-                <div class="space-y-1 mb-2 pl-3 border-l-2 border-accent/20">
-                  ${scene.dialogue.map((d, j) => html`
-                    <div key=${j} class="text-[11px]">
-                      <span class="font-medium text-accent">${d.character}:</span>
-                      <span class="text-gray-300 ml-1">${d.line}</span>
-                      ${d.direction ? html`<span class="text-gray-500 ml-1">(${d.direction})</span>` : null}
-                    </div>
-                  `)}
-                </div>
-              ` : null}
+                ${scene.dialogue?.length ? html`
+                  <div class="mt-1.5 space-y-0.5">
+                    ${scene.dialogue.map((d, j) => {
+                      const isOS = d.direction?.includes('os') || d.direction?.includes('内心') || d.direction?.includes('独白');
+                      const isVO = d.direction?.includes('VO') || d.direction?.includes('画外音') || d.direction?.includes('旁白');
+                      return html`
+                        <div key=${j} class=${isOS ? 'text-purple-400/70 italic' : isVO ? 'text-cyan-400/70 italic' : 'text-gray-300'}>
+                          <span class=${isOS ? 'text-purple-500' : isVO ? 'text-cyan-500' : 'text-accent font-medium'}>${d.character}${isOS ? ' os' : isVO ? ' VO' : ''}：</span>
+                          ${d.line}
+                          ${d.direction && !isOS && !isVO ? html`<span class="text-gray-600 ml-1">（${d.direction}）</span>` : null}
+                        </div>
+                      `;
+                    })}
+                  </div>
+                ` : null}
+
+                ${scene.narration ? html`
+                  <div class="mt-1.5 text-cyan-400/60 italic">
+                    <span class="text-cyan-500">旁白 VO：</span>${scene.narration}
+                  </div>
+                ` : null}
+
+                ${scene.transition && scene.transition !== 'hard_cut' ? html`
+                  <div class="mt-1.5 text-[10px] text-amber-400/50">【${scene.transition}】</div>
+                ` : null}
+              </div>
 
               <div class="flex items-center gap-3 text-[10px] text-gray-500">
-                <span>情绪: ${scene.emotionTone || '?'} (${scene.emotionIntensity || '?'}/10)</span>
-                ${scene.soundCue ? html`<span>音效: ${scene.soundCue}</span>` : null}
-                ${scene.durationEstimate ? html`<span>时长: ${scene.durationEstimate}s</span>` : null}
+                <span class="px-1.5 py-0.5 rounded ${scene.emotionIntensity >= 8 ? 'bg-rose-500/10 text-rose-400' : scene.emotionIntensity >= 5 ? 'bg-amber-500/10 text-amber-400' : 'bg-blue-500/10 text-blue-400'}">情绪: ${scene.emotionTone || '?'} ${scene.emotionIntensity || '?'}/10</span>
+                ${scene.soundCue ? html`<span>🔊 ${scene.soundCue}</span>` : null}
+                ${scene.durationEstimate ? html`<span>⏱ ${scene.durationEstimate}s</span>` : null}
+                ${scene.characters?.length ? html`<span>👤 ${scene.characters.join('、')}</span>` : null}
               </div>
             </div>
           `)}
@@ -989,6 +1202,51 @@ function V3WorkflowApp() {
               </div>
             </div>
           ` : null}
+
+          ${reviewData.improvements?.length ? html`
+            <div>
+              <h4 class="text-xs font-semibold text-amber-400 mb-2">🔧 改进建议</h4>
+              <div class="space-y-2">
+                ${reviewData.improvements.map((imp, i) => html`
+                  <div key=${i} class="p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-[9px] px-1.5 py-0.5 rounded ${imp.priority === 'high' ? 'bg-rose-500/20 text-rose-400' : 'bg-amber-500/20 text-amber-400'}">${imp.priority || 'mid'}</span>
+                      <span class="text-[11px] text-amber-300">${imp.target || ''}</span>
+                    </div>
+                    <div class="text-[10px] text-gray-400">当前: ${imp.current || ''}</div>
+                    <div class="text-[10px] text-emerald-400/70">建议: ${imp.suggested || ''}</div>
+                  </div>
+                `)}
+              </div>
+            </div>
+          ` : null}
+
+          <div>
+            <h4 class="text-xs font-semibold text-purple-400 mb-2">📋 红果质量检查清单</h4>
+            <div class="space-y-1">
+              ${HONGGUO_SCRIPT_STANDARD.qualityChecklist.map((item, i) => {
+                const dimMatch = (reviewData.dimensions || []).find(d => {
+                  const itemLower = item.toLowerCase();
+                  const nameLower = d.name.toLowerCase();
+                  return (itemLower.includes('钩子') && nameLower.includes('钩子')) ||
+                         (itemLower.includes('卡点') && nameLower.includes('卡点')) ||
+                         (itemLower.includes('台词') && nameLower.includes('对白')) ||
+                         (itemLower.includes('节奏') && nameLower.includes('节奏')) ||
+                         (itemLower.includes('爆点') && nameLower.includes('商业')) ||
+                         (itemLower.includes('冲突') && nameLower.includes('结构')) ||
+                         (itemLower.includes('动作') && nameLower.includes('对白'));
+                });
+                const score = dimMatch?.score;
+                return html`
+                  <div key=${i} class="flex items-center gap-2 text-[10px] py-1 px-2 rounded ${score >= 7 ? 'bg-emerald-500/5' : score >= 5 ? 'bg-amber-500/5' : score != null ? 'bg-rose-500/5' : 'bg-bg-800/30'}">
+                    <span class=${score >= 7 ? 'text-emerald-400' : score >= 5 ? 'text-amber-400' : score != null ? 'text-rose-400' : 'text-gray-600'}>${score >= 7 ? '✓' : score >= 5 ? '△' : score != null ? '✗' : '○'}</span>
+                    <span class="text-gray-400 flex-1">${item}</span>
+                    ${score != null ? html`<span class="text-gray-500">${score}/10</span>` : null}
+                  </div>
+                `;
+              })}
+            </div>
+          </div>
         </div>
       ` : null}
 
@@ -1163,6 +1421,7 @@ function V3WorkflowApp() {
 export function renderWorkflowV3View() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
+  if (!container) return;
   if (!proj) {
     container.innerHTML = '<div class="text-center text-rose-400/50 py-12">🩸 请先选择项目</div>';
     return;
