@@ -6,6 +6,7 @@ import { renderStoryboardView } from './renderStoryboards.js';
 import { renderTemplateView } from './renderTemplates.js';
 import { renderSeriesView } from './renderSeries.js';
 import { renderWorkflowView } from './renderWorkflow.js';
+import { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
 import { renderModal } from './renderModal.js';
 import { renderComicView } from '../comic/comicEditor.js';
 
@@ -306,7 +307,7 @@ export function renderAll() {
     else if (view === 'comic') renderComicView();
     else if (view === 'templates') renderTemplateView();
     else if (view === 'series') renderSeriesView();
-    else if (view === 'workflow') renderWorkflowView();
+    else if (view === 'workflow') renderWorkflowV3View();
     else if (view === 'compose') renderWorkflowView();
   }
 
@@ -317,7 +318,7 @@ export function renderAll() {
 
 const STEP_MAP = {
   assets: { num: 1, icon: '🎨', title: '角色素材', hint: '设计角色外貌、上传参考图、管理提示词', next: 'workflow' },
-  workflow: { num: 2, icon: '⚡', title: 'AI 创作', hint: 'AI自动生成剧本、分镜、画面，也可手动编辑', next: 'compose', prev: 'assets' },
+  workflow: { num: 2, icon: '⚡', title: 'AI 剧本工坊', hint: 'V3.0专业编剧流程：概念→破题→大纲→角色→场景→自审→终本', next: 'compose', prev: 'assets' },
   compose: { num: 3, icon: '🎥', title: '导出成片', hint: '配音、转场、合成视频、导出', prev: 'workflow' },
   scripts: { num: 2, icon: '📝', title: '写剧本', hint: '编写或AI生成对话剧本（AI创作子步骤）', next: 'storyboards', prev: 'assets' },
   storyboards: { num: 2, icon: '🎬', title: '拆分镜', hint: '把剧本拆成逐镜头画面（AI创作子步骤）', next: 'comic', prev: 'scripts' },

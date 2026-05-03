@@ -5,6 +5,7 @@ export { renderStoryboardView } from './renderStoryboards.js';
 export { renderTemplateView } from './renderTemplates.js';
 export { renderSeriesView } from './renderSeries.js';
 export { renderWorkflowView } from './renderWorkflow.js';
+export { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
 export { renderModal } from './renderModal.js';
 export { renderAuditPanel } from './renderAudit.js';
 export { renderComicView } from '../comic/comicEditor.js';

@@ -1,0 +1,980 @@
+import { html, render } from 'htm/preact';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
+import { getCurrentProject, getState } from '../state.js';
+import { escapeHtml } from '../utils.js';
+import { getLlmStatus } from '../llm.js';
+import { V3PipelineEngine } from './V3PipelineEngine.js';
+import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, getStepsForGenre } from './schema.js';
+import {
+  V3WorkflowNav,
+  GenreSelector,
+  StructureSelector,
+  BreakdownOptions,
+  StyleSelector,
+  LightReviewPanel,
+  ProgressOverview,
+} from './V3WorkflowUI.js';
+import { BreakdownAgent } from './BreakdownAgent.js';
+import { WorldbuildingAgent } from './WorldbuildingAgent.js';
+import { CharacterArcAgent } from './CharacterArcAgent.js';
+import { OutlineAgent, SceneWorkshopAgent } from './OutlineSceneAgents.js';
+import { ReviewAgent, ReadThroughAgent, FinalizeAgent } from './ReviewReadFinalizeAgents.js';
+
+const $ = sel => document.querySelector(sel);
+
+let _pipeline = null;
+let _agents = null;
+
+function getAgents() {
+  if (!_agents) {
+    _agents = {
+      breakdown: new BreakdownAgent(),
+      worldbuilding: new WorldbuildingAgent(),
+      characterArc: new CharacterArcAgent(),
+      outline: new OutlineAgent(),
+      sceneWorkshop: new SceneWorkshopAgent(),
+      review: new ReviewAgent(),
+      readThrough: new ReadThroughAgent(),
+      finalize: new FinalizeAgent(),
+    };
+  }
+  return _agents;
+}
+
+function getPipeline() {
+  if (!_pipeline) {
+    const agents = getAgents();
+    _pipeline = new V3PipelineEngine({
+      autoSave: true,
+      lightReview: true,
+      agentMap: {
+        breakdown: agents.breakdown,
+        worldbuilding: agents.worldbuilding,
+        characterArc: agents.characterArc,
+        outline: agents.outline,
+        sceneWorkshop: agents.sceneWorkshop,
+        review: agents.review,
+        readThrough: agents.readThrough,
+        finalize: agents.finalize,
+      },
+    });
+  }
+  return _pipeline;
+}
+
+function V3WorkflowApp() {
+  const [currentStep, setCurrentStep] = useState('concept');
+  const [completedSteps, setCompletedSteps] = useState(new Set());
+  const [genreType, setGenreType] = useState(null);
+  const [concept, setConcept] = useState('');
+  const [style, setStyle] = useState(createStyleDefinition());
+  const [structure, setStructure] = useState(null);
+  const [breakdownData, setBreakdownData] = useState(null);
+  const [selectedBreakdownIdx, setSelectedBreakdownIdx] = useState(-1);
+  const [outlineData, setOutlineData] = useState(null);
+  const [worldData, setWorldData] = useState(null);
+  const [characterData, setCharacterData] = useState(null);
+  const [sceneData, setSceneData] = useState(null);
+  const [reviewData, setReviewData] = useState(null);
+  const [readThroughData, setReadThroughData] = useState(null);
+  const [finalData, setFinalData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingMsg, setLoadingMsg] = useState('');
+  const [lightReview, setLightReview] = useState(null);
+  const [error, setError] = useState(null);
+
+  const pipelineRef = useRef(null);
+
+  useEffect(() => {
+    const pipeline = getPipeline();
+    pipelineRef.current = pipeline;
+
+    const onStepCompleted = ({ step }) => {
+      setCompletedSteps(prev => new Set([...prev, step.key]));
+    };
+
+    const onLightReview = ({ reviewResult }) => {
+      setLightReview(reviewResult);
+    };
+
+    const onStepError = ({ error: err }) => {
+      setError(err.message);
+      setLoading(false);
+    };
+
+    pipeline.on('stepCompleted', onStepCompleted);
+    pipeline.on('lightReview', onLightReview);
+    pipeline.on('stepError', onStepError);
+
+    return () => {
+      pipeline.off('stepCompleted', onStepCompleted);
+      pipeline.off('lightReview', onLightReview);
+      pipeline.off('stepError', onStepError);
+    };
+  }, []);
+
+  const runStep = useCallback(async (stepKey, agentInput = {}) => {
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+
+    setLoading(true);
+    setError(null);
+    setLightReview(null);
+    setLoadingMsg(V3_STEP_CONFIG.find(s => s.key === stepKey)?.label || stepKey);
+
+    try {
+      const result = await pipeline.executeStep(stepKey, agentInput);
+
+      switch (stepKey) {
+        case 'breakdown':
+          setBreakdownData(result);
+          break;
+        case 'outline':
+          setOutlineData(result);
+          break;
+        case 'worldbuilding':
+          setWorldData(result);
+          break;
+        case 'characterArc':
+          setCharacterData(result);
+          break;
+        case 'sceneWorkshop':
+          setSceneData(result);
+          break;
+        case 'review':
+          setReviewData(result);
+          break;
+        case 'readThrough':
+          setReadThroughData(result);
+          break;
+        case 'finalize':
+          setFinalData(result);
+          break;
+      }
+
+      return result;
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+    }
+  }, []);
+
+  const handleConceptSubmit = useCallback(() => {
+    if (!concept.trim()) return;
+    if (!genreType) return;
+
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+
+    pipeline.init({ genreType });
+    pipeline.setStepData('concept', { text: concept.trim() });
+
+    setCompletedSteps(prev => new Set([...prev, 'concept']));
+    setCurrentStep('breakdown');
+
+    runStep('breakdown', { concept: concept.trim(), genreType });
+  }, [concept, genreType, runStep]);
+
+  const handleBreakdownSelect = useCallback((idx) => {
+    setSelectedBreakdownIdx(idx);
+    const selected = breakdownData?.proposals?.[idx];
+    if (selected) {
+      pipelineRef.current?.setStepData('breakdownOption', selected);
+    }
+  }, [breakdownData]);
+
+  const handleBreakdownConfirm = useCallback(() => {
+    if (selectedBreakdownIdx < 0 || !breakdownData?.proposals?.[selectedBreakdownIdx]) return;
+    setCurrentStep('style');
+  }, [selectedBreakdownIdx, breakdownData]);
+
+  const handleStyleConfirm = useCallback(() => {
+    pipelineRef.current?.setStepData('style', style);
+    setCompletedSteps(prev => new Set([...prev, 'style']));
+    setCurrentStep('structure');
+  }, [style]);
+
+  const handleStructureConfirm = useCallback(() => {
+    pipelineRef.current?.setStepData('structure', structure);
+    setCompletedSteps(prev => new Set([...prev, 'structure']));
+    setCurrentStep('outline');
+    runStep('outline');
+  }, [structure, runStep]);
+
+  const handleOutlineConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'outline']));
+    setCurrentStep('worldbuilding');
+    runStep('worldbuilding');
+  }, [runStep]);
+
+  const handleWorldConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'worldbuilding']));
+    setCurrentStep('characterArc');
+    runStep('characterArc');
+  }, [runStep]);
+
+  const handleCharacterConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'characterArc']));
+    setCurrentStep('sceneWorkshop');
+    runStep('sceneWorkshop');
+  }, [runStep]);
+
+  const handleSceneConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'sceneWorkshop']));
+    setCurrentStep('review');
+    runStep('review');
+  }, [runStep]);
+
+  const handleReviewConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'review']));
+    setCurrentStep('readThrough');
+    runStep('readThrough');
+  }, [runStep]);
+
+  const handleReadThroughConfirm = useCallback(() => {
+    setCompletedSteps(prev => new Set([...prev, 'readThrough']));
+    setCurrentStep('finalize');
+    runStep('finalize');
+  }, [runStep]);
+
+  const handleVariant = useCallback(async (idx) => {
+    if (!breakdownData?.proposals?.[idx]) return;
+    setLoading(true);
+    setLoadingMsg('生成变体');
+    try {
+      const agents = getAgents();
+      const variant = await agents.breakdown.generateVariant(breakdownData.proposals[idx], 'darker');
+      setBreakdownData(prev => ({
+        ...prev,
+        proposals: [...prev.proposals, variant],
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+    }
+  }, [breakdownData]);
+
+  const handleMix = useCallback(async () => {
+    if (!breakdownData?.proposals?.length) return;
+    setLoading(true);
+    setLoadingMsg('混合方案');
+    try {
+      const agents = getAgents();
+      const selections = breakdownData.proposals.slice(0, 2).map((p, i) => ({
+        from: p.label,
+        element: p.title,
+      }));
+      const mixed = await agents.breakdown.mixOptions(selections);
+      setBreakdownData(prev => ({
+        ...prev,
+        proposals: [...prev.proposals, mixed],
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+    }
+  }, [breakdownData]);
+
+  const steps = useMemo(() => getStepsForGenre(genreType), [genreType]);
+
+  const llmStatus = getLlmStatus();
+
+  const renderStepContent = () => {
+    switch (currentStep) {
+      case 'concept':
+        return renderConceptStep();
+      case 'breakdown':
+        return renderBreakdownStep();
+      case 'style':
+        return renderStyleStep();
+      case 'structure':
+        return renderStructureStep();
+      case 'outline':
+        return renderOutlineStep();
+      case 'worldbuilding':
+        return renderWorldStep();
+      case 'characterArc':
+        return renderCharacterStep();
+      case 'sceneWorkshop':
+        return renderSceneStep();
+      case 'review':
+        return renderReviewStep();
+      case 'readThrough':
+        return renderReadThroughStep();
+      case 'finalize':
+        return renderFinalStep();
+      default:
+        return html`<div class="text-center text-gray-500 py-12">未知步骤</div>`;
+    }
+  };
+
+  const renderConceptStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">💡 输入你的创意概念</h3>
+        <p class="text-xs text-gray-500 mb-4">用一句话描述你想创作的故事，AI 将从零开始帮你构建完整剧本</p>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-semibold text-gray-300 mb-2">📂 选择类型</h4>
+        <${GenreSelector} selected=${genreType} onSelect=${setGenreType} />
+      </div>
+
+      <div>
+        <h4 class="text-xs font-semibold text-gray-300 mb-2">✍️ 创意描述</h4>
+        <textarea
+          rows="4"
+          class="w-full bg-bg-900 border border-line rounded-xl px-4 py-3 text-sm text-gray-200 focus:outline-none focus:border-accent resize-none leading-relaxed"
+          placeholder="例如：一个被变异体感染的女生还有十二个小时就会失去自我，医院不是救赎而是囚笼..."
+          value=${concept}
+          onInput=${(e) => setConcept(e.target.value)}
+        ></textarea>
+        <div class="flex items-center justify-between mt-2">
+          <span class="text-[10px] text-gray-600">${concept.length} 字</span>
+          <div class="flex gap-1.5">
+            ${['都市甜宠', '悬疑推理', '末日生存', '古风仙侠'].map(hint => html`
+              <button
+                key=${hint}
+                class="px-2 py-1 rounded-lg bg-bg-700 hover:bg-bg-600 text-[10px] text-gray-400 transition"
+                onClick=${() => setConcept(hint)}
+              >${hint}</button>
+            `)}
+          </div>
+        </div>
+      </div>
+
+      <button
+        class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20 disabled:opacity-40 disabled:cursor-not-allowed"
+        disabled=${!concept.trim() || !genreType || loading}
+        onClick=${handleConceptSubmit}
+      >
+        ${loading ? html`<span class="animate-pulse">🤖 AI 正在破题…</span>` : '🚀 开始创作'}
+      </button>
+    </div>
+  `;
+
+  const renderBreakdownStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🎭 破题 — 选择故事方向</h3>
+        <p class="text-xs text-gray-500">AI 为你生成了3个截然不同的故事方向，选择最打动你的那个</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在破题…</span>
+        </div>
+      ` : html`
+        <${BreakdownOptions}
+          proposals=${breakdownData?.proposals || []}
+          selectedIdx=${selectedBreakdownIdx}
+          onSelect=${handleBreakdownSelect}
+          onVariant=${handleVariant}
+          onMix=${handleMix}
+        />
+      `}
+
+      ${selectedBreakdownIdx >= 0 ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleBreakdownConfirm}
+        >
+          ✓ 确认选择，进入风格定义 →
+        </button>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderStyleStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🎨 风格定义</h3>
+        <p class="text-xs text-gray-500">定义视觉和文字风格，AI 将据此生成统一风格的内容</p>
+      </div>
+
+      <${StyleSelector} style=${style} onChange=${setStyle} />
+
+      <button
+        class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+        onClick=${handleStyleConfirm}
+      >
+        ✓ 确认风格，选择结构 →
+      </button>
+    </div>
+  `;
+
+  const renderStructureStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🏗️ 结构选型</h3>
+        <p class="text-xs text-gray-500">选择故事结构模板，大纲将严格遵循此结构的节拍表</p>
+      </div>
+
+      <${StructureSelector} selected=${structure} onSelect=${setStructure} genreType=${genreType} />
+
+      ${structure ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleStructureConfirm}
+          disabled=${loading}
+        >
+          ${loading ? html`<span class="animate-pulse">🤖 AI 正在生成大纲…</span>` : '✓ 确认结构，生成大纲 →'}
+        </button>
+      ` : null}
+    </div>
+  `;
+
+  const renderOutlineStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">📝 剧本大纲</h3>
+        <p class="text-xs text-gray-500">基于结构模板生成的完整大纲，每个节点对应一个节拍</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在创作大纲…</span>
+        </div>
+      ` : outlineData ? html`
+        <div class="space-y-3">
+          <div class="p-4 rounded-xl bg-bg-800 border border-line">
+            <h4 class="text-sm font-bold text-accent mb-1">${outlineData.title || '未命名'}</h4>
+            <p class="text-xs text-gray-400">${outlineData.logline || ''}</p>
+          </div>
+
+          <div class="space-y-2">
+            ${(outlineData.mainPlot || []).map((beat, i) => html`
+              <div key=${i} class="p-3 rounded-xl bg-bg-800/60 border border-line/50">
+                <div class="flex items-center gap-2 mb-1.5">
+                  <span class="px-2 py-0.5 rounded bg-accent/10 text-accent text-[10px] font-bold">${beat.beatName || `拍${i + 1}`}</span>
+                  <span class="text-[10px] text-gray-600">情绪: ${beat.emotionValue ?? '?'}</span>
+                </div>
+                <p class="text-xs text-gray-300 leading-relaxed">${beat.content || ''}</p>
+                ${beat.keyEvent ? html`<p class="text-[10px] text-gray-500 mt-1">🔑 ${beat.keyEvent}</p>` : null}
+              </div>
+            `)}
+          </div>
+
+          ${outlineData.subplots?.length ? html`
+            <div class="mt-4">
+              <h4 class="text-xs font-semibold text-gray-400 mb-2">副线</h4>
+              ${outlineData.subplots.map((sub, i) => html`
+                <div key=${i} class="p-2.5 rounded-lg bg-bg-900/50 border border-line/30 mb-2">
+                  <span class="text-xs font-medium text-purple-400">${sub.name}</span>
+                  <p class="text-[11px] text-gray-500 mt-0.5">${sub.description || ''}</p>
+                </div>
+              `)}
+            </div>
+          ` : null}
+        </div>
+      ` : null}
+
+      ${outlineData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleOutlineConfirm}
+        >
+          ✓ 确认大纲，构建世界观 →
+        </button>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderWorldStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🌍 前史与世界观</h3>
+        <p class="text-xs text-gray-500">构建故事发生前的历史和世界规则，这些信息将自然散落在剧本中</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在构建世界观…</span>
+        </div>
+      ` : worldData ? html`
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-bg-800 border border-line">
+              <div class="text-[10px] text-gray-500 mb-1">时间线</div>
+              <div class="text-xs text-gray-300">${worldData.timeline || '未定义'}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-bg-800 border border-line">
+              <div class="text-[10px] text-gray-500 mb-1">地理</div>
+              <div class="text-xs text-gray-300">${worldData.geography || '未定义'}</div>
+            </div>
+          </div>
+
+          ${worldData.keyRules?.length ? html`
+            <div class="p-3 rounded-xl bg-bg-800/60 border border-line/50">
+              <div class="text-[10px] text-gray-500 mb-2">世界规则</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${worldData.keyRules.map((rule, i) => html`
+                  <span key=${i} class="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-[10px]">${rule}</span>
+                `)}
+              </div>
+            </div>
+          ` : null}
+
+          ${worldData.backstoryEvents?.length ? html`
+            <div>
+              <div class="text-[10px] text-gray-500 mb-2">前史事件</div>
+              <div class="space-y-2">
+                ${worldData.backstoryEvents.map((evt, i) => html`
+                  <div key=${i} class="p-2.5 rounded-lg bg-bg-900/50 border border-line/30">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-[10px] text-gray-600">${evt.year || evt.period || `事件${i + 1}`}</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400">${evt.description || evt.event || ''}</p>
+                  </div>
+                `)}
+              </div>
+            </div>
+          ` : null}
+        </div>
+      ` : null}
+
+      ${worldData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleWorldConfirm}
+        >
+          ✓ 确认世界观，设计角色弧光 →
+        </button>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderCharacterStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">👤 人物弧光</h3>
+        <p class="text-xs text-gray-500">每个角色的深度弧光、声音定义和关键道具</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在设计角色弧光…</span>
+        </div>
+      ` : characterData?.characters?.length ? html`
+        <div class="space-y-4">
+          ${characterData.characters.map((char, i) => html`
+            <div key=${i} class="p-4 rounded-xl bg-bg-800 border border-line">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-lg">
+                  ${char.role === '主角' ? '⭐' : char.role === '对手' ? '😈' : '🤝'}
+                </div>
+                <div>
+                  <h4 class="text-sm font-bold text-gray-200">${char.name}</h4>
+                  <span class="text-[10px] text-gray-500">${char.role} · ${char.arc?.type || '?'}型弧光</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-[11px] mb-3">
+                <div>
+                  <span class="text-gray-500">内在欲望:</span>
+                  <span class="text-gray-300 ml-1">${char.arc?.innerDesire || '-'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-500">外在目标:</span>
+                  <span class="text-gray-300 ml-1">${char.arc?.outerGoal || '-'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-500">致命缺陷:</span>
+                  <span class="text-rose-400 ml-1">${char.arc?.fatalFlaw || '-'}</span>
+                </div>
+                <div>
+                  <span class="text-gray-500">幽灵创伤:</span>
+                  <span class="text-purple-400 ml-1">${char.arc?.ghostWound || '-'}</span>
+                </div>
+              </div>
+
+              ${char.arc?.voice ? html`
+                <div class="p-2 rounded-lg bg-bg-900/50 border border-line/30 mb-2">
+                  <div class="text-[10px] text-gray-500 mb-1">声音定义</div>
+                  <div class="text-[11px] text-gray-400">
+                    ${char.arc.voice.speechPattern || '未定义'}
+                    ${char.arc.voice.catchphrase ? html`<span class="text-amber-400 ml-2">口头禅: "${char.arc.voice.catchphrase}"</span>` : null}
+                  </div>
+                </div>
+              ` : null}
+
+              ${char.arc?.controlPoints?.length ? html`
+                <div class="mt-2">
+                  <svg viewBox="0 0 100 40" class="w-full h-8">
+                    <polyline
+                      points=${char.arc.controlPoints.map((p, j) =>
+                        `${p.position},${40 - (p.emotionValue / 100) * 36}`
+                      ).join(' ')}
+                      fill="none"
+                      stroke="var(--accent)"
+                      stroke-width="2"
+                    />
+                    ${char.arc.controlPoints.map((p, j) => html`
+                      <circle
+                        key=${j}
+                        cx=${p.position}
+                        cy=${40 - (p.emotionValue / 100) * 36}
+                        r="3"
+                        fill="var(--accent)"
+                      />
+                    `)}
+                  </svg>
+                </div>
+              ` : null}
+            </div>
+          `)}
+        </div>
+      ` : null}
+
+      ${characterData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleCharacterConfirm}
+        >
+          ✓ 确认角色，进入场景工坊 →
+        </button>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderSceneStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🎬 场景工坊</h3>
+        <p class="text-xs text-gray-500">大纲拆解为具体场景，每个场景包含动作、对白和情绪标注</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在拆解场景…</span>
+        </div>
+      ` : sceneData?.scenes?.length ? html`
+        <div class="space-y-3">
+          ${sceneData.scenes.map((scene, i) => html`
+            <div key=${i} class="p-4 rounded-xl bg-bg-800 border border-line">
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-accent/10 text-accent text-[10px] font-bold">场景 ${scene.order || i + 1}</span>
+                  <span class="text-sm font-medium text-gray-200">${scene.title || '未命名'}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] text-gray-500">${scene.interiorExterior || '?'}景</span>
+                  <span class="text-[10px] text-gray-600">·</span>
+                  <span class="text-[10px] text-gray-500">${scene.timeOfDay || '?'}</span>
+                  <span class="text-[10px] text-gray-600">·</span>
+                  <span class="text-[10px] text-gray-500">${scene.location || '?'}</span>
+                </div>
+              </div>
+
+              ${scene.action ? html`
+                <p class="text-xs text-gray-300 leading-relaxed mb-2 italic">${scene.action}</p>
+              ` : null}
+
+              ${scene.dialogue?.length ? html`
+                <div class="space-y-1 mb-2 pl-3 border-l-2 border-accent/20">
+                  ${scene.dialogue.map((d, j) => html`
+                    <div key=${j} class="text-[11px]">
+                      <span class="font-medium text-accent">${d.character}:</span>
+                      <span class="text-gray-300 ml-1">${d.line}</span>
+                      ${d.direction ? html`<span class="text-gray-500 ml-1">(${d.direction})</span>` : null}
+                    </div>
+                  `)}
+                </div>
+              ` : null}
+
+              <div class="flex items-center gap-3 text-[10px] text-gray-500">
+                <span>情绪: ${scene.emotionTone || '?'} (${scene.emotionIntensity || '?'}/10)</span>
+                ${scene.soundCue ? html`<span>音效: ${scene.soundCue}</span>` : null}
+                ${scene.durationEstimate ? html`<span>时长: ${scene.durationEstimate}s</span>` : null}
+              </div>
+            </div>
+          `)}
+        </div>
+      ` : null}
+
+      ${sceneData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleSceneConfirm}
+        >
+          ✓ 确认场景，进入全面自审 →
+        </button>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderReviewStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🏥 全面自审</h3>
+        <p class="text-xs text-gray-500">剧本医生对剧本进行全面审查，找出结构性问题和逻辑漏洞</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 剧本医生正在审查…</span>
+        </div>
+      ` : reviewData ? html`
+        <div class="space-y-4">
+          <div class="p-4 rounded-xl bg-bg-800 border border-line text-center">
+            <div class="text-3xl font-bold ${reviewData.overallScore >= 7 ? 'text-emerald-400' : reviewData.overallScore >= 5 ? 'text-amber-400' : 'text-rose-400'}">
+              ${reviewData.overallScore?.toFixed(1) || '?'}
+            </div>
+            <div class="text-xs text-gray-500 mt-1">综合评分</div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            ${(reviewData.dimensions || []).map((dim, i) => html`
+              <div key=${i} class="p-2.5 rounded-lg bg-bg-800/60 border border-line/50">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] text-gray-400">${dim.name}</span>
+                  <span class="text-xs font-bold ${dim.score >= 7 ? 'text-emerald-400' : dim.score >= 5 ? 'text-amber-400' : 'text-rose-400'}">${dim.score}</span>
+                </div>
+                <div class="h-1.5 bg-bg-900 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full ${dim.score >= 7 ? 'bg-emerald-500' : dim.score >= 5 ? 'bg-amber-500' : 'bg-rose-500'}" style="width:${dim.score * 10}%"></div>
+                </div>
+                <p class="text-[10px] text-gray-500 mt-1">${dim.comment || ''}</p>
+              </div>
+            `)}
+          </div>
+
+          ${reviewData.criticalIssues?.length ? html`
+            <div>
+              <h4 class="text-xs font-semibold text-rose-400 mb-2">🔴 关键问题</h4>
+              <div class="space-y-2">
+                ${reviewData.criticalIssues.map((issue, i) => html`
+                  <div key=${i} class="p-2.5 rounded-lg bg-rose-500/5 border border-rose-500/20">
+                    <div class="text-[11px] text-rose-300">${issue.issue || issue.message || ''}</div>
+                    ${issue.suggestion ? html`<div class="text-[10px] text-gray-500 mt-1">💡 ${issue.suggestion}</div>` : null}
+                  </div>
+                `)}
+              </div>
+            </div>
+          ` : null}
+
+          ${reviewData.highlights?.length ? html`
+            <div>
+              <h4 class="text-xs font-semibold text-emerald-400 mb-2">✨ 亮点</h4>
+              <div class="space-y-1">
+                ${reviewData.highlights.map((h, i) => html`
+                  <div key=${i} class="text-[11px] text-emerald-300/80">· ${h}</div>
+                `)}
+              </div>
+            </div>
+          ` : null}
+        </div>
+      ` : null}
+
+      ${reviewData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleReviewConfirm}
+        >
+          ✓ 确认自审，进入通读体验 →
+        </button>
+      ` : null}
+    </div>
+  `;
+
+  const renderReadThroughStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">📖 通读体验</h3>
+        <p class="text-xs text-gray-500">像观众一样体验你的剧本，感受节奏和情绪流动</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在编排通读脚本…</span>
+        </div>
+      ` : readThroughData ? html`
+        <div class="space-y-4">
+          <div class="p-3 rounded-xl bg-accent/5 border border-accent/20">
+            <div class="flex items-center gap-2 text-xs text-accent">
+              <span>⏱️ 预估总时长: ${readThroughData.totalDuration || '未知'}</span>
+            </div>
+            ${readThroughData.pacingNotes ? html`
+              <p class="text-[11px] text-gray-400 mt-1">${readThroughData.pacingNotes}</p>
+            ` : null}
+          </div>
+
+          <div class="p-4 rounded-xl bg-bg-900 border border-line max-h-96 overflow-y-auto">
+            <pre class="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap font-sans">${readThroughData.readThroughScript || ''}</pre>
+          </div>
+
+          ${readThroughData.emotionalPeaks?.length ? html`
+            <div>
+              <h4 class="text-xs font-semibold text-gray-400 mb-2">情绪高峰</h4>
+              <div class="flex flex-wrap gap-2">
+                ${readThroughData.emotionalPeaks.map((peak, i) => html`
+                  <span key=${i} class="px-2 py-1 rounded-lg bg-rose-500/10 text-rose-400 text-[10px]">
+                    场景${peak.sceneIndex}: ${peak.note} (${peak.intensity}/10)
+                  </span>
+                `)}
+              </div>
+            </div>
+          ` : null}
+        </div>
+      ` : null}
+
+      ${readThroughData && !loading ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${handleReadThroughConfirm}
+        >
+          ✓ 确认通读，生成剧本终本 →
+        </button>
+      ` : null}
+    </div>
+  `;
+
+  const renderFinalStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">📋 剧本终本</h3>
+        <p class="text-xs text-gray-500">所有创作成果已整合为最终剧本文档</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 AI 正在整合终本…</span>
+        </div>
+      ` : finalData ? html`
+        <div class="space-y-4">
+          <div class="p-4 rounded-xl bg-bg-800 border border-accent/30">
+            <h4 class="text-base font-bold text-accent mb-2">${finalData.title || '未命名'}</h4>
+            <div class="grid grid-cols-3 gap-2 text-[11px] text-gray-400">
+              <div>类型: ${finalData.metadata?.genre || '?'}</div>
+              <div>结构: ${finalData.metadata?.structure || '?'}</div>
+              <div>场景: ${finalData.metadata?.totalScenes || '?'}</div>
+            </div>
+          </div>
+
+          ${finalData.summary ? html`
+            <div class="p-3 rounded-xl bg-bg-800/60 border border-line/50">
+              <div class="text-[10px] text-gray-500 mb-1">创作摘要</div>
+              <p class="text-xs text-gray-300">${finalData.summary.logline || finalData.summary.concept || ''}</p>
+              ${finalData.summary.theme ? html`<p class="text-[11px] text-purple-400 mt-1">主题: ${finalData.summary.theme}</p>` : null}
+            </div>
+          ` : null}
+
+          <div class="p-4 rounded-xl bg-bg-900 border border-line max-h-96 overflow-y-auto">
+            <pre class="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap font-sans">${finalData.script || ''}</pre>
+          </div>
+
+          <div class="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-center">
+            <div class="text-2xl mb-2">🎉</div>
+            <h4 class="text-sm font-bold text-emerald-400">剧本终本完成！</h4>
+            <p class="text-xs text-gray-400 mt-1">你可以回到资产库提取角色和场景，或进入分镜制作阶段</p>
+          </div>
+        </div>
+      ` : null}
+    </div>
+  `;
+
+  return html`
+    <div class="max-w-4xl mx-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-xl font-bold gradient-text">V3.0 剧本工坊</h2>
+          <p class="text-xs text-gray-500 mt-0.5">从概念到终本，10步专业编剧流程</p>
+        </div>
+        <div class="flex items-center gap-2">
+          ${!llmStatus.isReady ? html`
+            <span class="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-[10px]">⚠️ AI未配置</span>
+          ` : html`
+            <span class="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 text-[10px]">${llmStatus.providerIcon} ${llmStatus.providerName}</span>
+          `}
+        </div>
+      </div>
+
+      <${V3WorkflowNav}
+        currentStepKey=${currentStep}
+        completedSteps=${completedSteps}
+        onStepClick=${(key) => { if (completedSteps.has(key) || key === currentStep) setCurrentStep(key); }}
+        genreType=${genreType}
+      />
+
+      ${error ? html`
+        <div class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-rose-400">❌ ${error}</span>
+            <button class="text-rose-400/60 hover:text-rose-400 text-xs" onClick=${() => setError(null)}>✕</button>
+          </div>
+        </div>
+      ` : null}
+
+      ${loading && loadingMsg ? html`
+        <div class="mb-4 p-3 rounded-xl bg-accent/10 border border-accent/30">
+          <div class="flex items-center gap-2">
+            <div class="w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
+            <span class="text-xs text-accent animate-pulse">${loadingMsg}…</span>
+          </div>
+        </div>
+      ` : null}
+
+      <div class="rain-overlay">
+        ${renderStepContent()}
+      </div>
+
+      <div class="mt-6">
+        <${ProgressOverview} pipeline=${pipelineRef.current} />
+      </div>
+    </div>
+  `;
+}
+
+export function renderWorkflowV3View() {
+  const proj = getCurrentProject();
+  const container = $('#mainContent');
+  if (!proj) {
+    container.innerHTML = '<div class="text-center text-rose-400/50 py-12">🩸 请先选择项目</div>';
+    return;
+  }
+
+  const mountPoint = document.createElement('div');
+  mountPoint.id = 'v3WorkflowMount';
+  container.innerHTML = '';
+  container.appendChild(mountPoint);
+
+  render(html`<${V3WorkflowApp} />`, mountPoint);
+}
