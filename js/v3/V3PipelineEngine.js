@@ -20,7 +20,7 @@ export class V3PipelineEngine extends EventEmitter {
     const { genreType } = projectConfig;
     const steps = V3_STEP_CONFIG.filter(step => {
       if (step.conditional && step.condition) {
-        return genreType === step.condition;
+        return Array.isArray(step.condition) ? step.condition.includes(genreType) : genreType === step.condition;
       }
       return true;
     });
@@ -411,6 +411,11 @@ export class V3PipelineEngine extends EventEmitter {
       data: JSON.parse(JSON.stringify(this.context)),
     };
     this._snapshots.set(`${stepKey}_${Date.now()}`, snapshot);
+    if (this._snapshots.size > 20) {
+      const oldest = Array.from(this._snapshots.entries())
+        .sort((a, b) => a[1].timestamp - b[1].timestamp)[0];
+      if (oldest) this._snapshots.delete(oldest[0]);
+    }
     this.emit('snapshotSaved', { stepKey, snapshotCount: this._snapshots.size });
   }
 

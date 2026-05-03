@@ -118,17 +118,17 @@ function handleBtnToggleSidebar(e, target) {
   const opened = sb.classList.contains('ml-0');
   if (opened) {
     sb.classList.remove('ml-0');
-    sb.classList.add('-ml-64');
+    sb.classList.add('-ml-72');
     $('#sidebarMask').classList.add('hidden');
   } else {
     sb.classList.add('ml-0');
-    sb.classList.remove('-ml-64');
+    sb.classList.remove('-ml-72');
     $('#sidebarMask').classList.remove('hidden');
   }
 }
 
 function handleSidebarMask(e, target) {
-  $('#sidebar').classList.add('-ml-64');
+  $('#sidebar').classList.add('-ml-72');
   $('#sidebar').classList.remove('ml-0');
   $('#sidebarMask').classList.add('hidden');
 }

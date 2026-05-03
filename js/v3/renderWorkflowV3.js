@@ -1,6 +1,6 @@
 import { html, render } from 'htm/preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
-import { getCurrentProject, getState } from '../state.js';
+import { getCurrentProject, getState, addAsset, updateAsset } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus } from '../llm.js';
 import { V3PipelineEngine } from './V3PipelineEngine.js';
@@ -88,10 +88,60 @@ function V3WorkflowApp() {
   const [error, setError] = useState(null);
 
   const pipelineRef = useRef(null);
+  const autoSaveTimer = useRef(null);
+
+  const allState = useMemo(() => ({
+    currentStep, genreType, concept, style, structure, hitSubgenre,
+    episodePlan, breakdownData, selectedBreakdownIdx, outlineData,
+    worldData, characterData, sceneData, reviewData, readThroughData, finalData,
+  }), [currentStep, genreType, concept, style, structure, hitSubgenre,
+    episodePlan, breakdownData, selectedBreakdownIdx, outlineData,
+    worldData, characterData, sceneData, reviewData, readThroughData, finalData]);
+
+  useEffect(() => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(() => {
+      try {
+        const saveData = {
+          ...allState,
+          completedSteps: [...completedSteps],
+          savedAt: Date.now(),
+        };
+        localStorage.setItem('studgoon_v3_state', JSON.stringify(saveData));
+      } catch (e) { /* ignore quota errors */ }
+    }, 1000);
+    return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
+  }, [allState, completedSteps]);
 
   useEffect(() => {
     const pipeline = getPipeline();
     pipelineRef.current = pipeline;
+
+    try {
+      const saved = localStorage.getItem('studgoon_v3_state');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data.savedAt && Date.now() - data.savedAt < 86400000) {
+          if (data.currentStep) setCurrentStep(data.currentStep);
+          if (data.genreType) setGenreType(data.genreType);
+          if (data.concept) setConcept(data.concept);
+          if (data.style) setStyle(data.style);
+          if (data.structure) setStructure(data.structure);
+          if (data.hitSubgenre) setHitSubgenre(data.hitSubgenre);
+          if (data.episodePlan) setEpisodePlan(data.episodePlan);
+          if (data.breakdownData) setBreakdownData(data.breakdownData);
+          if (data.selectedBreakdownIdx >= 0) setSelectedBreakdownIdx(data.selectedBreakdownIdx);
+          if (data.outlineData) setOutlineData(data.outlineData);
+          if (data.worldData) setWorldData(data.worldData);
+          if (data.characterData) setCharacterData(data.characterData);
+          if (data.sceneData) setSceneData(data.sceneData);
+          if (data.reviewData) setReviewData(data.reviewData);
+          if (data.readThroughData) setReadThroughData(data.readThroughData);
+          if (data.finalData) setFinalData(data.finalData);
+          if (data.completedSteps?.length) setCompletedSteps(new Set(data.completedSteps));
+        }
+      }
+    } catch (e) { /* ignore parse errors */ }
 
     const onStepCompleted = ({ step }) => {
       setCompletedSteps(prev => new Set([...prev, step.key]));
@@ -262,6 +312,87 @@ function V3WorkflowApp() {
     setCurrentStep('finalize');
     runStep('finalize');
   }, [runStep]);
+
+  const handleExportToProject = useCallback(() => {
+    const proj = getCurrentProject();
+    if (!proj) return;
+
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+
+    const ctx = pipeline.context;
+
+    if (characterData?.characters) {
+      for (const char of characterData.characters) {
+        const existing = proj.characters?.find(c => c.name === char.name);
+        const charAsset = {
+          name: char.name,
+          role: char.role || '角色',
+          appearance: char.basicInfo?.appearance || '',
+          clothing_daily: char.basicInfo?.clothing || '',
+          personality: char.arc?.fatalFlaw || '',
+          color_primary: '#8b5cf6',
+          color_secondary: '#6366f1',
+          color_accent: '#a78bfa',
+          visual_focus: char.arc?.voice?.speechPattern || '',
+          consistency_anchor: char.name,
+          ai_prompt: `${char.basicInfo?.appearance || ''}, ${char.basicInfo?.clothing || ''}`,
+          character_tag: char.name,
+          arc_type: char.arc?.type || 'growth',
+          voice: char.arc?.voice || {},
+        };
+        if (existing) {
+          updateAsset('characters', existing.id, charAsset);
+        } else {
+          addAsset('characters', charAsset);
+        }
+      }
+    }
+
+    if (sceneData?.scenes) {
+      const scriptScenes = sceneData.scenes.map((s, i) => ({
+        id: `v3_scene_${i}`,
+        location: s.location || '未命名',
+        time: s.timeOfDay || '日',
+        description: s.action || '',
+        characters: s.characters || [],
+        dialogues: (s.dialogue || []).map(d => ({
+          character: d.character,
+          line: d.line,
+          direction: d.direction || '',
+        })),
+        notes: `${s.emotionTone || ''} (${s.emotionIntensity || '?'}/10)${s.soundCue ? ' | 音效:' + s.soundCue : ''}`,
+        episodeNumber: s.episodeNumber,
+        volumeName: s.volumeName,
+      }));
+
+      if (!proj.scripts) proj.scripts = [];
+      proj.scripts.push({
+        id: `v3_script_${Date.now()}`,
+        title: finalData?.title || breakdownData?.proposals?.[selectedBreakdownIdx]?.title || 'V3剧本',
+        scenes: scriptScenes,
+        genre: genreType || '',
+        createdAt: Date.now(),
+      });
+    }
+
+    if (worldData) {
+      if (!proj.worldbuilding) proj.worldbuilding = {};
+      proj.worldbuilding = {
+        timeline: worldData.timeline || '',
+        geography: worldData.geography || '',
+        keyRules: worldData.keyRules || [],
+        backstoryEvents: worldData.backstoryEvents || [],
+      };
+    }
+
+    try {
+      localStorage.setItem('studgoon_v3_state', '');
+    } catch (e) { /* ignore */ }
+
+    setError(null);
+    alert('✅ 已导出到项目！你可以在"资产"和"分镜"中查看。');
+  }, [characterData, sceneData, worldData, finalData, breakdownData, selectedBreakdownIdx, genreType]);
 
   const handleVariant = useCallback(async (idx) => {
     if (!breakdownData?.proposals?.[idx]) return;
@@ -965,6 +1096,13 @@ function V3WorkflowApp() {
             <h4 class="text-sm font-bold text-emerald-400">剧本终本完成！</h4>
             <p class="text-xs text-gray-400 mt-1">你可以回到资产库提取角色和场景，或进入分镜制作阶段</p>
           </div>
+
+          <button
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-semibold transition shadow-lg shadow-emerald-500/20 mt-3"
+            onClick=${handleExportToProject}
+          >
+            📦 导出到项目（资产库+分镜可用）
+          </button>
         </div>
       ` : null}
     </div>

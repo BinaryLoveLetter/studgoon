@@ -1,6 +1,8 @@
 const ENCRYPTION_PREFIX = 'enc_v1:';
 const OBFUSCATION_KEY = 'studgoon_obf_2024';
 
+const SECURITY_NOTICE = '注意：本地存储的API Key仅做了混淆处理（非真加密），请勿在公共设备上保存敏感密钥。';
+
 const SENSITIVE_KEY_PATTERNS = [
   /apikey/i,
   /api_key/i,
@@ -126,6 +128,7 @@ export async function decryptAsync(ciphertext) {
 }
 
 export function encryptConfigSync(config) {
+  console.warn(SEURITY_NOTICE);
   const encrypted = { ...config };
   for (const key of Object.keys(encrypted)) {
     if (isSensitiveKey(key) && encrypted[key] && !isEncrypted(encrypted[key])) {

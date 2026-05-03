@@ -25,7 +25,7 @@ export function showToast(msg, type = 'success') {
 
   const el = document.createElement('div');
   el.className = `px-4 py-2 rounded-lg text-white text-sm shadow-lg ${style.bg} toast-enter pointer-events-auto flex items-center gap-2 max-w-sm`;
-  el.innerHTML = `<span class="text-base leading-none">${style.icon}</span><span>${msg}</span>`;
+  el.innerHTML = `<span class="text-base leading-none">${style.icon}</span><span>${escapeHtml(String(msg))}</span>`;
   container.appendChild(el);
 
   setTimeout(() => {
