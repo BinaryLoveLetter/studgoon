@@ -557,3 +557,70 @@ export function getPipelineStatus() {
     hasFailed: status.failed > 0,
   };
 }
+
+export async function startFullPipeline(onProgress) {
+  const { PipelineEngine } = await import('./pipeline/PipelineEngine.js');
+  const { ConceptStage } = await import('./pipeline/stages/ConceptStage.js');
+  const { CharacterStage } = await import('./pipeline/stages/CharacterStage.js');
+  const { ScriptStage } = await import('./pipeline/stages/ScriptStage.js');
+  const { StoryboardStage } = await import('./pipeline/stages/StoryboardStage.js');
+  const { ImageStage } = await import('./pipeline/stages/ImageStage.js');
+
+  const proj = getCurrentProject();
+  if (!proj) {
+    onProgress?.('error', '请先选择项目', 0);
+    return null;
+  }
+
+  onProgress?.('step', '正在初始化 AI 创作流程...', 0);
+
+  const stages = [
+    new ConceptStage(),
+    new ScriptStage(),
+    new CharacterStage(),
+    new StoryboardStage(),
+    new ImageStage(),
+  ];
+
+  const engine = new PipelineEngine(stages, {
+    autoRetry: true,
+    maxRetries: 2,
+    skipOnError: false,
+    onProgress: (data) => {
+      onProgress?.(data.status, data.stage, data.percent, data);
+    },
+  });
+
+  window._activePipeline = engine;
+
+  engine.on('stageComplete', ({ stage, result }) => {
+    console.log(`[Pipeline] ✅ ${stage} completed`);
+  });
+
+  engine.on('complete', ({ results }) => {
+    console.log('[Pipeline] 🎉 All stages completed:', results);
+    onProgress?.('done', '全部创作完成！', 100);
+    delete window._activePipeline;
+  });
+
+  engine.on('error', ({ stage, error }) => {
+    console.error(`[Pipeline] ❌ Failed at ${stage}:`, error);
+    onProgress?.('error', `${stage} 阶段失败: ${error.message}`, null);
+    delete window._activePipeline;
+  });
+
+  try {
+    const results = await engine.run({
+      projectId: proj.id,
+      concept: proj.desc || '',
+      config: getState()?.projectConfig || {},
+    });
+
+    return results;
+  } catch (err) {
+    console.error('[Pipeline] Fatal error:', err);
+    onProgress?.('error', err.message, null);
+    delete window._activePipeline;
+    return null;
+  }
+}

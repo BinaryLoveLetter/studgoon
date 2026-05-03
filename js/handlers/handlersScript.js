@@ -69,9 +69,26 @@ export function handleDialogueDelete(e, target) {
 }
 
 export function handleCopyPanelPrompt(e, target) {
-  const prompt = target.dataset.panelPrompt;
-  if (prompt) {
-    copyText(prompt).then(() => showToast('分镜提示词已复制'));
+  const fullPrompt = target.dataset.panelFull;
+  const imagePrompt = target.dataset.panelImage;
+  const oldPrompt = target.dataset.panelPrompt;
+
+  if (fullPrompt) {
+    try {
+      const text = decodeURIComponent(fullPrompt);
+      copyText(text).then(() => showToast('✓ 专业级分镜 Prompt 已复制'));
+    } catch {
+      copyText(fullPrompt).then(() => showToast('✓ 专业级分镜 Prompt 已复制'));
+    }
+  } else if (imagePrompt) {
+    try {
+      const text = decodeURIComponent(imagePrompt);
+      copyText(text).then(() => showToast('✓ 图片生成 Prompt 已复制'));
+    } catch {
+      copyText(imagePrompt).then(() => showToast('✓ 图片生成 Prompt 已复制'));
+    }
+  } else if (oldPrompt) {
+    copyText(oldPrompt).then(() => showToast('分镜提示词已复制'));
   } else {
     showToast('该分镜暂无提示词', false);
   }

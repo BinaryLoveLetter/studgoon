@@ -1,158 +1,82 @@
-const ERROR_REPORT_KEY = 'studgoon_error_log';
-const MAX_ERROR_LOG = 50;
+const ERROR_LEVELS = { INFO: 'info', WARN: 'warn', ERROR: 'error', FATAL: 'fatal' };
 
-const ERROR_LEVELS = {
-  critical: 0,
-  error: 1,
-  warning: 2,
-  info: 3,
-};
-
-function loadErrorLog() {
-  try {
-    const raw = localStorage.getItem(ERROR_REPORT_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
+class ErrorHandler {
+  constructor() {
+    this.errors = [];
+    this.listeners = [];
+    this.maxHistory = 100;
   }
-}
 
-function saveErrorLog(log) {
-  try {
-    localStorage.setItem(ERROR_REPORT_KEY, JSON.stringify(log.slice(-MAX_ERROR_LOG)));
-  } catch {}
-}
-
-export function logError(level, message, context = {}) {
-  const entry = {
-    level,
-    message: String(message).slice(0, 500),
-    context: {
-      url: typeof location !== 'undefined' ? location.href : '',
+  handle(error, context = {}) {
+    const entry = {
+      id: `err_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      level: error.level || ERROR_LEVELS.ERROR,
+      code: error.code || 'UNKNOWN',
+      message: error.message || String(error),
+      source: error.source || 'unknown',
       timestamp: Date.now(),
-      ...context,
-    },
-  };
-  const log = loadErrorLog();
-  log.push(entry);
-  saveErrorLog(log);
+      context,
+      stack: error.stack || null,
+      recoverable: error.recoverable !== false,
+    };
 
-  if (level === 'critical' || level === 'error') {
-    console.error(`[Studgoon ${level.toUpperCase()}]`, message, context);
-  } else if (level === 'warning') {
-    console.warn(`[Studgoon WARNING]`, message, context);
+    this.errors.push(entry);
+    if (this.errors.length > this.maxHistory) {
+      this.errors = this.errors.slice(-this.maxHistory);
+    }
+
+    this.listeners.forEach(fn => {
+      try { fn(entry); } catch (e) {}
+    });
+
+    if (entry.level === ERROR_LEVELS.FATAL) {
+      console.error('[ErrorHandler] FATAL:', entry);
+    } else if (entry.level === ERROR_LEVELS.ERROR) {
+      console.error('[ErrorHandler]', entry.message);
+    }
+
+    return entry;
+  }
+
+  on_error(fn) {
+    this.listeners.push(fn);
+    return () => {
+      const idx = this.listeners.indexOf(fn);
+      if (idx !== -1) this.listeners.splice(idx, 1);
+    };
+  }
+
+  getRecent(count = 10) {
+    return this.errors.slice(-count);
+  }
+
+  getByLevel(level) {
+    return this.errors.filter(e => e.level === level);
+  }
+
+  clear() {
+    this.errors = [];
+  }
+
+  static create(source, code, message, recoverable = true, extra = {}) {
+    return { source, code, message, recoverable, ...extra };
   }
 }
 
-export function getErrorLog() {
-  return loadErrorLog();
-}
+export const errorHandler = new ErrorHandler();
 
-export function clearErrorLog() {
-  localStorage.removeItem(ERROR_REPORT_KEY);
-}
-
-function sanitizeMessage(msg) {
-  if (typeof msg !== 'string') msg = String(msg);
-  msg = msg.replace(/sk-[a-zA-Z0-9]{20,}/g, 'sk-***REDACTED***');
-  msg = msg.replace(/api[_-]?key[=:]\s*\S+/gi, 'apikey=***REDACTED***');
-  msg = msg.replace(/Bearer\s+\S+/gi, 'Bearer ***REDACTED***');
-  msg = msg.replace(/Token\s+\S+/gi, 'Token ***REDACTED***');
-  return msg;
+export function createError(source, code, message, recoverable = true) {
+  return ErrorHandler.create(source, code, message, recoverable);
 }
 
 export function setupGlobalErrorHandler() {
-  window.addEventListener('error', (event) => {
-    const msg = sanitizeMessage(event.message || 'Unknown error');
-    logError('error', msg, {
-      filename: event.filename,
-      lineno: event.lineno,
-      colno: event.colno,
-      type: 'runtime',
-    });
+  window.addEventListener('error', (e) => {
+    errorHandler.handle(createError('Global', 'UNCAUGHT_ERROR', e.message || 'Unknown error'));
   });
 
-  window.addEventListener('unhandledrejection', (event) => {
-    const reason = event.reason;
-    const msg = sanitizeMessage(reason?.message || String(reason));
-    logError('error', msg, {
-      type: 'unhandled_promise',
-      stack: reason?.stack ? sanitizeMessage(reason.stack).slice(0, 1000) : '',
-    });
+  window.addEventListener('unhandledrejection', (e) => {
+    errorHandler.handle(createError('Global', 'UNHANDLED_REJECTION', e.reason?.message || String(e.reason)));
   });
 }
 
-export function safeExecute(fn, fallback = null, context = '') {
-  try {
-    const result = fn();
-    if (result && typeof result.catch === 'function') {
-      return result.catch((err) => {
-        logError('error', sanitizeMessage(err.message || String(err)), {
-          context,
-          type: 'async_error',
-        });
-        return fallback;
-      });
-    }
-    return result;
-  } catch (err) {
-    logError('error', sanitizeMessage(err.message || String(err)), {
-      context,
-      type: 'sync_error',
-    });
-    return fallback;
-  }
-}
-
-export function createErrorBoundary(componentName) {
-  return function wrap(fn) {
-    return function wrapped(...args) {
-      try {
-        const result = fn.apply(this, args);
-        if (result && typeof result.catch === 'function') {
-          return result.catch((err) => {
-            logError('error', sanitizeMessage(err.message || String(err)), {
-              component: componentName,
-              type: 'component_async_error',
-            });
-            return null;
-          });
-        }
-        return result;
-      } catch (err) {
-        logError('error', sanitizeMessage(err.message || String(err)), {
-          component: componentName,
-          type: 'component_error',
-        });
-        return null;
-      }
-    };
-  };
-}
-
-const CONTENT_SECURITY = {
-  prohibitedPatterns: [
-    /<script\b[^>]*>/gi,
-    /javascript\s*:/gi,
-    /on\w+\s*=/gi,
-    /data\s*:\s*text\/html/gi,
-  ],
-};
-
-export function sanitizeHtml(input) {
-  if (typeof input !== 'string') return '';
-  let sanitized = input;
-  for (const pattern of CONTENT_SECURITY.prohibitedPatterns) {
-    sanitized = sanitized.replace(pattern, '');
-  }
-  return sanitized;
-}
-
-export function validateInput(input, maxLength = 10000) {
-  if (typeof input !== 'string') return { valid: false, reason: '输入必须是字符串' };
-  if (input.length > maxLength) return { valid: false, reason: `输入长度超过限制 (${maxLength})` };
-  for (const pattern of CONTENT_SECURITY.prohibitedPatterns) {
-    if (pattern.test(input)) return { valid: false, reason: '输入包含不安全内容' };
-  }
-  return { valid: true };
-}
+export { ERROR_LEVELS };

@@ -3,6 +3,7 @@ import { escapeHtml } from '../utils.js';
 import { $, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
 import { TimelineBar } from '../components/TimelineBar.js';
+import { formatPanelForDisplay, generateStoryboardPrompt, generateImagePrompt, estimateTokenCount } from '../ai/storyboardPrompt.js';
 
 let timelinePlaying = false;
 let timelineTimer = null;
@@ -101,33 +102,41 @@ export function renderStoryboardView() {
       } else {
         html += '<div class="sortable-panels grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" data-sb-id="' + sb.id + '">';
         sb.panels.forEach(panel => {
+          const info = formatPanelForDisplay(panel, panel.order - 1, proj) || {};
           const hasAssets = (panel.assetIds || []).length > 0;
-          const hasPrompt = !!panel.prompt;
+          const hasPrompt = !!panel.prompt || !!panel.visualDescription;
+          const typeBadge = panel.sceneType ? `<span class="text-[11px] px-1.5 py-0.5 rounded-lg ${info.typeColor || 'bg-bg-600 text-gray-400'}">${escapeHtml(info.typeLabel || panel.sceneType)}</span>` : '';
+          const mustShowBadge = info.hasMustShow ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">MS</span>' : '';
+          const cameraBadge = info.hasCamera ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">📷</span>' : '';
+          const audioBadge = info.hasAudio ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">🔊</span>' : '';
           html += `
-            <div class="glass rounded-lg p-3 border border-line hover:border-accent/40 transition cursor-pointer panel-card" data-sb-id="${sb.id}" data-panel-id="${panel.id}" draggable="true">
-              <div class="aspect-video rounded-md mb-2 flex items-center justify-center relative" style="background:linear-gradient(135deg, #1d222d, #11141b)">
-                ${hasAssets ? '<div class="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center"><svg width="8" height="8" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>' : ''}
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.3"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            <div class="glass rounded-xl p-3 border border-line hover:border-accent/40 transition cursor-pointer panel-card" data-sb-id="${sb.id}" data-panel-id="${panel.id}" draggable="true">
+              <div class="aspect-video rounded-lg mb-2.5 flex items-center justify-center relative overflow-hidden" style="background:linear-gradient(135deg, #1a1a2e, #0f0f1a)">
+                ${hasAssets ? '<div class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center"><svg width="8" height="8" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>' : ''}
+                ${panel.imageUrl ? `<img src="${escapeHtml(panel.imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />` : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.25"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
                 <div class="absolute bottom-1 left-1 flex gap-1">
-                  <span class="text-[11px] px-1 py-0.5 rounded bg-black/50 text-gray-300">${panel.duration || 3}s</span>
-                  ${panel.transition ? `<span class="text-[11px] px-1 py-0.5 rounded bg-black/50 text-gray-400">${escapeHtml(panel.transition)}</span>` : ''}
+                  <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-gray-200 font-medium">${info.durationDisplay || (panel.duration || 3) + 's'}</span>
+                  ${panel.transition ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-sm text-gray-400">${escapeHtml(panel.transition)}</span>` : ''}
                 </div>
                 <div class="absolute top-1 left-1 cursor-grab text-gray-500 hover:text-gray-300 drag-handle" title="拖拽排序">⠿</div>
               </div>
-              <div class="flex items-center gap-1 mb-1">
-                <span class="badge text-[11px] bg-accent/20 text-accent border-accent/30">#${panel.order}</span>
-                <span class="text-[11px] text-gray-400">${escapeHtml(panel.cameraAngle || '')}</span>
-                ${!hasPrompt ? '<span class="text-[11px] px-1 py-0.5 rounded bg-amber-500/20 text-amber-400 ml-auto">缺提示词</span>' : ''}
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="badge text-[11px] bg-accent/20 text-accent border-accent/30">#${info.index || panel.order}</span>
+                ${typeBadge}
+                ${mustShowBadge}
+                ${cameraBadge}
+                ${audioBadge}
+                <span class="ml-auto text-[11px] text-gray-600 font-mono">${info.tokenDisplay || ''}</span>
               </div>
-              <p class="text-xs text-gray-300 line-clamp-2">${escapeHtml(panel.description)}</p>
-              ${panel.prompt ? `<p class="text-[11px] text-gray-500 mt-1 line-clamp-2 font-mono">${escapeHtml(panel.prompt.slice(0, 80))}${panel.prompt.length > 80 ? '...' : ''}</p>` : ''}
+              <p class="text-xs text-gray-300 leading-relaxed line-clamp-2">${escapeHtml(info.description || panel.description)}</p>
+              ${(panel.mustShow || []).length > 0 ? `<div class="mt-1.5 flex flex-wrap gap-1">${(panel.mustShow || []).slice(0, 3).map(m => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400/70 border border-emerald-500/15">${escapeHtml(m.slice(0, 12))}</span>`).join('')}${(panel.mustShow || []).length > 3 ? `<span class="text-[10px] text-gray-600">+${(panel.mustShow || []).length - 3}</span>` : ''}</div>` : ''}
               <div class="flex items-center gap-1 mt-2">
                 ${(panel.characterIds || []).map(cid => {
                   const ch = proj.characters.find(c => c.id === cid);
-                  return ch ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-bg-600 text-gray-400">${escapeHtml(ch.name.slice(0, 2))}</span>` : '';
+                  return ch ? `<span class="text-[11px] px-1.5 py-0.5 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/15">@${escapeHtml(ch.name.slice(0, 4))}</span>` : '';
                 }).join('')}
-                <button class="btn-copy-panel-prompt ml-auto p-1 rounded hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-panel-prompt="${escapeHtml(panel.prompt || '')}" title="复制提示词">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <button class="btn-copy-panel-prompt ml-auto p-1.5 rounded-lg hover:bg-accent/20 text-gray-500 hover:text-accent transition" data-panel-full="${encodeURIComponent(generateStoryboardPrompt(panel, proj))}" data-panel-image="${encodeURIComponent(generateImagePrompt(panel, proj))}" title="复制专业级分镜 Prompt">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
               </div>
             </div>

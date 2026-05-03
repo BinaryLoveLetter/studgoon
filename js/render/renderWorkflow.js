@@ -1,10 +1,12 @@
 import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
-import { getPipelineStatus, oneClickPipeline } from '../automation.js';
+import { getPipelineStatus, oneClickPipeline, startFullPipeline } from '../automation.js';
 import { $ } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
 import { PipelinePanel, SubtitleExportPanel } from '../components/PipelinePanel.js';
+import { PipelineProgressBar, MiniPipelineIndicator } from '../components/PipelineProgressBar.js';
+import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
 import { exportSrtFile, exportVttFile, getComposeState } from '../compose.js';
 
 export function renderWorkflowView() {
@@ -81,19 +83,33 @@ export function renderWorkflowView() {
     ${navHtml}
     <div id="wfContent" class="rain-overlay">${contentHtml}</div>
     <div class="mt-6 space-y-4">
+      <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
       <div id="subtitleExportMount"></div>
     </div>
   `;
 
   setTimeout(() => {
+    const pipelineProgressMount = $('#pipelineProgressMount');
+    if (pipelineProgressMount) {
+      mountComponent(PipelineProgressBar, '#pipelineProgressMount', {
+        pipeline: window._activePipeline || null,
+        onStageComplete: (stage, result) => {
+          console.log(`[Pipeline] Stage ${stage} completed:`, result);
+        },
+        onError: (err) => {
+          console.error('[Pipeline] Error:', err);
+        },
+      });
+    }
+
     const pipelineMount = $('#pipelineMount');
     if (pipelineMount) {
       const pipelineStatus = getPipelineStatus();
       mountComponent(PipelinePanel, '#pipelineMount', {
         status: pipelineStatus,
         onStart: async () => {
-          await oneClickPipeline((step, msg, pct) => {
+          await startFullPipeline((status, stage, percent, data) => {
             renderWorkflowView();
           });
         },
@@ -112,6 +128,24 @@ export function renderWorkflowView() {
         onExportSrt: () => exportSrtFile(allPanels, durations),
         onExportVtt: () => exportVttFile(allPanels, durations),
       });
+    }
+
+    const consistencyCheckerMount = $('#consistencyCheckerMount');
+    if (consistencyCheckerMount) {
+      const proj = getCurrentProject();
+      const characters = proj?.characters || [];
+
+      if (characters.length >= 2) {
+        mountComponent(AppearanceConsistencyChecker, '#consistencyCheckerMount', {
+          characters,
+          onFix: (selectedChars, result) => {
+            console.log('[Consistency] Fix suggestion for:', selectedChars, result);
+          },
+          onApply: (template1, template2) => {
+            console.log('[Consistency] Apply best match:', template1, template2);
+          },
+        });
+      }
     }
   }, 100);
 }
@@ -447,6 +481,7 @@ function renderStep3Assets(proj, extractedAssets) {
     assetsHtml += `</div></div>`;
 
     assetsHtml += `
+      <div class="mt-4" id="consistencyCheckerMount"></div>
       <div class="mt-5 p-4 rounded-xl bg-amber-500/5 border border-amber-500/20">
         <div class="flex items-center gap-2 mb-2">
           <span class="text-amber-400">📋</span>
