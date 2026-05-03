@@ -10,18 +10,6 @@ const LLM_CONFIG_KEY = 'studgoon_llm_config';
 
 const _llmLimiter = new RateLimiter({ maxConcurrent: 3, minInterval: 500 });
 
-const WORKFLOWS = {};
-
-export function registerWorkflow(id, workflow) {
-  WORKFLOWS[id] = {
-    id,
-    name: workflow.name || id,
-    description: workflow.description || '',
-    steps: workflow.steps || [],
-    configDefaults: workflow.configDefaults || {},
-  };
-}
-
 export async function generateWithCritique(messages, contentType = 'script', options = {}) {
   const config = getCritiqueConfig();
   const maxRounds = options.maxCritiqueRounds ?? config.maxRounds;
@@ -90,78 +78,6 @@ export async function checkStyleConsistency(panels) {
     return { consistent: true, issues: [], fixes: [] };
   }
 }
-
-registerWorkflow('quick_short', {
-  name: '极速短片',
-  description: '概念→剧本→资产→分镜，一键生成完整短片',
-  configDefaults: { genre: '悬疑', duration: '60s', style: '暗黑电影感', mood: '紧张压抑', visualStyle: '赛博朋克', characterCount: 3 },
-  steps: [
-    {
-      key: 'logline', label: '🩸 优化概念', optional: false,
-      execute: async (ctx) => generateLogline(ctx.input, ctx.config),
-    },
-    {
-      key: 'script', label: '📝 创作剧本', optional: false,
-      execute: async (ctx) => generateScriptFromLogline(ctx.results.logline?.logline || '', ctx.results.logline?.concept || ctx.input, ctx.config),
-    },
-    {
-      key: 'assets', label: '👤 提取资产', optional: true, fallback: { characters: [], scenes: [], props: [] },
-      execute: async (ctx) => extractAssets(ctx.results.logline?.logline || '', ctx.results.logline?.concept || ctx.input, ctx.config),
-    },
-    {
-      key: 'shots', label: '🎬 生成分镜', optional: true, fallback: [],
-      execute: async (ctx) => generateShotPrompts(ctx.results.assets, ctx.results.logline?.duration || ctx.config.duration || '60s', ctx.config),
-    },
-  ],
-});
-
-registerWorkflow('full_series', {
-  name: '完整短剧系列',
-  description: '概念→故事圣经→弧线规划→批量剧集，生成完整短剧系列',
-  configDefaults: { genre: '悬疑', style: '暗黑电影感', mood: '紧张压抑', visualStyle: '赛博朋克', totalEpisodes: 10, episodeDuration: '60s', characterCount: 3 },
-  steps: [
-    {
-      key: 'logline', label: '🩸 优化概念', optional: false,
-      execute: async (ctx) => generateLogline(ctx.input, ctx.config),
-    },
-    {
-      key: 'bible', label: '📖 生成故事圣经', optional: false,
-      execute: async (ctx) => generateStoryBible(ctx.results.logline?.concept || ctx.input, ctx.config),
-    },
-    {
-      key: 'arcPlan', label: '📐 规划弧线', optional: false,
-      execute: async (ctx) => generateArcPlan(ctx.results.bible, ctx.config),
-    },
-    {
-      key: 'episodes', label: '🎬 批量生成剧集', optional: true, fallback: [],
-      execute: async (ctx) => generateBatchEpisodes(ctx.results.bible, ctx.results.arcPlan, [], 1, Math.min(ctx.config.totalEpisodes || 3, 3), ctx.config),
-    },
-  ],
-});
-
-registerWorkflow('script_with_qa', {
-  name: '剧本+质检',
-  description: '生成剧本后自动执行四层质检和对抗性验证',
-  configDefaults: { genre: '悬疑', duration: '60s', style: '暗黑电影感', mood: '紧张压抑', visualStyle: '赛博朋克', characterCount: 3 },
-  steps: [
-    {
-      key: 'logline', label: '🩸 优化概念', optional: false,
-      execute: async (ctx) => generateLogline(ctx.input, ctx.config),
-    },
-    {
-      key: 'script', label: '📝 创作剧本', optional: false,
-      execute: async (ctx) => generateScriptFromLogline(ctx.results.logline?.logline || '', ctx.results.logline?.concept || ctx.input, ctx.config),
-    },
-    {
-      key: 'qa', label: '🔍 四层质检', optional: true, fallback: { summary: '质检跳过' },
-      execute: async (ctx) => qaScript(ctx.results.script, ctx.config),
-    },
-    {
-      key: 'verify', label: '⚔️ 对抗性验证', optional: true, fallback: { verdict: 'PARTIAL', summary: '验证跳过' },
-      execute: async (ctx) => verifyScript(ctx.results.script, ctx.config),
-    },
-  ],
-});
 
 export function getLlmConfig() {
   const raw = localStorage.getItem(LLM_CONFIG_KEY);

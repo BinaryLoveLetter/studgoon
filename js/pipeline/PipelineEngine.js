@@ -38,7 +38,9 @@ export class PipelineEngine extends EventEmitter {
       if (this.context.results.size > 0 && !this.options.forceRerun) {
         this.emit('resumed', { completedStages: this.context.results.size });
       }
-    } catch (e) {}
+    } catch (e) {
+      this.emit('warning', { message: '无法恢复上下文，将从头开始', error: e.message });
+    }
 
     for (let i = 0; i < this.stages.length; i++) {
       if (this._aborted) break;
@@ -132,12 +134,12 @@ export class PipelineEngine extends EventEmitter {
   }
 }
 
-export function createFullAutoPipeline(options = {}) {
-  const { ConceptStage } = require('./stages/ConceptStage.js');
-  const { CharacterStage } = require('./stages/CharacterStage.js');
-  const { ScriptStage } = require('./stages/ScriptStage.js');
-  const { StoryboardStage } = require('./stages/StoryboardStage.js');
-  const { ImageStage } = require('./stages/ImageStage.js');
+export async function createFullAutoPipeline(options = {}) {
+  const { ConceptStage } = await import('./stages/ConceptStage.js');
+  const { CharacterStage } = await import('./stages/CharacterStage.js');
+  const { ScriptStage } = await import('./stages/ScriptStage.js');
+  const { StoryboardStage } = await import('./stages/StoryboardStage.js');
+  const { ImageStage } = await import('./stages/ImageStage.js');
 
   return new PipelineEngine([
     new ConceptStage(),

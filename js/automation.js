@@ -1,4 +1,4 @@
-import { getData, getCurrentProject, updateAsset, addAsset } from './state.js';
+import { getData, getCurrentProject, updateAsset, addAsset, getState } from './state.js';
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
@@ -594,18 +594,16 @@ export async function startFullPipeline(onProgress) {
   window._activePipeline = engine;
 
   engine.on('stageComplete', ({ stage, result }) => {
-    console.log(`[Pipeline] ✅ ${stage} completed`);
+    onProgress?.('stageComplete', stage, null, result);
   });
 
   engine.on('complete', ({ results }) => {
-    console.log('[Pipeline] 🎉 All stages completed:', results);
-    onProgress?.('done', '全部创作完成！', 100);
+    onProgress?.('done', '全部创作完成！', 100, results);
     delete window._activePipeline;
   });
 
   engine.on('error', ({ stage, error }) => {
-    console.error(`[Pipeline] ❌ Failed at ${stage}:`, error);
-    onProgress?.('error', `${stage} 阶段失败: ${error.message}`, null);
+    onProgress?.('error', `${stage} 阶段失败: ${error.message}`, null, { stage, error: error.message });
     delete window._activePipeline;
   });
 

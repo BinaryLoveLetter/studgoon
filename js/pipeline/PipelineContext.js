@@ -60,7 +60,9 @@ export class PipelineContext {
         metadata: this.metadata,
       };
       localStorage.setItem('studgoon_pipeline_context', JSON.stringify(data));
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[PipelineContext] 持久化失败:', e.message);
+    }
   }
 
   async restore() {
@@ -76,6 +78,7 @@ export class PipelineContext {
       this.metadata = data.metadata || {};
       return true;
     } catch (e) {
+      console.warn('[PipelineContext] 恢复失败:', e.message);
       return false;
     }
   }
