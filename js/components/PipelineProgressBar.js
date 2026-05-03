@@ -1,5 +1,5 @@
 import { html } from 'htm/preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 
 const STAGE_CONFIG = [
   { key: 'concept', label: '故事概念', icon: '💡', color: 'purple' },
@@ -19,6 +19,8 @@ const STATUS_MAP = {
   error: { text: '失败', class: 'text-rose-400', bgClass: 'bg-rose-500/20 border-rose-500/50', icon: '✕' },
 };
 
+const STAGE_CONFIG_MAP = Object.fromEntries(STAGE_CONFIG.map(s => [s.key, s]));
+
 function StageStep({ stage, index, currentProgress }) {
   const status = currentProgress?.stage === stage.key
     ? currentProgress.status
@@ -31,7 +33,7 @@ function StageStep({ stage, index, currentProgress }) {
 
   return html`
     <div class="flex flex-col items-center flex-1 relative">
-      <div class=${`w-full max-w-[100px] p-2.5 rounded-xl border transition-all duration-300 ${config.bgClass} ${isActive ? 'border shadow-lg' : 'border-transparent'}`}>
+      <div class=${`w-full max-w-[100px] p-2.5 rounded-xl border transition-all duration-300 ${config.bgClass} ${isActive ? 'border shadow-lg shadow-accent/10' : 'border-transparent'}`}>
         <div class="text-center">
           <div class="text-2xl mb-1 ${config.animate ? 'animate-bounce' : ''}">${stage.icon}</div>
           <div class="text-[11px] font-medium ${config.class} mb-0.5">${config.icon} ${config.text}</div>
@@ -45,10 +47,28 @@ function StageStep({ stage, index, currentProgress }) {
       </div>
 
       ${index < STAGE_CONFIG.length - 1 ? html`
-        <div class="absolute top-1/2 -right-1/2 w-full h-0.5 -translate-y-1/2 ${index < (currentProgress?.step || 0) ? 'bg-emerald-500/50' : 'bg-line'}"></div>
+        <div class="absolute top-1/2 -right-1/2 w-full h-0.5 -translate-y-1/2 transition-colors duration-300 ${index < (currentProgress?.step || 0) ? 'bg-emerald-500/50' : 'bg-line'}"></div>
       ` : null}
     </div>
   `;
+}
+
+function formatTime(seconds) {
+  if (!seconds || seconds < 0) return '00:00';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function formatRemainingTime(seconds) {
+  if (!seconds || seconds <= 0) return null;
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+
+  if (mins > 0) {
+    return `~${mins}分${secs}秒`;
+  }
+  return `~${secs}秒`;
 }
 
 export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
@@ -66,6 +86,7 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
       setIsRunning(true);
       setElapsed(0);
       setStagesDetail(STAGE_CONFIG.map(s => ({ key: s.key, status: 'pending', result: null })));
+      setProgress(null);
     };
 
     const handleProgress = (data) => {
@@ -98,6 +119,7 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
 
     const handleError = (err) => {
       setIsRunning(false);
+      console.error('[PipelineProgressBar] Error:', err);
       onError?.(err);
     };
 
@@ -112,7 +134,7 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
       pipeline.off('complete', handleComplete);
       pipeline.off('error', handleError);
     };
-  }, [pipeline]);
+  }, [pipeline, onStageComplete, onError]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -124,18 +146,31 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
     return () => clearInterval(interval);
   }, [isRunning]);
 
-  const formatTime = (seconds) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
+  const currentStageLabel = useMemo(() => {
+    if (!progress?.stage) return '准备就绪';
+    return STAGE_CONFIG_MAP[progress.stage]?.label || progress.stage;
+  }, [progress?.stage]);
 
-  const estimatedRemaining = progress?.percent && progress.percent > 0
-    ? Math.max(5, Math.round((elapsed / progress.percent) * (100 - progress.percent)))
-    : null;
+  const estimatedRemaining = useMemo(() => {
+    if (!progress?.percent || progress.percent <= 0 || elapsed <= 0) return null;
+    const remaining = Math.max(5, Math.round((elapsed / progress.percent) * (100 - progress.percent)));
+    return formatRemainingTime(remaining);
+  }, [progress?.percent, elapsed]);
+
+  const progressBarColor = useMemo(() => {
+    if (isRunning) return 'bg-gradient-to-r from-accent via-purple-500 to-red-500';
+    if (progress?.status === 'complete') return 'bg-emerald-500';
+    return 'bg-bg-700';
+  }, [isRunning, progress?.status]);
+
+  const statusText = useMemo(() => {
+    if (isRunning) return '运行中';
+    if (progress?.status === 'complete') return '✅ 已完成';
+    return '⏸️ 待启动';
+  }, [isRunning, progress?.status]);
 
   return html`
-    <div class="glass rounded-xl border border-accent/30 overflow-hidden">
+    <div class="glass rounded-xl border border-accent/30 overflow-hidden animate-fadeIn">
       <div class="p-4">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-bold text-accent flex items-center gap-2">
@@ -145,14 +180,14 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
             ${isRunning ? html`
               <span class="flex items-center gap-1">
                 <span class="w-2 h-2 rounded-full bg-accent animate-pulse"></span>
-                运行中
+                ${statusText}
               </span>
-              <span>${formatTime(elapsed)}</span>
+              <span class="font-mono tabular-nums">${formatTime(elapsed)}</span>
               ${estimatedRemaining ? html`
-                <span class="text-gray-500">· 预计剩余 ~${Math.floor(estimatedRemaining / 60)}分${estimatedRemaining % 60}秒</span>
+                <span class="text-gray-500">· 预计剩余 ${estimatedRemaining}</span>
               ` : null}
             ` : html`
-              <span>${progress?.status === 'complete' ? '✅ 已完成' : '⏸️ 待启动'}</span>
+              <span>${statusText}</span>
             `}
           </div>
         </div>
@@ -170,31 +205,28 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
 
         <div class="space-y-2">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="text-gray-400">
-              ${progress?.stage ? STAGE_CONFIG.find(s => s.key === progress.stage)?.label || progress.stage : '准备就绪'}
-            </span>
-            <span class="font-mono text-accent">${progress?.percent || 0}%</span>
+            <span class="text-gray-400">${currentStageLabel}</span>
+            <span class="font-mono text-accent tabular-nums">${progress?.percent || 0}%</span>
           </div>
 
           <div class="h-2 bg-bg-900 rounded-full overflow-hidden">
             <div
-              class="h-full rounded-full transition-all duration-500 ease-out ${
-                isRunning
-                  ? 'bg-gradient-to-r from-accent via-purple-500 to-red-500'
-                  : progress?.status === 'complete'
-                    ? 'bg-emerald-500'
-                    : 'bg-bg-700'
-              }"
+              class="h-full rounded-full transition-all duration-500 ease-out ${progressBarColor}"
               style="width:${progress?.percent || 0}%"
             ></div>
           </div>
         </div>
 
-        ${progress?.data ? html`
-          <div class="mt-3 p-2.5 rounded-lg bg-bg-900/80 border border-line/50">
-            <div class="text-[11px] text-gray-400 mb-1">当前输出</div>
-            <pre class="text-xs text-gray-300 whitespace-pre-wrap break-words max-h-24 overflow-y-auto font-mono leading-relaxed">
-              ${typeof progress.data === 'object' ? JSON.stringify(progress.data, null, 2).slice(0, 200) : String(progress.data).slice(0, 150)}
+        ${progress?.data && (typeof progress.data === 'object' || String(progress.data).length > 0) ? html`
+          <div class="mt-3 p-2.5 rounded-lg bg-bg-900/80 border border-line/50 max-h-32 overflow-hidden">
+            <div class="text-[11px] text-gray-400 mb-1 flex items-center gap-1">
+              <span>当前输出</span>
+              <span class="text-gray-600">· ${progress.stage || ''}</span>
+            </div>
+            <pre class="text-xs text-gray-300 whitespace-pre-wrap break-words overflow-y-auto font-mono leading-relaxed max-h-24">
+              ${typeof progress.data === 'object'
+                ? JSON.stringify(progress.data, null, 2).slice(0, 200)
+                : String(progress.data).slice(0, 150)}
             </pre>
           </div>
         ` : null}
@@ -211,8 +243,8 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
         <div class="flex items-center justify-between text-[10px] text-gray-600">
           <div class="flex items-center gap-3">
             ${stagesDetail.map(s => html`
-              <span key=${s.key} class=${STATUS_MAP[s.status]?.class || 'text-gray-600'}>
-                ${STATUS_MAP[s.status]?.icon || '○'} ${STAGE_CONFIG.find(st => st.key === s.key)?.icon || ''}
+              <span key=${s.key} class=${STATUS_MAP[s.status]?.class || 'text-gray-600'} title=${STATUS_MAP[s.status]?.text || ''}>
+                ${STATUS_MAP[s.status]?.icon || '○'} ${STAGE_CONFIG_MAP[s.key]?.icon || ''}
               </span>
             `)}
           </div>
@@ -227,16 +259,27 @@ export function MiniPipelineIndicator({ progress, onClick }) {
   const percent = progress?.percent || 0;
   const isRunning = progress?.status === 'running';
 
+  const displayText = useMemo(() => {
+    if (isRunning) return 'AI 创作中…';
+    if (percent === 100) return '创作完成';
+    return 'Pipeline';
+  }, [isRunning, percent]);
+
+  const dashOffset = useMemo(() => {
+    return 31.4 * (1 - percent / 100);
+  }, [percent]);
+
   return html`
     <button
-      class="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-bg-800/95 backdrop-blur-xl border border-accent/30 shadow-2xl shadow-accent/10 hover:border-accent/50 transition-all group"
+      class="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-bg-800/95 backdrop-blur-xl border border-accent/30 shadow-2xl shadow-accent/10 hover:border-accent/50 hover:shadow-accent/20 transition-all group hover:scale-105"
       onClick=${onClick}
+      aria-label="查看 Pipeline 进度"
     >
       <div class="flex items-center gap-3">
         ${isRunning ? html`
           <div class="relative">
             <svg width="24" height="24" viewBox="0 0 24 24" class="animate-spin text-accent">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="31.4" stroke-dashoffset="${31.4 * (1 - percent / 100)}" />
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="31.4" stroke-dashoffset="${dashOffset}" />
             </svg>
             <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-accent">${percent}</span>
           </div>
@@ -245,7 +288,7 @@ export function MiniPipelineIndicator({ progress, onClick }) {
         `}
         <div class="text-left">
           <div class="text-sm font-semibold text-white group-hover:text-accent transition">
-            ${isRunning ? 'AI 创作中…' : percent === 100 ? '创作完成' : 'Pipeline'}
+            ${displayText}
           </div>
           <div class="text-[11px] text-gray-400">${percent}% 完成</div>
         </div>

@@ -1,5 +1,5 @@
 import { html } from 'htm/preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import {
   createCharacterTemplate,
   validateCharacterTemplate,
@@ -13,15 +13,14 @@ function ConsistencyScoreRing({ score, size = 80 }) {
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
 
-  const getColor = () => {
+  const color = useMemo(() => {
     if (score >= 90) return { stroke: '#10b981', text: 'text-emerald-400', bg: 'bg-emerald-500/10' };
     if (score >= 80) return { stroke: '#3b82f6', text: 'text-blue-400', bg: 'bg-blue-500/10' };
     if (score >= 60) return { stroke: '#f59e0b', text: 'text-amber-400', bg: 'bg-amber-500/10' };
     return { stroke: '#ef4444', text: 'text-rose-400', bg: 'bg-rose-500/10' };
-  };
+  }, [score]);
 
-  const color = getColor();
-  const scoreClass = `text-lg font-bold ${color.text}`;
+  const scoreClass = useMemo(() => `text-lg font-bold ${color.text}`, [color.text]);
 
   return html`
     <div class="relative inline-flex items-center justify-center" style="width:${size}px;height:${size}px">
@@ -56,7 +55,7 @@ function ConsistencyScoreRing({ score, size = 80 }) {
   `;
 }
 
-function DetailItem({ detail }) {
+const DetailItem = function DetailItem({ detail }) {
   return html`
     <div class="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-bg-800/50 transition">
       <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs ${
@@ -75,44 +74,117 @@ function DetailItem({ detail }) {
       <span class="text-[10px] text-gray-600">×${detail.weight}</span>
     </div>
   `;
-}
+};
 
-export function AppearanceConsistencyChecker({ characters, onFix, onApply }) {
+export function AppearanceConsistencyChecker({ characters = [], onFix, onApply }) {
   const [selectedChars, setSelectedChars] = useState([null, null]);
   const [result, setResult] = useState(null);
   const [templates, setTemplates] = useState({});
   const [activeTab, setActiveTab] = useState('check');
+  const [promptCharId, setPromptCharId] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
 
-  const getTabClass = (tab) =>
-    `flex-1 py-2 text-xs font-medium transition ${activeTab === tab ? 'text-accent border-b-2 border-accent' : 'text-gray-500 hover:text-gray-300'}`;
+  const getTabClass = useCallback((tab) =>
+    `flex-1 py-2 text-xs font-medium transition ${activeTab === tab ? 'text-accent border-b-2 border-accent' : 'text-gray-500 hover:text-gray-300'}`,
+    [activeTab]
+  );
 
   useEffect(() => {
-    if (!characters || characters.length === 0) return;
+    if (!characters || characters.length === 0) {
+      setTemplates({});
+      return;
+    }
 
     const newTemplates = {};
     for (const char of characters) {
-      newTemplates[char.id] = extractTemplateFromCharacter(char);
+      try {
+        newTemplates[char.id] = extractTemplateFromCharacter(char);
+      } catch (err) {
+        console.warn(`[ConsistencyChecker] Failed to extract template for ${char.id}:`, err);
+        newTemplates[char.id] = createCharacterTemplate({ name: char.name });
+      }
     }
     setTemplates(newTemplates);
 
-    if (characters.length >= 2 && !selectedChars[0]) {
+    if (characters.length >= 2 && (!selectedChars[0] || !templates[selectedChars[0]])) {
       setSelectedChars([characters[0].id, characters[1].id]);
     }
   }, [characters]);
 
-  const handleCheck = () => {
+  const handleCheck = useCallback(async () => {
     if (!selectedChars[0] || !selectedChars[1]) return;
 
     const template1 = templates[selectedChars[0]];
     const template2 = templates[selectedChars[1]];
 
-    if (!template1 || !template2) return;
+    if (!template1 || !template2) {
+      console.warn('[ConsistencyChecker] Missing templates for selected characters');
+      return;
+    }
 
-    const checkResult = checkAppearanceConsistency(template1, template2);
-    setResult(checkResult);
-  };
+    setIsChecking(true);
 
-  const getCharById = (id) => characters?.find(c => c.id === id);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const checkResult = checkAppearanceConsistency(template1, template2);
+      setResult(checkResult);
+    } catch (err) {
+      console.error('[ConsistencyChecker] Check failed:', err);
+      setResult({
+        score: 0,
+        isConsistent: false,
+        threshold: 80,
+        details: [],
+        suggestion: '检查过程中发生错误',
+      });
+    } finally {
+      setIsChecking(false);
+    }
+  }, [selectedChars, templates]);
+
+  const getCharById = useCallback((id) => characters?.find(c => c.id === id), [characters]);
+
+  const currentPrompt = useMemo(() => {
+    const targetId = promptCharId || selectedChars[0];
+    if (!targetId || !templates[targetId]) return '';
+    return generateAppearancePrompt(templates[targetId]);
+  }, [promptCharId, selectedChars, templates]);
+
+  const handleCopyPrompt = useCallback(async () => {
+    if (!currentPrompt) return;
+
+    try {
+      await navigator.clipboard.writeText(currentPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('[ConsistencyChecker] Copy failed:', err);
+      const textarea = document.createElement('textarea');
+      textarea.value = currentPrompt;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  }, [currentPrompt]);
+
+  const hasCharacters = characters && characters.length > 0;
+  const canCheck = selectedChars[0] && selectedChars[1] && !isChecking;
+
+  const copyButtonClass = useMemo(() => {
+    if (copied) return 'w-full py-2 rounded-lg transition border text-xs bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+    if (currentPrompt) return 'w-full py-2 rounded-lg transition border text-xs bg-bg-700 hover:bg-bg-600 text-gray-300 border-line cursor-pointer';
+    return 'w-full py-2 rounded-lg transition border text-xs bg-bg-800 text-gray-600 cursor-not-allowed border-line';
+  }, [copied, currentPrompt]);
+
+  const checkButtonClass = useMemo(() => {
+    if (isChecking) return 'w-full py-2.5 rounded-lg text-sm font-medium transition border bg-accent/5 text-accent/50 cursor-wait border-accent/20';
+    if (canCheck) return 'w-full py-2.5 rounded-lg text-sm font-medium transition border bg-accent/10 hover:bg-accent/20 text-accent border-accent/30';
+    return 'w-full py-2.5 rounded-lg text-sm font-medium transition border bg-bg-700 text-gray-600 cursor-not-allowed border-line';
+  }, [isChecking, canCheck]);
 
   return html`
     <div class="glass rounded-xl border border-line overflow-hidden">
@@ -147,14 +219,19 @@ export function AppearanceConsistencyChecker({ characters, onFix, onApply }) {
       </div>
 
       <div class="p-4">
-        ${activeTab === 'check' ? html`
+        ${!hasCharacters ? html`
+          <div class="text-center py-8 text-gray-500">
+            <div class="text-3xl mb-2">👥</div>
+            <p class="text-sm">需要至少 2 个角色才能使用一致性检查</p>
+          </div>
+        ` : activeTab === 'check' ? html`
           <div class="space-y-4">
             <div class="grid grid-cols-2 gap-3">
               ${[0, 1].map(i => html`
-                <div>
+                <div key=${i}>
                   <label class="text-[11px] text-purple-400/50 mb-1 block">角色 ${i + 1}</label>
                   <select
-                    class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent"
+                    class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent transition"
                     value=${selectedChars[i] || ''}
                     onChange=${(e) => {
                       const next = [...selectedChars];
@@ -164,8 +241,8 @@ export function AppearanceConsistencyChecker({ characters, onFix, onApply }) {
                     }}
                   >
                     <option value="">选择角色...</option>
-                    ${characters?.map(char => html`
-                      <option key=${char.id} value=${char.id}>${char.name || char.character_tag}</option>
+                    ${characters.map(char => html`
+                      <option key=${char.id} value=${char.id}>${char.name || char.character_tag || 'Unnamed'}</option>
                     `)}
                   </select>
                 </div>
@@ -173,15 +250,20 @@ export function AppearanceConsistencyChecker({ characters, onFix, onApply }) {
             </div>
 
             <button
-              class="w-full py-2.5 rounded-lg bg-accent/10 hover:bg-accent/20 text-accent text-sm font-medium transition border border-accent/30 disabled:opacity-50 disabled:cursor-not-allowed"
+              class=${checkButtonClass}
               onClick=${handleCheck}
-              disabled={!selectedChars[0] || !selectedChars[1]}
+              disabled=${!canCheck}
             >
-              🚀 开始检查
+              ${isChecking ? html`
+                <span class="flex items-center justify-center gap-2">
+                  <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                  检查中...
+                </span>
+              ` : '🚀 开始检查'}
             </button>
 
             ${result ? html`
-              <div class="mt-4 p-4 rounded-xl bg-bg-900/80 border border-line/50 space-y-4">
+              <div class="mt-4 p-4 rounded-xl bg-bg-900/80 border border-line/50 space-y-4 animate-fadeIn">
                 <div class="flex items-center gap-4">
                   <${ConsistencyScoreRing} score=${result.score} size=${96} />
                   <div class="flex-1">
@@ -266,29 +348,29 @@ export function AppearanceConsistencyChecker({ characters, onFix, onApply }) {
             <p class="text-xs text-gray-400">生成用于 AI 图像生成的角色一致性提示词，确保每次生成都保持相同的外观特征。</p>
 
             <select
-              class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent"
-              onChange=${(e) => {}}
+              class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent transition"
+              value=${promptCharId || ''}
+              onChange=${(e) => setPromptCharId(e.target.value || null)}
             >
               <option value="">选择角色生成提示词...</option>
-              ${characters?.map(char => html`
-                <option key=${char.id} value=${char.id}>${char.name || char.character_tag}</option>
+              ${characters.map(char => html`
+                <option key=${char.id} value=${char.id}>${char.name || char.character_tag || 'Unnamed'}</option>
               `)}
             </select>
 
             <div class="p-3 rounded-lg bg-bg-900 border border-line">
               <div class="text-[11px] text-gray-500 mb-2">预览一致性提示词</div>
               <pre class="text-xs text-gray-300 whitespace-pre-wrap break-words font-mono leading-relaxed max-h-40 overflow-y-auto">
-                ${selectedChars[0] && templates[selectedChars[0]]
-                  ? generateAppearancePrompt(templates[selectedChars[0]])
-                  : '请先选择一个角色'}
+                ${currentPrompt || '请先选择一个角色'}
               </pre>
             </div>
 
             <button
-              class="w-full py-2 rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-300 text-xs transition border border-line"
-              disabled={!selectedChars[0]}
+              class=${copyButtonClass}
+              onClick=${handleCopyPrompt}
+              disabled=${!currentPrompt}
             >
-              📋 复制提示词到剪贴板
+              ${copied ? '✓ 已复制到剪贴板' : '📋 复制提示词到剪贴板'}
             </button>
           </div>
         ` : null}
