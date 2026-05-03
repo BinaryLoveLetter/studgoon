@@ -46,15 +46,26 @@ const REVIEW_SYSTEM_PROMPT = `你是一位严苛的剧本医生（Script Doctor�
   ]
 }`;
 
+const HIT_DRAMA_REVIEW_EXTRA = `
+
+🔥 红果爆款短剧额外审查维度（加入dimensions数组）：
+
+8. **钩子密度** - 每集前3秒是否有黄金钩子？每2集是否有小反转？钩子是否足够吸引人？
+9. **断崖悬念率** - 每集结尾是否有断崖悬念？悬念回收率如何？是否有"假悬念"？
+10. **付费卡点合理性** - 付费卡点是否在"爽点前"截断？卡点后是否有足够强的钩子拉回？
+11. **爽感节奏** - 是否遵循"受辱→反击→再受辱→大反击"循环？观众是否有持续的情绪释放？
+12. **爆款潜质** - 开局3集是否能让人上瘾？是否有"名场面"可以出圈传播？`;
+
 export class ReviewAgent extends BaseAgent {
   constructor() {
     super('ReviewAgent', { temperature: 0.4, maxTokens: 6000 });
   }
 
   async execute(input) {
-    const { scenes, characters, worldbuilding, outline, breakdownOption, concept } = input;
+    const { scenes, characters, worldbuilding, outline, breakdownOption, concept, genreType } = input;
+    const isHitDrama = genreType === 'hitShortDrama';
 
-    this.log(`全面自审: ${scenes?.scenes?.length || 0}个场景`);
+    this.log(`全面自审: ${scenes?.scenes?.length || 0}个场景 (类型: ${genreType || '默认'})`);
 
     const scenesSummary = (scenes?.scenes || []).map((s, i) =>
       `${i + 1}. [${s.location || '?'} | ${s.timeOfDay || '?'}] ${s.title || ''} | 情绪:${s.emotionIntensity || '?'} | 目的:${s.purpose || '?'}`
@@ -65,12 +76,28 @@ export class ReviewAgent extends BaseAgent {
       return `${c.name}(${c.role}): ${c.arc?.type || '?'} | ${cp} | 缺陷:${c.arc?.fatalFlaw || '无'}`;
     }).join('\n');
 
+    const systemPrompt = isHitDrama
+      ? REVIEW_SYSTEM_PROMPT + HIT_DRAMA_REVIEW_EXTRA
+      : REVIEW_SYSTEM_PROMPT;
+
+    let extraReviewReq = '';
+    if (isHitDrama) {
+      extraReviewReq = `
+6. 必须审查钩子密度（每集前3秒是否有钩子）
+7. 必须审查断崖悬念率（每集结尾是否有悬念）
+8. 必须审查付费卡点位置是否在"爽点前"
+9. 必须审查爽感节奏是否循环
+10. 必须评估爆款潜质
+11. overallScore 是所有维度（7+5=12个）的加权平均`;
+    }
+
     const result = await this._callWithRetry(async () => {
       const response = await this._callLLM([
-        { role: 'system', content: REVIEW_SYSTEM_PROMPT },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: `请对以下剧本进行全面审查：
 
 概念: ${concept || '未定义'}
+类型: ${genreType || '未定义'}
 ${breakdownOption ? `剧名: ${breakdownOption.title}\nLogline: ${breakdownOption.logline}` : ''}
 
 场景列表:
@@ -88,8 +115,8 @@ ${outline ? `大纲节点: ${(outline.mainPlot || []).map((b, i) => `${i + 1}.[$
 2. criticalIssues 至少3条（如果有的话）
 3. improvements 按优先级排列
 4. highlights 至少2条（找出好的地方）
-5. overallScore 是7个维度的加权平均` },
-      ], { temperature: 0.4 });
+5. overallScore 是7个维度的加权平均${extraReviewReq}` },
+      ], { temperature: 0.4, maxTokens: isHitDrama ? 8000 : 6000 });
 
       const parsed = this.parseJSON(response.content);
       if (!parsed?.dimensions?.length) {

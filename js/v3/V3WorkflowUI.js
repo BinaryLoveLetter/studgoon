@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useMemo } from 'preact/hooks';
-import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, ARC_TYPES, VISUAL_STYLES, TEXT_STYLES } from '../v3/schema.js';
+import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, ARC_TYPES, VISUAL_STYLES, TEXT_STYLES, HIT_DRAMA_SUBGENRES, PAYWALL_STRATEGIES } from '../v3/schema.js';
 
 function StepNavItem({ step, index, isActive, isCompleted, isCurrent, onClick }) {
   const statusClass = isActive
@@ -343,6 +343,190 @@ export function ProgressOverview({ pipeline }) {
         <span>·</span>
         <span>快照: ${state.snapshotCount}</span>
       </div>
+    </div>
+  `;
+}
+
+export function HitDramaSubgenreSelector({ selected, onSelect }) {
+  return html`
+    <div>
+      <h4 class="text-xs font-semibold text-gray-300 mb-2">🔥 选择爆款子类型</h4>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+        ${HIT_DRAMA_SUBGENRES.map(sub => html`
+          <button
+            key=${sub.key}
+            class="p-3 rounded-xl border transition text-left ${
+              selected === sub.key
+                ? 'border-red-500 bg-red-500/10 shadow-lg shadow-red-500/10'
+                : 'border-line bg-bg-800 hover:border-red-500/30'
+            }"
+            onClick=${() => onSelect(sub.key)}
+          >
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">${sub.icon}</span>
+              <span class="text-xs font-bold ${selected === sub.key ? 'text-red-400' : 'text-gray-200'}">${sub.name}</span>
+            </div>
+            <p class="text-[10px] text-gray-500">${sub.desc}</p>
+            ${selected === sub.key ? html`
+              <div class="mt-2 pt-2 border-t border-line/30">
+                <p class="text-[10px] text-red-400/80">🪝 ${sub.hookPattern}</p>
+              </div>
+            ` : null}
+          </button>
+        `)}
+      </div>
+    </div>
+  `;
+}
+
+export function EpisodePlanPanel({ genreType, episodePlan, onChange }) {
+  const isHitDrama = genreType === 'hitShortDrama';
+
+  if (!isHitDrama && genreType !== 'longSeries') return null;
+
+  const presets = isHitDrama ? [60, 80, 100] : [100, 120, 150, 200];
+  const selectedPreset = episodePlan?.totalEpisodes || (isHitDrama ? 80 : 120);
+
+  const handlePresetChange = (ep) => {
+    onChange({
+      ...episodePlan,
+      totalEpisodes: ep,
+      episodePreset: String(ep),
+    });
+  };
+
+  const handlePaywallStrategy = (strategyKey) => {
+    const strategy = PAYWALL_STRATEGIES.find(s => s.key === strategyKey);
+    if (strategy) {
+      onChange({
+        ...episodePlan,
+        paywallStrategy: strategyKey,
+        paywallPositions: strategy.paywallAt,
+      });
+    }
+  };
+
+  const template = STRUCTURE_TEMPLATES.hookMachine;
+  const volumeStrategy = template?.volumeStrategy?.[selectedPreset] || [];
+
+  return html`
+    <div class="space-y-5">
+      <div>
+        <h4 class="text-xs font-semibold text-gray-300 mb-2">📺 集数选择</h4>
+        <div class="flex gap-2">
+          ${presets.map(ep => html`
+            <button
+              key=${ep}
+              class="flex-1 py-3 rounded-xl border transition text-center ${
+                selectedPreset === ep
+                  ? 'border-accent bg-accent/10 text-accent'
+                  : 'border-line bg-bg-800 text-gray-400 hover:border-accent/30'
+              }"
+              onClick=${() => handlePresetChange(ep)}
+            >
+              <div class="text-lg font-bold">${ep}</div>
+              <div class="text-[10px]">集</div>
+            </button>
+          `)}
+        </div>
+      </div>
+
+      ${isHitDrama ? html`
+        <div>
+          <h4 class="text-xs font-semibold text-gray-300 mb-2">💰 付费卡点策略</h4>
+          <div class="space-y-2">
+            ${PAYWALL_STRATEGIES.map(strategy => html`
+              <button
+                key=${strategy.key}
+                class="w-full p-3 rounded-xl border transition text-left ${
+                  episodePlan?.paywallStrategy === strategy.key
+                    ? 'border-amber-500 bg-amber-500/10'
+                    : 'border-line bg-bg-800 hover:border-amber-500/30'
+                }"
+                onClick=${() => handlePaywallStrategy(strategy.key)}
+              >
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold ${episodePlan?.paywallStrategy === strategy.key ? 'text-amber-400' : 'text-gray-200'}">${strategy.name}</span>
+                  <div class="flex gap-1">
+                    ${strategy.paywallAt.map(pos => html`
+                      <span key=${pos} class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px]">第${pos}集</span>
+                    `)}
+                  </div>
+                </div>
+                <p class="text-[10px] text-gray-500">${strategy.desc}</p>
+                <p class="text-[10px] text-amber-400/60 mt-1">💡 ${strategy.rationale}</p>
+              </button>
+            `)}
+          </div>
+        </div>
+      ` : null}
+
+      ${isHitDrama && volumeStrategy.length > 0 ? html`
+        <div>
+          <h4 class="text-xs font-semibold text-gray-300 mb-2">📚 卷章划分 (${selectedPreset}集)</h4>
+          <div class="space-y-2">
+            ${volumeStrategy.map((vol, i) => html`
+              <div key=${i} class="p-3 rounded-xl bg-bg-800/60 border border-line/50">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold text-gray-200">${vol.name}</span>
+                  <span class="text-[10px] text-gray-500">${vol.episodes}集</span>
+                </div>
+                <p class="text-[10px] text-gray-500">🎯 ${vol.milestone}</p>
+              </div>
+            `)}
+          </div>
+        </div>
+      ` : null}
+
+      ${isHitDrama ? html`
+        <div>
+          <h4 class="text-xs font-semibold text-gray-300 mb-2">🪝 单集钩子结构</h4>
+          <div class="p-3 rounded-xl bg-bg-800/60 border border-line/50">
+            <div class="space-y-2">
+              ${Object.entries(template?.episodeStructure || {}).map(([key, val], i) => html`
+                <div key=${i} class="flex items-start gap-2">
+                  <span class="px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 text-[10px] font-bold whitespace-nowrap">${val.duration}</span>
+                  <div>
+                    <span class="text-[11px] text-gray-300">${key === 'hook' ? '🪝' : key === 'recap' ? '🔄' : key === 'escalation' ? '📈' : key === 'peak' ? '🔥' : '⚡'} ${key}</span>
+                    <p class="text-[10px] text-gray-500">${val.desc}</p>
+                  </div>
+                </div>
+              `)}
+            </div>
+          </div>
+        </div>
+      ` : null}
+
+      ${isHitDrama && episodePlan?.paywallPositions?.length ? html`
+        <div>
+          <h4 class="text-xs font-semibold text-gray-300 mb-2">📊 付费卡点时间线</h4>
+          <div class="relative h-8 bg-bg-900 rounded-full overflow-hidden">
+            <div class="absolute inset-0 flex">
+              ${volumeStrategy.map((vol, i) => {
+                const [start, end] = vol.episodes.split('-').map(Number);
+                const leftPct = (start / selectedPreset) * 100;
+                const widthPct = ((end - start + 1) / selectedPreset) * 100;
+                const colors = ['bg-red-500/20', 'bg-amber-500/20', 'bg-purple-500/20', 'bg-emerald-500/20'];
+                return html`
+                  <div key=${i} class="absolute top-0 h-full ${colors[i % 4]}" style="left:${leftPct}%;width:${widthPct}%"></div>
+                `;
+              })}
+            </div>
+            ${episodePlan.paywallPositions.map((pos, i) => {
+              const leftPct = (pos / selectedPreset) * 100;
+              return html`
+                <div key=${i} class="absolute top-0 h-full w-0.5 bg-amber-400" style="left:${leftPct}%" title="付费卡点: 第${pos}集">
+                  <div class="absolute -top-1 left-1/2 -translate-x-1/2 text-[8px] text-amber-400">💰</div>
+                </div>
+              `;
+            })}
+          </div>
+          <div class="flex justify-between text-[9px] text-gray-600 mt-1">
+            <span>第1集</span>
+            <span>第${selectedPreset}集</span>
+          </div>
+        </div>
+      ` : null}
     </div>
   `;
 }

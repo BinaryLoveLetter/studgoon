@@ -4,7 +4,7 @@ import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus } from '../llm.js';
 import { V3PipelineEngine } from './V3PipelineEngine.js';
-import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, getStepsForGenre } from './schema.js';
+import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, createHitDramaEpisodePlan, getStepsForGenre } from './schema.js';
 import {
   V3WorkflowNav,
   GenreSelector,
@@ -13,6 +13,8 @@ import {
   StyleSelector,
   LightReviewPanel,
   ProgressOverview,
+  HitDramaSubgenreSelector,
+  EpisodePlanPanel,
 } from './V3WorkflowUI.js';
 import { BreakdownAgent } from './BreakdownAgent.js';
 import { WorldbuildingAgent } from './WorldbuildingAgent.js';
@@ -69,6 +71,8 @@ function V3WorkflowApp() {
   const [concept, setConcept] = useState('');
   const [style, setStyle] = useState(createStyleDefinition());
   const [structure, setStructure] = useState(null);
+  const [hitSubgenre, setHitSubgenre] = useState(null);
+  const [episodePlan, setEpisodePlan] = useState(null);
   const [breakdownData, setBreakdownData] = useState(null);
   const [selectedBreakdownIdx, setSelectedBreakdownIdx] = useState(-1);
   const [outlineData, setOutlineData] = useState(null);
@@ -169,13 +173,19 @@ function V3WorkflowApp() {
     if (!pipeline) return;
 
     pipeline.init({ genreType });
-    pipeline.setStepData('concept', { text: concept.trim() });
+    pipeline.setStepData('concept', { text: concept.trim(), hitSubgenre });
+
+    if (genreType === 'hitShortDrama') {
+      const plan = episodePlan || createHitDramaEpisodePlan({ hitSubgenre });
+      setEpisodePlan(plan);
+      pipeline.setStepData('episodePlan', plan);
+    }
 
     setCompletedSteps(prev => new Set([...prev, 'concept']));
     setCurrentStep('breakdown');
 
-    runStep('breakdown', { concept: concept.trim(), genreType });
-  }, [concept, genreType, runStep]);
+    runStep('breakdown', { concept: concept.trim(), genreType, hitSubgenre });
+  }, [concept, genreType, hitSubgenre, episodePlan, runStep]);
 
   const handleBreakdownSelect = useCallback((idx) => {
     setSelectedBreakdownIdx(idx);
@@ -205,9 +215,23 @@ function V3WorkflowApp() {
 
   const handleOutlineConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'outline']));
+    const needsEpisodePlan = genreType === 'hitShortDrama' || genreType === 'longSeries';
+    if (needsEpisodePlan) {
+      setCurrentStep('episodePlan');
+    } else {
+      setCurrentStep('worldbuilding');
+      runStep('worldbuilding');
+    }
+  }, [genreType, runStep]);
+
+  const handleEpisodePlanConfirm = useCallback(() => {
+    if (episodePlan) {
+      pipelineRef.current?.setStepData('episodePlan', episodePlan);
+    }
+    setCompletedSteps(prev => new Set([...prev, 'episodePlan']));
     setCurrentStep('worldbuilding');
     runStep('worldbuilding');
-  }, [runStep]);
+  }, [episodePlan, runStep]);
 
   const handleWorldConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'worldbuilding']));
@@ -297,6 +321,8 @@ function V3WorkflowApp() {
         return renderStructureStep();
       case 'outline':
         return renderOutlineStep();
+      case 'episodePlan':
+        return renderEpisodePlanStep();
       case 'worldbuilding':
         return renderWorldStep();
       case 'characterArc':
@@ -323,8 +349,19 @@ function V3WorkflowApp() {
 
       <div>
         <h4 class="text-xs font-semibold text-gray-300 mb-2">📂 选择类型</h4>
-        <${GenreSelector} selected=${genreType} onSelect=${setGenreType} />
+        <${GenreSelector} selected=${genreType} onSelect=${(g) => { setGenreType(g); if (g === 'hitShortDrama') setEpisodePlan(createHitDramaEpisodePlan()); }} />
       </div>
+
+      ${genreType === 'hitShortDrama' ? html`
+        <${HitDramaSubgenreSelector} selected=${hitSubgenre} onSelect=${setHitSubgenre} />
+      ` : null}
+
+      ${genreType === 'hitShortDrama' && hitSubgenre ? html`
+        <div>
+          <h4 class="text-xs font-semibold text-gray-300 mb-2">📺 集数与付费卡点</h4>
+          <${EpisodePlanPanel} genreType=${genreType} episodePlan=${episodePlan || createHitDramaEpisodePlan({ hitSubgenre })} onChange=${setEpisodePlan} />
+        </div>
+      ` : null}
 
       <div>
         <h4 class="text-xs font-semibold text-gray-300 mb-2">✍️ 创意描述</h4>
@@ -495,6 +532,28 @@ function V3WorkflowApp() {
         reviewResult=${lightReview}
         onDismiss=${() => setLightReview(null)}
       />
+    </div>
+  `;
+
+  const renderEpisodePlanStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">📺 集数规划</h3>
+        <p class="text-xs text-gray-500">${genreType === 'hitShortDrama' ? '设置总集数、付费卡点策略和卷章划分' : '规划总集数和分卷结构'}</p>
+      </div>
+
+      <${EpisodePlanPanel}
+        genreType=${genreType}
+        episodePlan=${episodePlan || (genreType === 'hitShortDrama' ? createHitDramaEpisodePlan() : {})}
+        onChange=${setEpisodePlan}
+      />
+
+      <button
+        class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+        onClick=${handleEpisodePlanConfirm}
+      >
+        ✓ 确认集数规划，构建世界观 →
+      </button>
     </div>
   `;
 

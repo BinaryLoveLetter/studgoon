@@ -41,6 +41,7 @@ export class V3PipelineEngine extends EventEmitter {
       reviewResult: null,
       readThroughNotes: null,
       finalScript: null,
+      hitSubgenre: null,
       ...projectConfig,
     };
 
@@ -153,9 +154,9 @@ export class V3PipelineEngine extends EventEmitter {
       case 'structure':
         return { ...base, breakdownOption: this.context.breakdownOption, style: this.context.style, ...extraInput };
       case 'outline':
-        return { ...base, breakdownOption: this.context.breakdownOption, structure: this.context.structure, ...extraInput };
+        return { ...base, breakdownOption: this.context.breakdownOption, structure: this.context.structure, style: this.context.style, ...extraInput };
       case 'episodePlan':
-        return { ...base, outline: this.context.outline, ...extraInput };
+        return { ...base, outline: this.context.outline, episodePlan: this.context.episodePlan, ...extraInput };
       case 'worldbuilding':
         return { ...base, breakdownOption: this.context.breakdownOption, outline: this.context.outline, ...extraInput };
       case 'characterArc':
@@ -163,7 +164,7 @@ export class V3PipelineEngine extends EventEmitter {
       case 'sceneWorkshop':
         return { ...base, outline: this.context.outline, characters: this.context.characters, worldbuilding: this.context.worldbuilding, ...extraInput };
       case 'review':
-        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, ...extraInput };
+        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, outline: this.context.outline, breakdownOption: this.context.breakdownOption, ...extraInput };
       case 'readThrough':
         return { ...base, scenes: this.context.scenes, ...extraInput };
       case 'finalize':

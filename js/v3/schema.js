@@ -13,6 +13,23 @@ export const GENRE_TYPES = {
       reversalFrequency: '每30秒一个反转',
     },
   },
+  hitShortDrama: {
+    key: 'hitShortDrama',
+    name: '红果爆款短剧',
+    icon: '🔥',
+    desc: '2-3分钟/集，60-100集，每集钩子+付费卡点',
+    defaultParams: {
+      episodes: { min: 60, max: 100, suggested: 80, presets: [60, 80, 100] },
+      durationPerEpisode: '120s-180s',
+      structure: 'hookMachine',
+      pace: 'extreme',
+      targetAudience: '下沉市场/碎片化消费',
+      reversalFrequency: '每15秒一个钩子',
+      hookRule: '前3秒必须抓住观众',
+      cliffhangerStrategy: '每集结尾断崖悬念',
+      paywallStrategy: '第5-8集/第20-25集/第40-45集设置付费卡点',
+    },
+  },
   documentary: {
     key: 'documentary',
     name: '纪录片',
@@ -55,6 +72,42 @@ export const GENRE_TYPES = {
   },
 };
 
+export const HIT_DRAMA_SUBGENRES = [
+  { key: 'revenge', name: '复仇爽剧', icon: '⚔️', desc: '被背叛→蛰伏→步步为营→绝地反击', hookPattern: '开场即受辱，观众立刻共情' },
+  { key: 'ceoRomance', name: '霸总甜宠', icon: '💎', desc: '误会→契约→心动→身份反转', hookPattern: '第一次相遇必须有身体接触或误会' },
+  { key: 'rebirth', name: '重生逆袭', icon: '🔄', desc: '前世惨死→重生→改命→真相大白', hookPattern: '开场就是死亡画面，然后倒计时重生' },
+  { key: 'hiddenIdentity', name: '隐藏身份', icon: '🎭', desc: '大佬装弱→被欺负→层层揭露→震惊全场', hookPattern: '每3集一个小揭露，每10集一个大揭露' },
+  { key: 'familyFeud', name: '豪门恩怨', icon: '🏰', desc: '争产→阴谋→联盟→终极对决', hookPattern: '遗嘱/秘密/私生子，任何一个都能开局' },
+  { key: 'superPower', name: '超能觉醒', icon: '🌟', desc: '平凡→异变→失控→掌控→守护', hookPattern: '第一集必须展示超能力的震撼场面' },
+];
+
+export const PAYWALL_STRATEGIES = [
+  {
+    key: 'early5',
+    name: '5集卡',
+    episodes: 80,
+    paywallAt: [5, 20, 40],
+    desc: '第5集首次付费（观众已上瘾），第20集大反转后，第40集灵魂黑夜最深处',
+    rationale: '5集卡是红果最常见策略，观众在"爽点"前被截断',
+  },
+  {
+    key: 'early8',
+    name: '8集卡',
+    episodes: 80,
+    paywallAt: [8, 25, 45],
+    desc: '第8集首次付费（给更多免费集培养粘性），第25集大反转后，第45集危机最深处',
+    rationale: '8集卡给观众更多体验空间，适合口碑型爆款',
+  },
+  {
+    key: 'deep10',
+    name: '10集卡',
+    episodes: 100,
+    paywallAt: [10, 30, 55],
+    desc: '第10集首次付费（充分建立世界观），第30集大反转后，第55集危机爆发',
+    rationale: '100集长线用10集卡，给足铺垫空间',
+  },
+];
+
 export const STRUCTURE_TEMPLATES = {
   threeAct: {
     key: 'threeAct',
@@ -73,7 +126,7 @@ export const STRUCTURE_TEMPLATES = {
       { name: '高潮决战', position: 90, pct: '90-95%', desc: '最终对抗，解决核心冲突' },
       { name: '结局', position: 100, pct: '95-100%', desc: '新常态，角色已改变' },
     ],
-    suitableFor: ['featureFilm', 'microDrama'],
+    suitableFor: ['featureFilm', 'microDrama', 'hitShortDrama'],
   },
   heroJourney: {
     key: 'heroJourney',
@@ -138,7 +191,7 @@ export const STRUCTURE_TEMPLATES = {
       { name: '回归', position: 75, pct: '75%' },
       { name: '改变', position: 100, pct: '100%' },
     ],
-    suitableFor: ['microDrama'],
+    suitableFor: ['microDrama', 'hitShortDrama'],
   },
   kishotenketsu: {
     key: 'kishotenketsu',
@@ -168,6 +221,55 @@ export const STRUCTURE_TEMPLATES = {
     ],
     suitableFor: ['documentary'],
   },
+  hookMachine: {
+    key: 'hookMachine',
+    name: '钩子引擎',
+    icon: '🪝',
+    origin: '红果/九洲爆款短剧方法论',
+    desc: '每集3秒钩子+断崖悬念，60-100集付费卡点结构',
+    beats: [
+      { name: '开局炸裂', position: 0, pct: '0-3%', desc: '前3集必须有一个震撼开场（死亡/背叛/重生/身份揭露）' },
+      { name: '第一卷·身份初现', position: 3, pct: '3-25%', desc: '主角身份/秘密/势力初现，每2集一个小反转' },
+      { name: '第一次付费墙', position: 5, pct: '5-8%', desc: '在观众上瘾的爽点前设置付费卡点', isPaywall: true },
+      { name: '第二卷·真相剥开', position: 25, pct: '25-50%', desc: '层层揭露真相，盟友变敌人，敌人变盟友' },
+      { name: '中段大反转', position: 40, pct: '40%', desc: '颠覆观众认知的超级反转', isMegaTwist: true },
+      { name: '第二次付费墙', position: 20, pct: '20-25%', desc: '大反转后观众最想知道后续时设置付费', isPaywall: true },
+      { name: '第三卷·危机爆发', position: 50, pct: '50-75%', desc: '一切失控，主角跌入最低谷' },
+      { name: '灵魂黑夜', position: 65, pct: '65-70%', desc: '主角失去一切，观众心疼到极点' },
+      { name: '第三次付费墙', position: 40, pct: '40-45%', desc: '灵魂黑夜最深处，观众必须看到主角翻身', isPaywall: true },
+      { name: '第四卷·终极逆袭', position: 75, pct: '75-95%', desc: '主角觉醒/反击/揭露终极真相' },
+      { name: '终极对决', position: 90, pct: '90-95%', desc: '所有线索收束，终极对抗' },
+      { name: '爽感收尾', position: 100, pct: '95-100%', desc: '主角站在巅峰，所有委屈得到补偿' },
+    ],
+    suitableFor: ['hitShortDrama'],
+    episodeStructure: {
+      hook: { position: 0, duration: '0-3s', desc: '黄金钩子：必须在前3秒抓住观众（悬念/冲突/震撼画面）' },
+      recap: { position: 3, duration: '3-30s', desc: '上一集悬念的快速回应（不超过30秒）' },
+      escalation: { position: 30, duration: '30-90s', desc: '冲突升级：新信息/新反转/新角色介入' },
+      peak: { position: 90, duration: '90-150s', desc: '情绪高峰：本集最爽/最虐/最震撼的时刻' },
+      cliffhanger: { position: 150, duration: '150-180s', desc: '断崖式结尾悬念：让观众必须点下一集' },
+    },
+    volumeStrategy: {
+      60: [
+        { name: '第一卷·崛起', episodes: '1-15', milestone: '身份初现+第一次付费墙' },
+        { name: '第二卷·反转', episodes: '16-35', milestone: '中段大反转+第二次付费墙' },
+        { name: '第三卷·深渊', episodes: '36-50', milestone: '灵魂黑夜+第三次付费墙' },
+        { name: '第四卷·逆袭', episodes: '51-60', milestone: '终极对决+爽感收尾' },
+      ],
+      80: [
+        { name: '第一卷·崛起', episodes: '1-20', milestone: '身份初现+第一次付费墙' },
+        { name: '第二卷·反转', episodes: '21-40', milestone: '中段大反转+第二次付费墙' },
+        { name: '第三卷·深渊', episodes: '41-60', milestone: '灵魂黑夜+第三次付费墙' },
+        { name: '第四卷·逆袭', episodes: '61-80', milestone: '终极对决+爽感收尾' },
+      ],
+      100: [
+        { name: '第一卷·崛起', episodes: '1-25', milestone: '身份初现+第一次付费墙' },
+        { name: '第二卷·反转', episodes: '26-50', milestone: '中段大反转+第二次付费墙' },
+        { name: '第三卷·深渊', episodes: '51-75', milestone: '灵魂黑夜+第三次付费墙' },
+        { name: '第四卷·逆袭', episodes: '76-100', milestone: '终极对决+爽感收尾' },
+      ],
+    },
+  },
 };
 
 export const ARC_TYPES = [
@@ -177,6 +279,9 @@ export const ARC_TYPES = [
   { key: 'fall', name: '堕落型', icon: '🔥', desc: '从强到弱，角色走向堕落' },
   { key: 'corruption', name: '腐蚀型', icon: '🌑', desc: '从好到坏再回好，循环挣扎' },
   { key: 'flat', name: '稳定型', icon: '⚖️', desc: '角色不变，但改变周围的人' },
+  { key: 'revenge', name: '复仇型', icon: '⚔️', desc: '被压迫→蛰伏→绝地反击，爆款首选' },
+  { key: 'rebirth', name: '重生型', icon: '🔄', desc: '前世惨死→重生→改写命运' },
+  { key: 'hiddenPower', name: '扮猪吃虎', icon: '🎭', desc: '隐藏实力→被轻视→震惊全场' },
 ];
 
 export const FATAL_FLAWS = [
@@ -208,6 +313,7 @@ export const VISUAL_STYLES = [
   { key: 'bw_comic', name: '黑白漫画', icon: '📰', color: '#636e72' },
   { key: 'oil_painting', name: '油画风', icon: '🖼️', color: '#e17055' },
   { key: 'minimalist', name: '极简风', icon: '◻️', color: '#dfe6e9' },
+  { key: 'shortDrama', name: '短剧质感', icon: '📱', color: '#ff4757' },
 ];
 
 export const TEXT_STYLES = [
@@ -216,6 +322,7 @@ export const TEXT_STYLES = [
   { key: 'serious', name: '严肃文学', desc: '厚重、深刻、长句' },
   { key: 'light_novel', name: '轻小说', desc: '轻松、对话多、内心独白' },
   { key: 'documentary', name: '纪实风格', desc: '客观、冷静、数据驱动' },
+  { key: 'hitDrama', name: '爆款体', desc: '短句+感叹+反转+情绪拉满，每句都是钩子' },
 ];
 
 export function createStyleDefinition(overrides = {}) {
@@ -254,6 +361,21 @@ export function createKeyProp(overrides = {}) {
     appearingScenes: [],
     evolution: '',
     visualReference: null,
+    ...overrides,
+  };
+}
+
+export function createHitDramaEpisodePlan(overrides = {}) {
+  return {
+    totalEpisodes: 80,
+    episodePreset: '80',
+    volumes: [],
+    episodeSummaries: [],
+    paywallPositions: [5, 20, 40],
+    paywallStrategy: 'early5',
+    cliffhangerPlan: [],
+    hookPlan: [],
+    reversalSchedule: [],
     ...overrides,
   };
 }
@@ -328,7 +450,7 @@ export const V3_STEP_CONFIG = [
   { key: 'style', label: '风格定义', icon: '🎨', number: '2.5', conditional: false },
   { key: 'structure', label: '结构选型', icon: '🏗️', number: 3 },
   { key: 'outline', label: '剧本大纲', icon: '📝', number: 4 },
-  { key: 'episodePlan', label: '集数规划', icon: '📺', number: '4.5', conditional: true, condition: 'longSeries' },
+  { key: 'episodePlan', label: '集数规划', icon: '📺', number: '4.5', conditional: true, condition: ['longSeries', 'hitShortDrama'] },
   { key: 'worldbuilding', label: '前史与世界观', icon: '🌍', number: 5 },
   { key: 'characterArc', label: '人物弧光', icon: '👤', number: 6 },
   { key: 'sceneWorkshop', label: '场景工坊', icon: '🎬', number: 7 },
@@ -340,7 +462,9 @@ export const V3_STEP_CONFIG = [
 export function getStepsForGenre(genreKey) {
   return V3_STEP_CONFIG.filter(step => {
     if (step.conditional) {
-      if (step.key === 'episodePlan') return genreKey === 'longSeries';
+      if (step.key === 'episodePlan') {
+        return ['longSeries', 'hitShortDrama'].includes(genreKey);
+      }
       return true;
     }
     return true;
@@ -383,6 +507,15 @@ export const LIGHT_REVIEW_CHECKS = {
       { id: 'scene_logic', label: '场景依赖是否有逻辑漏洞？', severity: 'error' },
       { id: 'show_dont_tell', label: '是否有Show Don\'t Tell违规？', severity: 'warning' },
       { id: 'emotion_continuity', label: '情绪衔接是否连贯？', severity: 'warning' },
+    ],
+  },
+  episodePlan: {
+    name: '集数规划检查',
+    checks: [
+      { id: 'paywall_position', label: '付费卡点位置是否合理？', severity: 'error' },
+      { id: 'cliffhanger_rate', label: '每集结尾是否有断崖悬念？', severity: 'warning' },
+      { id: 'hook_density', label: '钩子密度是否足够？', severity: 'warning' },
+      { id: 'reversal_frequency', label: '反转频率是否达标？', severity: 'warning' },
     ],
   },
 };
