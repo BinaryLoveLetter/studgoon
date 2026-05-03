@@ -69,6 +69,22 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
+    sourcemap: false,
+    minify: 'terser',
+    terserOptions: {
+      compress: {
+        drop_console: true,
+        drop_debugger: true,
+        pure_funcs: ['console.log', 'console.info', 'console.debug'],
+        passes: 2,
+      },
+      mangle: {
+        safari10: true,
+      },
+      format: {
+        comments: false,
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -82,17 +98,31 @@ export default defineConfig({
             if (id.includes('stripe')) return 'vendor-stripe';
             return 'vendor';
           }
-          if (id.includes('/js/components/')) return 'app-components';
+          if (id.includes('/js/components/PipelineProgressBar') || 
+              id.includes('/js/components/AppearanceConsistencyChecker') ||
+              id.includes('/js/components/PipelinePanel') ||
+              id.includes('/js/components/CharacterCard') ||
+              id.includes('/js/components/CharacterBible')) return 'app-components-ui';
+          
+          if (id.includes('/js/pipeline/') || id.includes('/js/agents/')) return 'app-pipeline';
           if (id.includes('/js/store/')) return 'app-store';
-          if (id.includes('/js/llm.js')) return 'app-llm';
-          if (id.includes('/js/compose.js')) return 'app-compose';
-          if (id.includes('/js/automation.js')) return 'app-automation';
+          if (id.includes('/js/llm.js')) return 'app-ai-core';
+          if (id.includes('/js/compose.js') || id.includes('/js/automation.js')) return 'app-compose';
           if (id.includes('/js/comic/')) return 'app-comic';
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
-          if (id.includes('/js/ai/')) return 'app-ai';
+          if (id.includes('/js/ai/')) return 'app-ai-core';
+          if (id.includes('/js/utils/eventEmitter') || 
+              id.includes('/js/utils/errorHandler') || 
+              id.includes('/js/utils/characterTemplate') ||
+              id.includes('/js/utils/taskFactory')) return 'app-utils-core';
         },
+        chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]',
       },
     },
+    chunkSizeWarningLimit: 500,
+    reportCompressed: true,
   },
   envPrefix: 'VITE_',
 });

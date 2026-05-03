@@ -203,3 +203,203 @@ export async function migrateFromLocalStorage() {
 }
 
 export { STORES };
+
+const BATCH_SIZE = 50;
+
+export async function batchPut(storeName, items) {
+  if (!items || items.length === 0) return [];
+  
+  const db = await openDB();
+  
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    
+    const results = [];
+    let completed = 0;
+    
+    for (const item of items) {
+      const request = store.put(item);
+      request.onsuccess = () => {
+        results.push(request.result);
+        completed++;
+        if (completed === items.length) {
+          tx.oncomplete = () => resolve(results);
+        }
+      };
+      request.onerror = () => {
+        reject(new Error(`批量写入失败: ${request.error}`));
+      };
+    }
+    
+    if (items.length === 0) {
+      resolve(results);
+    }
+    
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function batchGet(storeName, keys) {
+  if (!keys || keys.length === 0) return [];
+  
+  const db = await openDB();
+  
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    
+    const results = new Array(keys.length);
+    let completed = 0;
+    
+    keys.forEach((key, index) => {
+      const request = store.get(key);
+      request.onsuccess = () => {
+        results[index] = request.result;
+        completed++;
+        if (completed === keys.length) {
+          resolve(results);
+        }
+      };
+      request.onerror = () => {
+        results[index] = null;
+        completed++;
+        if (completed === keys.length) {
+          resolve(results);
+        }
+      };
+    });
+    
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function batchDelete(storeName, keys) {
+  if (!keys || keys.length === 0) return 0;
+  
+  const db = await openDB();
+  
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    
+    let deleted = 0;
+    
+    keys.forEach(key => {
+      const request = store.delete(key);
+      request.onsuccess = () => deleted++;
+    });
+    
+    tx.oncomplete = () => resolve(deleted);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function putAllProjects(projects) {
+  if (!projects || projects.length === 0) return 0;
+  
+  const batches = [];
+  for (let i = 0; i < projects.length; i += BATCH_SIZE) {
+    batches.push(projects.slice(i, i + BATCH_SIZE));
+  }
+  
+  let totalSaved = 0;
+  for (const batch of batches) {
+    await batchPut(STORES.projects, batch);
+    totalSaved += batch.length;
+  }
+  
+  return totalSaved;
+}
+
+export async function getAllProjectsSorted(sortField = 'updatedAt', direction = 'desc') {
+  const db = await openDB();
+  
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES.projects, 'readonly');
+    const store = tx.objectStore(STORES.projects);
+    const index = store.index(sortField);
+    
+    const directionValue = direction === 'desc' ? 'prev' : 'next';
+    const request = index.openCursor(null, directionValue);
+    
+    const results = [];
+    request.onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (cursor) {
+        results.push(cursor.value);
+        cursor.continue();
+      } else {
+        resolve(results);
+      }
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function getProjectAssets(projectId) {
+  const db = await openDB();
+  
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES.assets, 'readonly');
+    const store = tx.objectStore(STORES.assets);
+    const index = store.index('projectId');
+    
+    const request = index.getAll(projectId);
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function deleteProjectAssets(projectId) {
+  const assets = await getProjectAssets(projectId);
+  if (assets.length === 0) return 0;
+  
+  const assetIds = assets.map(a => a.id);
+  return batchDelete(STORES.assets, assetIds);
+}
+
+export async function getDBStats() {
+  const [projectCount, assetCount, imageCount, audioCount, videoCount] = await Promise.all([
+    dbCount(STORES.projects),
+    dbCount(STORES.assets),
+    dbCount(STORES.generatedImages),
+    dbCount(STORES.generatedAudio),
+    dbCount(STORES.generatedVideo),
+  ]);
+  
+  return {
+    projects: projectCount,
+    assets: assetCount,
+    images: imageCount,
+    audio: audioCount,
+    videos: videoCount,
+    total: projectCount + assetCount + imageCount + audioCount + videoCount,
+    estimatedSize: (projectCount * 50 + assetCount * 20 + imageCount * 500 + audioCount * 2000 + videoCount * 10000) / 1024 / 1024,
+  };
+}
+
+export async function optimizeDatabase() {
+  console.log('[IndexedDB] 开始数据库优化...');
+  const startTime = Date.now();
+  
+  try {
+    const statsBefore = await getDBStats();
+    console.log('[IndexedDB] 优化前统计:', statsBefore);
+    
+    for (const storeName of Object.values(STORES)) {
+      const count = await dbCount(storeName);
+      if (count > 1000) {
+        console.log(`[IndexedDB] ${storeName}: ${count} 条记录，考虑分批处理`);
+      }
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[IndexedDB] 优化完成，耗时 ${elapsed}ms`);
+    
+    return { success: true, elapsed, statsBefore };
+  } catch (err) {
+    console.error('[IndexedDB] 优化失败:', err);
+    return { success: false, error: err.message };
+  }
+}
