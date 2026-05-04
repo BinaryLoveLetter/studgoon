@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, setAutoRunning, getData } from '../state.js';
+import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, randomAvatarColor } from '../utils.js';
 import { isMockMode } from '../api.js';
@@ -10,8 +10,6 @@ import { getComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend }
 import { saveAllEditableFields, readProjectConfig, handleFileImport } from './handlersCommon.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 export { handleModalConfirm } from './handlersModal.js';
-
-const $ = sel => document.querySelector(sel);
 
 export function handleAutoRun(e, target) {
   const conceptInput = document.getElementById('conceptInput');
@@ -40,7 +38,7 @@ export function handleAutoRun(e, target) {
   // Project mode: run full auto generation.
   const proj = getCurrentProject();
   if (!proj) { showToast('请先选择项目', false); return; }
-  if (proj.characters.length > 0 || proj.scripts.length > 0) {
+  if ((proj.characters?.length || 0) > 0 || (proj.scripts?.length || 0) > 0) {
     openConfirmModal('当前项目已有数据，一键自动化将追加新内容，是否继续？');
     const s = getState();
     s._pendingAutoRun = true;

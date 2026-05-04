@@ -11,13 +11,11 @@ import {
 } from '../comic/comicConfig.js';
 import { exportComicAsImage, exportComicAsPDF, exportAllComicPages } from '../comic/comicExport.js';
 
-const $ = sel => document.querySelector(sel);
-
 export function handleComicAddPage() {
   const proj = getCurrentProject();
   if (!proj) { showToast('请先选择项目', false); return; }
 
-  const allPanels = proj.storyboards.flatMap(sb => sb.panels || []);
+  const allPanels = (proj.storyboards || []).flatMap(sb => sb.panels || []);
   const usedPanelIds = getComicPages().flatMap(p => p.panels.map(cp => cp.storyboardPanelId));
   const unusedPanels = allPanels.filter(p => !usedPanelIds.includes(p.id));
 
@@ -203,7 +201,7 @@ export function handleComicBubbleCharChange(e, target) {
   const bubbleId = target.dataset.bubbleId;
   const charId = target.value;
   const proj = getCurrentProject();
-  const ch = proj?.characters.find(c => c.id === charId);
+  const ch = proj?.characters?.find(c => c.id === charId);
   updateBubble(bubbleId, { characterId: charId, characterName: ch?.name || '' });
 }
 

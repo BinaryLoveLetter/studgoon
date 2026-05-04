@@ -1066,8 +1066,8 @@ export async function generateShotPrompts(assets, duration, config = {}) {
     return mockGenerateShotPrompts(assets, duration);
   }
   const { genre = '悬疑', style = '暗黑电影感', mood = '紧张压抑', visualStyle = '赛博朋克' } = config;
-  const charDesc = (assets.characters || []).map(c => `${c.character_tag || '@character:' + c.name}: ${c.appearance}, ${c.clothing_key || c.clothing_daily}`).join('\n');
-  const sceneDesc = (assets.scenes || []).map(s => `${s.name}: ${s.description}`).join('\n');
+  const charDesc = (assets?.characters || []).map(c => `${c.character_tag || '@character:' + c.name}: ${c.appearance}, ${c.clothing_key || c.clothing_daily}`).join('\n');
+  const sceneDesc = (assets?.scenes || []).map(s => `${s.name}: ${s.description}`).join('\n');
   const shotCount = duration === '15s' ? 3 : duration === '30s' ? 5 : duration === '60s' ? 8 : 14;
 
   const visualStyleGuide = {
@@ -2371,8 +2371,8 @@ function mockEpisode(episodeNumber, bible, currentArc) {
         { location: '办公室', time: '白天', description: `${secondChar}坐在办公桌后，表情平静得不自然。${mainChar}将纸条放在桌上，观察对方的每一个微表情。`, dialogues: [{ character: secondChar, line: '你找到新证据了？有意思。', direction: '（端起咖啡杯，手指微微收紧）' }, { character: mainChar, line: '你不惊讶？一般人看到这个，第一反应应该是震惊。', direction: '（身体前倾，目光锁定对方）' }, { character: secondChar, line: '我该说的都说了。至于你信不信……那是你的事。', direction: '（回避目光，嘴角抽动了一下）' }, { character: thirdChar, line: '我查到了一些东西，你可能需要看看。', direction: '（推门进来，神色凝重，手里拿着一个文件袋）' }], notes: '中景对切，捕捉微表情' },
         { location: '天台', time: '黄昏', description: `${mainChar}站在天台边缘，夕阳将影子拉得很长。${thirdChar}递过来一份文件，里面是关于${secondChar}过去十年的隐秘记录。`, dialogues: [{ character: thirdChar, line: '这些记录被人刻意封存了，我花了很大代价才拿到。', direction: '（将文件递过去，声音压得很低）' }, { character: mainChar, line: '所以从一开始，他就在我们身边演戏。', direction: '（翻开文件，手指微微颤抖）' }, { character: thirdChar, line: '小心，知道这些的人……已经不多了。', direction: '（回头望向楼梯口，眼神警惕）' }], notes: '暖色调逆光，长焦压缩空间' },
       ],
-      characterStates: { [mainChar]: { status: '警觉且坚定', newInfo: '发现secondChar在演戏，获得关键文件' }, [secondChar]: { status: '被怀疑但仍在伪装', newInfo: '知道主角在追查自己' }, [thirdChar]: { status: '冒险提供情报', newInfo: '揭露了部分真相' } },
-      hook: '文件最后一页，是一个${mainChar}从未想到过的名字……',
+      characterStates: { [mainChar]: { status: '警觉且坚定', newInfo: `发现${secondChar}在演戏，获得关键文件` }, [secondChar]: { status: '被怀疑但仍在伪装', newInfo: '知道主角在追查自己' }, [thirdChar]: { status: '冒险提供情报', newInfo: '揭露了部分真相' } },
+      hook: `文件最后一页，是一个${mainChar}从未想到过的名字……`,
       foreshadowingPlanted: ['纸条上的数字串'],
       foreshadowingPayedOff: [],
     },
@@ -2385,7 +2385,7 @@ function mockEpisode(episodeNumber, bible, currentArc) {
         { location: '藏经阁', time: '午后', description: `${mainChar}独自在藏经阁翻阅古籍，寻找关于灵根异变的记载。${thirdChar}悄悄出现，带来一个惊人的消息。`, dialogues: [{ character: thirdChar, line: '别查了，你要找的东西不在书里。', direction: '（从书架后走出）' }, { character: mainChar, line: '你怎么知道我在找什么？', direction: '（警惕后退半步）' }, { character: thirdChar, line: '因为我也经历过。只不过我的异变……失败了。', direction: '（撸起袖子，露出手臂上触目惊心的黑色纹路）' }], notes: '暗色调，古书尘灰飞扬' },
       ],
       characterStates: { [mainChar]: { status: '灵根异变中', newInfo: '灵根被未知力量改造，三百年前有先例' }, [secondChar]: { status: '担忧且警惕', newInfo: '确认主角灵根异变' }, [thirdChar]: { status: '揭露自身秘密', newInfo: '曾经历类似异变但失败' } },
-      hook: '三百年前那个人留下的传承，就藏在${mainChar}的灵根深处……',
+      hook: `三百年前那个人留下的传承，就藏在${mainChar}的灵根深处……`,
       foreshadowingPlanted: ['灵根异变的真正来源'],
       foreshadowingPayedOff: [],
     },
@@ -2399,7 +2399,7 @@ function mockEpisode(episodeNumber, bible, currentArc) {
       ],
       characterStates: { [mainChar]: { status: '心动加速', newInfo: '发现对方也在意自己' }, [secondChar]: { status: '温柔守护', newInfo: '确认对方对自己也有感觉' }, [thirdChar]: { status: '助攻模式', newInfo: '察觉两人关系变化' } },
       hook: '明天，他约她一起吃午饭——但原因远比她想的复杂……',
-      foreshadowingPlanted: ['secondChar知道她喜欢棉花糖的原因'],
+      foreshadowingPlanted: [`${secondChar}知道她喜欢棉花糖的原因`],
       foreshadowingPayedOff: [],
     },
     '古装': {
@@ -2422,7 +2422,7 @@ function mockEpisode(episodeNumber, bible, currentArc) {
         { location: '仇人府邸', time: '夜晚', description: `${secondChar}设宴，${mainChar}以新身份假意赴约。觥筹交错间，${secondChar}突然问起一个只有过去的人才知道的问题。`, dialogues: [{ character: secondChar, line: '你来了，很好。', direction: '（举杯，目光审视）' }, { character: mainChar, line: '承蒙邀请，不胜荣幸。', direction: '（微笑举杯回敬，心跳加速但表面镇定）' }, { character: secondChar, line: '听说你从南边来？南边有个地方叫青石巷，你可知晓？', direction: '（突然放下酒杯，目光如炬）' }, { character: mainChar, line: '青石巷？略有耳闻，听说那里十年前发生过一场大火。', direction: '（内心惊涛骇浪，表面波澜不惊）' }, { character: thirdChar, line: '哈哈，那地方早就拆了，说这些扫兴的干嘛！来来来，喝酒！', direction: '（突然插话，举杯挡住secondChar的视线）' }], notes: '紧张对峙，微表情捕捉' },
       ],
       characterStates: { [mainChar]: { status: '惊险过关', newInfo: '仇人开始试探自己' }, [secondChar]: { status: '怀疑但未确认', newInfo: '试探未获明确结果' }, [thirdChar]: { status: '紧急救场', newInfo: '意识到主角身份可能暴露' } },
-      hook: '宴席散后，${secondChar}对心腹说了一句话：查清楚这个人的底细……',
+      hook: `宴席散后，${secondChar}对心腹说了一句话：查清楚这个人的底细……`,
       foreshadowingPlanted: ['青石巷的试探'],
       foreshadowingPayedOff: [],
     },
@@ -2435,8 +2435,8 @@ function mockEpisode(episodeNumber, bible, currentArc) {
         { location: '后院', time: '深夜', description: `${mainChar}独自在后院透气，${thirdChar}悄悄走来，手里拿着一个从${mainChar}房间找到的物品——一个在这个世界绝对不可能存在的东西。`, dialogues: [{ character: thirdChar, line: '我们……是不是在哪里见过？', direction: '（困惑地看着手中的物品，又看向主角）' }, { character: mainChar, line: '那个……我可以解释。', direction: '（脸色苍白，知道最担心的事发生了）' }, { character: thirdChar, line: '你不需要解释。我只想知道……你到底是谁？', direction: '（眼中没有恐惧，只有好奇和某种说不清的期待）' }], notes: '月光下的对话，物品特写' },
       ],
       characterStates: { [mainChar]: { status: '身份危机', newInfo: '被两人同时怀疑，物品暴露' }, [secondChar]: { status: '高度怀疑', newInfo: '发现主角不属于这个时代的证据' }, [thirdChar]: { status: '好奇而非恐惧', newInfo: '发现了主角的秘密物品' } },
-      hook: '${thirdChar}说"你到底是谁"的时候，眼中没有恐惧——只有期待。为什么？',
-      foreshadowingPlanted: ['thirdChar对穿越者的态度异常'],
+      hook: `${thirdChar}说"你到底是谁"的时候，眼中没有恐惧——只有期待。为什么？`,
+      foreshadowingPlanted: [`${thirdChar}对穿越者的态度异常`],
       foreshadowingPayedOff: [],
     },
     '重生': {
@@ -2448,8 +2448,8 @@ function mockEpisode(episodeNumber, bible, currentArc) {
         { location: '医院走廊', time: '傍晚', description: `${mainChar}赶到医院，试图阻止前世的那场医疗事故。但一切已经不一样了——因为之前的改变，病人已经转院了。蝴蝶效应正在加速。`, dialogues: [{ character: mainChar, line: '病人呢？3号床的病人呢？', direction: '（冲进护士站，声音急促）' }, { character: '护士', line: '今天上午已经转院了，家属要求的。', direction: '（翻看记录）' }, { character: mainChar, line: '转院？前世……不，之前不是这样的。', direction: '（喃喃自语，靠在墙上，意识到蝴蝶效应已经失控）' }], notes: '医院冷色调，主角的无力感' },
       ],
       characterStates: { [mainChar]: { status: '焦虑且失控', newInfo: '蝴蝶效应加速，前世经验越来越不可靠' }, [thirdChar]: { status: '神秘出现', newInfo: '是蝴蝶效应的产物，前世不存在' }, [secondChar]: { status: '按前世轨迹行动', newInfo: '尚未受到蝴蝶效应影响' } },
-      hook: '${thirdChar}到底是谁？她的出现，是蝴蝶效应的结果——还是另一个重生者？',
-      foreshadowingPlanted: ['前世不存在的人出现', '蝴蝶效应加速'],
+      hook: `${thirdChar}到底是谁？她的出现，是蝴蝶效应的结果——还是另一个重生者？`,
+      foreshadowingPlanted: [`前世不存在的人出现`, '蝴蝶效应加速'],
       foreshadowingPayedOff: [],
     },
   };

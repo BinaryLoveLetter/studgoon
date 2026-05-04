@@ -1,7 +1,7 @@
 import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
 import { renderSeriesView, renderAll } from '../render.js';
-import { showToast, escapeHtml } from '../utils.js';
-import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes, generateStoryboardFromScene } from '../llm.js';
+import { showToast } from '../utils.js';
+import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes } from '../llm.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 
 const GENRE_DEFAULTS = {

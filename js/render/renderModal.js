@@ -1,6 +1,6 @@
 import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
-import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
+import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';
 import { getComposeState } from '../compose.js';
 import { $, modalShell, inputField, gridRow, renderAll } from './renderCommon.js';

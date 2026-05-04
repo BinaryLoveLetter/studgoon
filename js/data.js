@@ -419,6 +419,7 @@ export async function initStorage() {
 }
 
 export function saveData(data) {
+  if (!data || !Array.isArray(data.projects)) return;
   try {
     const index = data.projects.map(p => ({ id: p.id, name: p.name, desc: p.desc || '', createdAt: p.createdAt }));
     safeSetItem(INDEX_KEY, JSON.stringify(index));
