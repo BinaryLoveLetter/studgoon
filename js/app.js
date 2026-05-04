@@ -405,6 +405,7 @@ const CLICK_HANDLERS = {
   '#btnSettings': handleBtnSettings,
   '#btnResetOnboarding': () => { resetOnboarding(); closeModal(); render(); },
   '.btn-submit-api': handleSubmitApi,
+  '[data-action="open-settings"]': (e, target) => { const btn = document.getElementById('btnSettings'); if (btn) btn.click(); },
   '#btnScanModels': (e, target) => handleScanModels(),
   '.canvas-template-btn': (e, target) => {
     const templateId = target.dataset.templateId;

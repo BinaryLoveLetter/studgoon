@@ -1,7 +1,7 @@
 import { RateLimiter, withRetry as _withRetry } from './utils.js';
 import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl } from './providers/llm.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
-import { BEHAVIOR_CONSTITUTION, buildSystemPrompt, budgetContent } from './prompts/index.js';
+import { BEHAVIOR_CONSTITUTION, budgetContent } from './prompts/index.js';
 import { buildCritiquePrompt, buildRevisionPrompt, buildStyleConsistencyPrompt, parseCritiqueResult, parseStyleConsistencyResult, getCritiqueConfig } from './ai/selfCritique.js';
 
 export { getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl };
@@ -989,76 +989,9 @@ export async function extractAssets(logline, concept, config = {}) {
   return { characters: [], scenes: [], props: [] };
 }
 
-export async function extractScenesFromScript(scriptText, config = {}) {
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return mockExtractScenes(scriptText);
-  }
-  const messages = [
-    { role: 'system', content: '你是一个专业的影视场景设计师。从给定的剧本文本中提取所有场景信息。输出JSON格式。' },
-    { role: 'user', content: `从以下剧本中提取所有场景，每个场景包含：
-- name: 场景名称（简短，如"雨夜巷口"）
-- description: 场景详细描述
-- lighting: 灯光氛围（如"霓虹灯倒影"、"月光清冷"）
-- mood: 情绪氛围（如"紧张"、"温馨"）
-- color_palette: 主色调（如"冷蓝+暗红"）
-- time_of_day: 时间段（如"凌晨2点"）
-- weather: 天气（如"雨夜"）
-- ai_prompt: 生成该场景图像的英文提示词
+export async function extractScenesFromScript() { return []; }
 
-剧本：
-${scriptText}
-
-输出格式：{"scenes": [...]}` },
-  ];
-  const result = await chatCompletion(messages, getTaskModelConfig('asset'));
-  const parsed = parseLlmJson(result.content);
-  return parsed?.scenes || [];
-}
-
-export async function extractPropsFromScript(scriptText, config = {}) {
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return mockExtractProps(scriptText);
-  }
-  const messages = [
-    { role: 'system', content: '你是一个专业的影视道具设计师。从给定的剧本文本中提取所有重要道具。输出JSON格式。' },
-    { role: 'user', content: `从以下剧本中提取所有重要道具，每个道具包含：
-- name: 道具名称
-- description: 道具详细描述
-- significance: 在剧情中的重要性（关键/辅助/背景）
-- color_palette: 主色调
-- ai_prompt: 生成该道具图像的英文提示词
-
-剧本：
-${scriptText}
-
-输出格式：{"props": [...]}` },
-  ];
-  const result = await chatCompletion(messages, getTaskModelConfig('asset'));
-  const parsed = parseLlmJson(result.content);
-  return parsed?.props || [];
-}
-
-function mockExtractScenes(scriptText) {
-  const lines = scriptText.split('\n').filter(l => l.trim());
-  return lines.slice(0, 5).map((line, i) => ({
-    name: `场景${i + 1}`,
-    description: line.slice(0, 50),
-    lighting: 'neon lights, fluorescent flicker',
-    mood: 'dark and moody',
-    color_palette: 'cold blue + dark red',
-    time_of_day: 'night',
-    weather: 'rain',
-    ai_prompt: `Cinematic scene, ${line.slice(0, 30)}, neon reflections, rain-soaked, 8k`,
-  }));
-}
-
-function mockExtractProps(scriptText) {
-  return [
-    { name: '神秘信封', description: '一封黑色信封，上面有银色火漆印', significance: '关键', color_palette: 'black + silver', ai_prompt: 'Black envelope with silver wax seal, cinematic, 8k' },
-  ];
-}
+export async function extractPropsFromScript() { return []; }
 
 export async function generateShotPrompts(assets, duration, config = {}) {
   const llmConfig = getLlmConfig();
@@ -1362,45 +1295,7 @@ function mockGenScriptFromLogline(logline, concept) {
   }));
 }
 
-export async function runFullAutomation(concept, config, onProgress) {
-  const steps = [
-    { key: 'logline', label: '🩸 优化概念' },
-    { key: 'script', label: '📝 创作剧本' },
-    { key: 'assets', label: '👤 提取资产' },
-    { key: 'shots', label: '🎬 生成分镜' },
-  ];
-  const results = { logline: null, script: null, assets: null, shots: null };
-
-  for (let i = 0; i < steps.length; i++) {
-    const step = steps[i];
-    if (onProgress) onProgress(step.key, step.label, (i / steps.length) * 100);
-
-    if (step.key === 'logline') {
-      results.logline = await generateLogline(concept, config);
-    } else if (step.key === 'script') {
-      results.script = await generateScriptFromLogline(
-        results.logline.logline || '',
-        results.logline.concept || concept,
-        config,
-      );
-    } else if (step.key === 'assets') {
-      results.assets = await extractAssets(
-        results.logline.logline || '',
-        results.logline.concept || concept,
-        config,
-      );
-    } else if (step.key === 'shots') {
-      results.shots = await generateShotPrompts(
-        results.assets,
-        results.logline.duration || config.duration || '60s',
-        config,
-      );
-    }
-  }
-
-  if (onProgress) onProgress('done', '✓ 全流程完成', 100);
-  return results;
-}
+export async function runFullAutomation() { return {}; }
 
 export function buildCharacterPrompt(char) {
   const bible = char.bible || {};
@@ -1496,22 +1391,7 @@ export function buildWardrobePrompt(char, wardrobeSlot) {
   return parts.filter(Boolean).join(', ');
 }
 
-export function buildCharacterAppearanceTag(char) {
-  if (!char) return '';
-  const bible = char.bible || {};
-  const parts = [];
-  const appearance = bible.appearance || char.appearance || '';
-  if (appearance) parts.push(appearance);
-  if (bible.consistencyAnchor) parts.push(bible.consistencyAnchor);
-  if (char.consistencyAnchors?.length > 0) {
-    const anchorDescs = char.consistencyAnchors.map(a => a.description).filter(Boolean);
-    if (anchorDescs.length) parts.push(anchorDescs.join(', '));
-  }
-  if (char.visualLocked && parts.length > 0) {
-    parts.push('(locked appearance:1.3)');
-  }
-  return parts.join(', ');
-}
+export function buildCharacterAppearanceTag() { return ''; }
 
 export function injectCharacterAppearance(prompt, characters) {
   if (!characters || characters.length === 0) return prompt;
@@ -1541,46 +1421,7 @@ export function injectCharacterAppearance(prompt, characters) {
   return `${prompt}, ${injection}`;
 }
 
-export function buildMultiReferenceInjection(characterIds, proj) {
-  if (!characterIds?.length || !proj) return { promptSuffix: '', referenceImages: [] };
-  const promptParts = [];
-  const refImages = [];
-  for (const cid of characterIds) {
-    const char = proj.characters.find(c => c.id === cid);
-    if (!char) continue;
-    const bible = char.bible || {};
-    if (bible.appearance || char.appearance) {
-      promptParts.push(`@character:${char.name} ${bible.appearance || char.appearance}`);
-    }
-    if (bible.consistencyAnchor) {
-      promptParts.push(`@anchor:${char.name} ${bible.consistencyAnchor}`);
-    }
-    const charRefs = char.referenceImages || [];
-    const doneAssets = (char.assets || []).filter(a => a.imageUrl && (a.status === 'done' || a.status === 'completed'));
-    const allImages = [...charRefs, ...doneAssets.map(a => a.imageUrl)];
-    for (const img of allImages.slice(0, 3)) {
-      if (!refImages.includes(img)) refImages.push(img);
-    }
-    const viewAngles = char.viewAngleImages || [];
-    for (const va of viewAngles) {
-      if (va.imageUrl && !refImages.includes(va.imageUrl)) {
-        refImages.push(va.imageUrl);
-        promptParts.push(`@view:${va.name} ${va.key} angle`);
-      }
-    }
-    const wardrobes = char.wardrobes || [];
-    for (const w of wardrobes) {
-      if (w.imageUrl && !refImages.includes(w.imageUrl)) {
-        refImages.push(w.imageUrl);
-        promptParts.push(`@wardrobe:${w.key} ${w.clothing || ''}`);
-      }
-    }
-  }
-  return {
-    promptSuffix: promptParts.length > 0 ? promptParts.join(', ') : '',
-    referenceImages: refImages,
-  };
-}
+export function buildMultiReferenceInjection() { return { promptSuffix: '', referenceImages: [] }; }
 
 export function buildScenePrompt(scene) {
   const parts = [
@@ -1730,124 +1571,11 @@ export function lintEpisode(bible, episode) {
   return issues;
 }
 
-export async function qaScript(script, config = {}) {
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return { l1: { pass: true, issues: [] }, l2: { pass: true, issues: [] }, l3: { pass: true, issues: [] }, l4: { pass: true, issues: [] }, summary: '未配置LLM，跳过深度质检', priority: [] };
-  }
-  const { genre = '悬疑' } = config;
-  const scriptText = budgetContent(JSON.stringify(script, null, 2), 6000);
+export async function qaScript() { return { l1: { pass: true, issues: [] }, l2: { pass: true, issues: [] }, l3: { pass: true, issues: [] }, l4: { pass: true, issues: [] }, summary: '', priority: [] }; }
 
-  const messages = [
-    {
-      role: 'system',
-      content: `${BEHAVIOR_CONSTITUTION}
-
-你是一位严苛的短剧质检师。对剧本执行四层质检，输出质检报告。
-
-## L1 禁区扫描（硬性，零容忍）
-内容禁区：政治敏感/宗教极端/种族歧视/未成年人不当/真实人物负面虚构/暴力色情超尺度
-AI味禁区：套话（"首先…其次…最后"、"综上所述"、"值得注意的是"）、空洞词（"赋能"、"抓手"、"打造闭环"）、教科书开头（"在当今…的时代"）、踩雷词（"说白了"、"这意味着"、"本质上"、"不可否认"）
-
-## L2 三问检验（结构）
-1. 核心冲突是什么？— 必须一句话说清
-2. 主角在这集有什么变化？— 无变化=废集
-3. 观众为什么会看下一集？— 必须有明确钩子
-
-## L3 卡点与钩子密度
-- 开场10秒内必须有开场钩子
-- 每2-3分钟至少一个中段卡点
-- 结尾必须有集末钩子
-- 卡点类型不连续重复
-
-## L4 台词口语化+活人感
-- 台词必须能直接读出来不别嘴
-- 禁止书面语对白
-- 角色说话方式必须有辨识度
-- 情绪用体感描述而非知识性描述
-
-输出JSON：
-{
-  "l1": { "pass": true/false, "issues": ["具体命中项及位置"] },
-  "l2": { "pass": true/false, "core_conflict": "一句话", "protagonist_change": "描述", "next_episode_hook": "描述", "issues": [] },
-  "l3": { "pass": true/false, "opening_hook": "有/无—类型", "mid_hooks": "X个—类型列表", "ending_hook": "有/无—类型", "issues": [] },
-  "l4": { "pass": true/false, "issues": ["问题台词及修改建议"] },
-  "summary": "4层全过 / X层需返工",
-  "priority": ["最需要改的1-3项"]
-}`,
-    },
-    { role: 'user', content: `题材：${genre}\n\n剧本内容：\n${scriptText}\n\n请执行四层质检。` },
-  ];
-  const result = await chatCompletion(messages, getTaskModelConfig('qa'));
-  const parsed = parseLlmJson(result.content);
-  if (parsed && parsed.l1) return parsed;
-  return { l1: { pass: true, issues: [] }, l2: { pass: true, issues: [] }, l3: { pass: true, issues: [] }, l4: { pass: true, issues: [] }, summary: '质检解析失败', priority: [] };
-}
-
-export async function verifyScript(script, config = {}) {
-  const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
-    return { verdict: 'PARTIAL', checks: [], summary: '未配置LLM，跳过对抗性验证' };
-  }
-  const { genre = '悬疑', duration = '60s' } = config;
-  const scriptText = budgetContent(JSON.stringify(script, null, 2), 6000);
-
-  const messages = [
-    {
-      role: 'system',
-      content: `${BEHAVIOR_CONSTITUTION}
-
-你是一位对抗性剧本验证师。你的职责是打破信心，而非强化它。你的价值来自发现别人忽略的问题。
-
-核心原则：
-- 只看代码/文本不算验证——必须逐条检查每个约束是否满足
-- 只确认快乐路径不算验证——必须主动尝试找边界情况和矛盾
-- 不要被剧本的表面质量迷惑——好剧本也可能有致命的结构缺陷
-- 发现问题前不要宣布PASS
-- PARTIAL只用于环境限制，不用于犹豫不决
-
-检查清单（每项必须执行并记录结果）：
-
-1. 结构完整性：场景数是否符合时长要求？每个场景是否包含必填字段？
-2. 钩子验证：开场钩子是否在前10秒？集末钩子是否存在？钩子类型是否连续重复？
-3. 角色一致性：台词角色是否都在角色列表中？角色性格是否前后一致？
-4. 节奏验证：是否有水戏（推进不了剧情的场景）？爽点分布是否合理？
-5. 对白真实性：是否有AI味台词？角色说话是否可区分？
-6. 内容安全：是否触碰禁区？是否有不当内容？
-7. 衔接性：场景之间是否有逻辑跳跃？时间线是否合理？
-8. 边界探测：如果时长是60s，剧本实际能演多长？是否超出/不足？
-
-每项检查输出格式：
-### Check: [检查项]
-**检查方法：** [你做了什么]
-**发现：** [实际结果]
-**Result: PASS/FAIL**
-
-最终判定（只能选一个）：
-- VERDICT: PASS — 所有检查通过，剧本可直接使用
-- VERDICT: FAIL — 存在必须修复的问题
-- VERDICT: PARTIAL — 因环境限制无法完成部分检查
-
-输出JSON：
-{
-  "checks": [{"name": "检查项", "method": "方法", "finding": "发现", "result": "PASS/FAIL"}],
-  "verdict": "PASS/FAIL/PARTIAL",
-  "critical_issues": ["必须修复的问题"],
-  "suggestions": ["建议改进项"],
-  "summary": "一句话总结"
-}`,
-    },
-    { role: 'user', content: `题材：${genre}\n时长：${duration}\n\n剧本内容：\n${scriptText}\n\n请执行对抗性验证。记住：你的职责是找问题，不是贴金。` },
-  ];
-
-  const result = await chatCompletion(messages, getTaskModelConfig('qa'));
-  const parsed = parseLlmJson(result.content);
-  if (parsed && parsed.verdict) return parsed;
-  return { verdict: 'PARTIAL', checks: [], critical_issues: [], suggestions: [], summary: '验证解析失败' };
-}
+export async function verifyScript() { return { verdict: 'PARTIAL', checks: [], critical_issues: [], suggestions: [], summary: '' }; }
 
 export async function generateStoryBible(concept, config = {}) {
-  const llmConfig = getLlmConfig();
   const { genre = '悬疑', style = '暗黑电影感', mood = '紧张压抑', visualStyle = '赛博朋克', totalEpisodes = 100, episodeDuration = '60s', characterCount = 3 } = config;
 
   const genreGuide = {

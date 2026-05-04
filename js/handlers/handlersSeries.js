@@ -71,7 +71,6 @@ async function handleGenBible(isRegen = false) {
     renderSeriesView();
     showToast(isRegen ? '✅ 故事圣经已重新生成！' : '✅ 故事圣经已生成！可编辑后继续');
   } catch (err) {
-    console.error('Story bible error:', err);
     showToast('❌ 故事圣经生成失败: ' + err.message, false);
   } finally {
     hideLoading();
@@ -100,8 +99,7 @@ async function handleGenArcPlan(isRegen = false) {
     renderSeriesView();
     showToast(isRegen ? '✅ 弧线已重新规划！' : '✅ 弧线规划完成！');
   } catch (err) {
-    console.error('Arc plan error:', err);
-    showToast('❌ 弧线规划失败: ' + err.message, false);
+    showToast('❌ 弧线计划生成失败: ' + err.message, false);
   } finally {
     hideLoading();
     s.generatingLock = false;
@@ -147,8 +145,7 @@ async function handleGenSingleEpisode() {
       }
     }, 100);
   } catch (err) {
-    console.error('Episode gen error:', err);
-    showToast('❌ 生成失败: ' + err.message, false);
+    showToast('❌ 单集生成失败: ' + err.message, false);
   } finally {
     hideLoading();
     s.generatingLock = false;
@@ -187,7 +184,6 @@ async function handleBatchGenEpisodes() {
     renderSeriesView();
     showToast(`✅ 已批量生成 ${newEps.length} 集！`);
   } catch (err) {
-    console.error('Batch gen error:', err);
     showToast('❌ 批量生成失败: ' + err.message, false);
   } finally {
     s.generatingLock = false;
@@ -273,8 +269,7 @@ async function handleOneClickCreate() {
       showToast(`✅ 已生成 ${finalEps.length}/${totalEps} 集，可继续点击「一键创作」或手动生成`);
     }
   } catch (err) {
-    console.error('One-click create error:', err);
-    showToast('❌ 一键创作失败: ' + err.message, false);
+    showToast('❌ 一键创建失败: ' + err.message, false);
   } finally {
     s.generatingLock = false;
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🚀 一键创作'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
@@ -345,7 +340,6 @@ async function handleSaveAndRegenBible() {
     renderSeriesView();
     showToast('✅ 故事圣经已重新生成！弧线规划已清空，请重新规划');
   } catch (err) {
-    console.error('Regen bible error:', err);
     showToast('❌ 重新生成失败: ' + err.message, false);
   }
 }
@@ -589,8 +583,7 @@ export function handleEpRegen(e, target) {
       renderSeriesView();
       showToast(`✅ 第 ${ep.episodeNumber} 集已重新生成！`);
     } catch (err) {
-      console.error('Regen error:', err);
-      showToast('❌ 重新生成失败: ' + err.message, false);
+      showToast(err.message || '重新生成失败', false);
     } finally {
       s.generatingLock = false;
     }

@@ -1,5 +1,3 @@
-import { $ } from './renderCommon.js';
-
 let helpPanelVisible = false;
 
 export function toggleHelpPanel() {

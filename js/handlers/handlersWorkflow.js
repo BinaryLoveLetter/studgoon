@@ -321,7 +321,6 @@ export async function handleComposeVideo() {
     renderAll();
     showToast('🎉 视频合成完成，已开始下载！');
   } catch (err) {
-    console.error('Compose error:', err);
     closeModal();
     renderAll();
     showToast(`合成失败: ${err.message}`, false);
@@ -447,8 +446,7 @@ export async function runAutoGeneration(proj, projectInfo) {
     showToast('🎉 全流程自动生成完成！可前往分镜面板查看');
 
   } catch (err) {
-    console.error('Auto generation error:', err);
-    showToast(`❌ 生成失败（步骤 ${currentStep + 1}/3）: ${err.message}`, false);
+    showToast('❌ 自动生成失败: ' + err.message, false);
   }
 }
 

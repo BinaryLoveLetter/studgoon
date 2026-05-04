@@ -3,7 +3,7 @@ import { escapeHtml } from '../utils.js';
 import { $, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
 import { TimelineBar } from '../components/TimelineBar.js';
-import { formatPanelForDisplay, generateStoryboardPrompt, generateImagePrompt, estimateTokenCount } from '../ai/storyboardPrompt.js';
+import { formatPanelForDisplay, generateStoryboardPrompt, generateImagePrompt } from '../ai/storyboardPrompt.js';
 
 let timelinePlaying = false;
 let timelineTimer = null;

@@ -1,8 +1,7 @@
 import { isAuditMode, getAuditLogs, getLastCheckResult, runFullAudit, clearAuditLogs, toggleAuditMode } from '../audit.js';
 import { getState, getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
-
-const $ = sel => document.querySelector(sel);
+import { $ } from './renderCommon.js';
 
 export function renderAuditPanel() {
   if (!isAuditMode()) {

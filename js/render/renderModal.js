@@ -801,7 +801,7 @@ export function renderModal() {
     const modelSelect = modelOpts
       ? inputField('modalApiModel', '选择模型', { type: 'select', value: `<option value="">-- 默认模型 --</option>${modelOpts}` })
       : '';
-    const modeBanner = `<div class="flex items-center gap-2 p-2.5 rounded-lg ${mock ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}"><div class="w-2 h-2 rounded-full ${mock ? 'bg-amber-400' : 'bg-emerald-400'}"></div><span class="text-xs ${mock ? 'text-amber-400' : 'text-emerald-400'}">${mock ? 'Mock 模式 — 将返回模拟图片' : `${apiStatus.providerIcon} ${apiStatus.providerName} — 将调用真实 API`}</span><button class="text-[11px] text-accent hover:underline ml-auto" onclick="document.getElementById('btnSettings')?.click()">切换配置</button></div>`;
+    const modeBanner = `<div class="flex items-center gap-2 p-2.5 rounded-lg ${mock ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-emerald-500/10 border border-emerald-500/20'}"><div class="w-2 h-2 rounded-full ${mock ? 'bg-amber-400' : 'bg-emerald-400'}"></div><span class="text-xs ${mock ? 'text-amber-400' : 'text-emerald-400'}">${mock ? 'Mock 模式 — 将返回模拟图片' : `${apiStatus.providerIcon} ${apiStatus.providerName} — 将调用真实 API`}</span><button class="text-[11px] text-accent hover:underline ml-auto" data-action="open-settings">切换配置</button></div>`;
     const progressHtml = `<div id="apiSubmitStatus" class="hidden text-sm text-gray-400"><div class="flex items-center gap-2"><div class="pulse-dot"></div><span id="apiSubmitStatusText">正在提交任务...</span></div><div class="progress-bar mt-2"><div id="apiSubmitProgress" class="progress-bar-fill" style="width: 0%"></div></div></div>`;
     content.innerHTML = modalShell(
       `提交到 ${apiStatus.providerName}`,
@@ -857,7 +857,7 @@ export function renderModal() {
           <div class="text-xs ${llmReady ? 'text-emerald-400' : 'text-amber-400'}">${llmReady ? `${llmStatus.providerIcon} ${llmStatus.providerName} 就绪` : '⚠️ LLM 未配置'}</div>
           <div class="text-[11px] ${llmReady ? 'text-gray-500' : 'text-amber-400/70'}">${llmReady ? '可自动生成角色、剧本、分镜' : '使用 Mock 数据生成（可正常体验）'}</div>
         </div>
-        <button class="text-[11px] text-accent hover:underline whitespace-nowrap" onclick="document.getElementById('btnSettings')?.click()">${llmReady ? '修改' : '配置 LLM'}</button>
+        <button class="text-[11px] text-accent hover:underline whitespace-nowrap" data-action="open-settings">${llmReady ? '修改' : '配置 LLM'}</button>
       </div>
       <div class="flex items-center gap-2 pt-2">
         <input id="modalAutoGenerate" type="checkbox" checked class="rounded border-line bg-bg-700 text-accent focus:ring-accent/20 w-4 h-4">

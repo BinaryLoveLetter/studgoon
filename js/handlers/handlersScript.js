@@ -37,7 +37,6 @@ export function handleScriptDelete(e, target) {
     deleteScript(scriptId);
     renderAll();
   });
-  renderAll();
 }
 
 export function handleSceneDelete(e, target) {
@@ -47,7 +46,6 @@ export function handleSceneDelete(e, target) {
     deleteScene(scriptId, sceneId);
     renderAll();
   });
-  renderAll();
 }
 
 export function handleDialogueAdd(e, target) {
@@ -65,7 +63,6 @@ export function handleDialogueDelete(e, target) {
     deleteDialogue(scriptId, sceneId, dlgIdx);
     renderAll();
   });
-  renderAll();
 }
 
 export function handleCopyPanelPrompt(e, target) {
