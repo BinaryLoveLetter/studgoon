@@ -188,7 +188,7 @@ export async function handleScanModels() {
     const videoCount = result.models.filter(m => m.type === 'video').length;
     const audioCount = result.models.filter(m => m.type === 'audio').length;
     if (scanResult) {
-      scanResult.innerHTML = `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><div class="flex items-center justify-between mb-2"><span class="text-xs text-emerald-400">✓ 扫描完成 (${result.total} 个模型)</span></div><div class="flex gap-3 text-[11px]"><span class="text-emerald-400">🖼 图像: ${imageCount}</span><span class="text-blue-400">🎬 视频: ${videoCount}</span><span class="text-purple-400">🔊 音频: ${audioCount}</span></div>${result.errors.length > 0 ? `<div class="mt-1 text-[11px] text-amber-400">${result.errors.join('; ')}</div>` : ''}</div>`;
+      scanResult.innerHTML = `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><div class="flex items-center justify-between mb-2"><span class="text-xs text-emerald-400">✓ 扫描完成 (${result.total} 个模型)</span></div><div class="flex gap-3 text-[11px]"><span class="text-emerald-400">🖼 图像: ${imageCount}</span><span class="text-blue-400">🎬 视频: ${videoCount}</span><span class="text-purple-400">🔊 音频: ${audioCount}</span></div>${result.errors.length > 0 ? `<div class="mt-1 text-[11px] text-amber-400">${escapeHtml(result.errors.join('; '))}</div>` : ''}</div>`;
     }
     showToast(`扫描完成，发现 ${result.total} 个可用模型`);
   } catch (err) {

@@ -112,7 +112,7 @@ export function renderComposeView() {
         <div class="glass rounded-2xl p-5">
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-sm font-bold text-gray-200">📊 素材总览</h3>
-            <span class="text-[10px] text-gray-500">${totalPanels} 个镜头 · ${totalDuration}s · ${proj.name}</span>
+            <span class="text-[10px] text-gray-500">${totalPanels} 个镜头 · ${totalDuration}s · ${escapeHtml(proj.name)}</span>
           </div>
           <div class="flex gap-3 overflow-x-auto pb-2">
             ${panelPreview}

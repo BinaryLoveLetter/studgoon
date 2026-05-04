@@ -1,6 +1,6 @@
 import { getState, setView, openModal, closeModal, openConfirmModal, deleteProject, getData, getCurrentProject, setOnChange, setWorkflowStep, restoreWorkflowFromProject, forcePersist } from './state.js';
 import { renderAll } from './render.js';
-import { showToast, copyText, registerShortcut, initLazyImages } from './utils.js';
+import { showToast, copyText, registerShortcut, initLazyImages, debounce } from './utils.js';
 import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
@@ -36,9 +36,10 @@ export function init() {
     showToast('存储初始化失败，部分功能可能不可用', false);
     render();
   });
+  const debouncedRender = debounce(() => render(), 16);
   setOnChange(() => {
     syncFromLegacyState(getState());
-    requestAnimationFrame(() => render());
+    requestAnimationFrame(debouncedRender);
   });
   bindGlobalEvents();
   bindShortcuts();

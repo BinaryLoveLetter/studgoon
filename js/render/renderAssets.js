@@ -376,7 +376,10 @@ export function renderMainAssetContent() {
       const t = document.createElement('button');
       t.className = `thumb relative aspect-square rounded-lg overflow-hidden border border-line hover:border-accent/60 transition group ${a && asset.id === a.id ? 'active' : ''}`;
       if (asset.imageUrl) {
-        t.style.backgroundImage = `url("${asset.imageUrl.replace(/"/g, '%22')}")`;
+        const safeUrl = asset.imageUrl.replace(/"/g, '%22');
+        if (/^(https?:|data:image\/)/i.test(safeUrl)) {
+          t.style.backgroundImage = `url("${safeUrl}")`;
+        }
         t.style.backgroundSize = 'cover';
         t.style.backgroundPosition = 'center';
       } else {

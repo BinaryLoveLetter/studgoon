@@ -201,7 +201,7 @@ export function renderModal() {
               ${isVideo ? `<video src="${url}" controls class="absolute inset-0 w-full h-full object-contain"></video>` : `<img src="${url}" class="absolute inset-0 w-full h-full object-contain" alt="上传预览" />`}
             </div>
             <div class="flex items-center gap-2 mt-2 text-[11px] text-gray-400">
-              <span>${file.name}</span>
+              <span>${escapeHtml(file.name)}</span>
               <span class="text-gray-600">·</span>
               <span>${(file.size / 1024).toFixed(1)} KB</span>
             </div>
@@ -674,7 +674,7 @@ export function renderModal() {
               if (resp.ok) {
                 const data = await resp.json().catch(() => null);
                 if (testResult) {
-                  testResult.innerHTML = `<div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><span class="text-xs text-emerald-400">✓ 连接成功！模型响应正常</span>${data?.model ? `<span class="text-[11px] text-gray-500 ml-2">(${data.model})</span>` : ''}<div class="text-[11px] text-emerald-400/60 mt-1">请点击下方「保存配置」使配置生效</div></div>`;
+                  testResult.innerHTML = `<div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20"><span class="text-xs text-emerald-400">✓ 连接成功！模型响应正常</span>${data?.model ? `<span class="text-[11px] text-gray-500 ml-2">(${escapeHtml(data.model)})</span>` : ''}<div class="text-[11px] text-emerald-400/60 mt-1">请点击下方「保存配置」使配置生效</div></div>`;
                 }
               } else {
                 const text = await resp.text().catch(() => '');

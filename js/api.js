@@ -586,7 +586,17 @@ export function getApiStatus() {
   };
 }
 
+async function handleHttpError(resp, providerName, statusMessages = {}) {
+  const text = await resp.text().catch(() => '');
+  const customMsg = statusMessages[resp.status];
+  if (customMsg) throw new Error(customMsg);
+  throw new Error(`${providerName}请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+}
+
 async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('网络不可用，请检查网络连接');
+  }
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
   try {
@@ -1218,6 +1228,8 @@ async function submitGenericTask(prompt, options = {}) {
 }
 
 export async function submitTask(prompt, options = {}) {
+  if (!prompt || !prompt.trim()) throw new Error('提示词不能为空');
+  if (prompt.length > 10000) throw new Error('提示词过长（超过10000字符），请精简后重试');
   const config = getApiConfig();
 
   if (config.apiMode === 'mock') return mockSubmitTask(prompt, options);
@@ -1364,11 +1376,12 @@ export async function getTaskStatus(taskId) {
   return { taskId, status: 'completed', images: [] };
 }
 
-export async function pollTaskUntilDone(taskId, onProgress, maxAttempts = POLL_MAX_ATTEMPTS) {
+export async function pollTaskUntilDone(taskId, onProgress, maxAttempts = POLL_MAX_ATTEMPTS, signal) {
   const config = getApiConfig();
 
   if (config.apiMode === 'mock') {
     for (let i = 0; i < 3; i++) {
+      if (signal?.aborted) throw new Error('任务已取消');
       await new Promise(r => setTimeout(r, MOCK_DELAY));
       if (onProgress) onProgress({ status: 'processing', progress: (i + 1) * 33 }, i);
     }
@@ -1376,6 +1389,7 @@ export async function pollTaskUntilDone(taskId, onProgress, maxAttempts = POLL_M
   }
 
   for (let i = 0; i < maxAttempts; i++) {
+    if (signal?.aborted) throw new Error('任务已取消');
     const result = await getTaskStatus(taskId);
     if (result.status === 'completed' || result.status === 'success') return result;
     if (result.status === 'failed' || result.status === 'error') throw new Error(result.message || '任务执行失败');
@@ -1410,7 +1424,7 @@ export async function downloadImage(url) {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (e) => resolve(e.target.result);
-      reader.onerror = () => resolve(url);
+      reader.onerror = () => reject(new Error('图片读取失败'));
       reader.readAsDataURL(blob);
     });
   } catch (err) {
@@ -1419,10 +1433,10 @@ export async function downloadImage(url) {
         const response = await fetchWithTimeout(url, {}, 60000);
         if (!response.ok) throw new Error(`下载图片失败 (${response.status})`);
         const blob = await response.blob();
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = (e) => resolve(e.target.result);
-          reader.onerror = () => resolve(url);
+          reader.onerror = () => reject(new Error('图片读取失败'));
           reader.readAsDataURL(blob);
         });
       } catch {}
