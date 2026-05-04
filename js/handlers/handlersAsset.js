@@ -1,6 +1,6 @@
 import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
 import { renderAll } from '../render.js';
-import { showToast } from '../utils.js';
+import { showToast, handleActionError } from '../utils.js';
 import { getApiStatus, submitAndPoll, downloadImage, getApiConfig } from '../api.js';
 import { batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { closeAndToast, val, el, readFileAsDataURL, openFullscreenPreview, closeFullscreenPreview, downloadAssetFile } from './handlersCommon.js';
@@ -115,7 +115,7 @@ export function handleSubmitChar(e, target) {
     renderAll();
     showToast(`✓ ${charName} 立绘生成完成`);
   }).catch(err => {
-    showToast(err.message || '图像生成失败', false);
+    handleActionError(err, '图像生成失败');
   });
 }
 
@@ -158,7 +158,7 @@ export function handleSubmitScene(e, target) {
     renderAll();
     showToast(`✓ 场景 ${sceneName} 生成完成`);
   }).catch(err => {
-    showToast(err.message || '图像生成失败', false);
+    handleActionError(err, '图像生成失败');
   });
 }
 
@@ -196,7 +196,7 @@ export function handleCharRefImageUpload(e) {
     renderAll();
     showToast('✓ 参考图已添加');
   }).catch(err => {
-    showToast(err.message || '参考图读取失败', false);
+    handleActionError(err, '参考图读取失败');
   });
 }
 
@@ -329,7 +329,7 @@ export function handleGenerateTurnaround(e, target) {
     renderAll();
     showToast(`✓ ${charName} 四视图生成完成`);
   }).catch(err => {
-    showToast(err.message || '四视图生成失败', false);
+    handleActionError(err, '四视图生成失败');
   });
 }
 
@@ -356,7 +356,7 @@ export function handleGenerateViewAngle(e, target) {
     renderAll();
     showToast(`✓ ${char.name} ${viewAngle} 视角生成完成`);
   }).catch(err => {
-    showToast(err.message || '视角图生成失败', false);
+    handleActionError(err, '视角图生成失败');
   });
 }
 
@@ -385,7 +385,7 @@ export function handleGenerateWardrobe(e, target) {
     renderAll();
     showToast(`✓ ${char.name} ${wardrobeSlot} 造型生成完成`);
   }).catch(err => {
-    showToast(err.message || '造型生成失败', false);
+    handleActionError(err, '造型生成失败');
   });
 }
 
@@ -406,5 +406,7 @@ export function handleCameoVisionScore(e, target) {
     } else {
       showToast(`⚠️ Cameo Vision 评分: ${score.overall}分 (低于阈值${CAMEO_VISION_CONFIG.scoreThreshold})`, false);
     }
+  }).catch(err => {
+    handleActionError(err, 'Cameo Vision 评分失败');
   });
 }

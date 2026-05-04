@@ -302,7 +302,7 @@ export function renderModal() {
     const apiProviders = getAllProviders();
     const currentApiProvider = apiStatus.provider || 'runninghub';
     const apiProviderOpts = apiProviders.map(p =>
-      `<option value="${p.id}" ${p.id === currentApiProvider ? 'selected' : ''}>${p.icon} ${p.name}</option>`
+      `<option value="${escapeHtml(p.id)}" ${p.id === currentApiProvider ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`
     ).join('');
     const modeOpts = `<option value="mock" ${apiStatus.mode === 'mock' ? 'selected' : ''}>Mock 模式</option><option value="live" ${apiStatus.mode === 'live' ? 'selected' : ''}>Live 模式</option>`;
 
@@ -310,29 +310,29 @@ export function renderModal() {
     const llmProviders = getAllLlmProviders();
     const currentLlmProvider = llmStatus.provider || 'deepseek';
     const llmProviderOpts = llmProviders.map(p =>
-      `<option value="${p.id}" ${p.id === currentLlmProvider ? 'selected' : ''}>${p.icon} ${p.name}</option>`
+      `<option value="${escapeHtml(p.id)}" ${p.id === currentLlmProvider ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`
     ).join('');
     const currentLlmProviderInfo = llmProviders.find(p => p.id === currentLlmProvider);
     const llmModelOpts = (currentLlmProviderInfo?.models || []).map(m =>
-      `<option value="${m}" ${m === llmStatus.model ? 'selected' : ''}>${m}</option>`
+      `<option value="${escapeHtml(m)}" ${m === llmStatus.model ? 'selected' : ''}>${escapeHtml(m)}</option>`
     ).join('');
 
     const videoProviders = getAllVideoProviders();
     const videoConfig = getVideoConfig();
     const videoStatus = getVideoStatus();
     const videoProviderOpts = videoProviders.map(p =>
-      `<option value="${p.id}" ${p.id === videoConfig.provider ? 'selected' : ''}>${p.icon} ${p.name}</option>`
+      `<option value="${escapeHtml(p.id)}" ${p.id === videoConfig.provider ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`
     ).join('');
     const currentVideoProvider = videoProviders.find(p => p.id === videoConfig.provider);
     const videoModelOpts = (currentVideoProvider?.models || []).map(m =>
-      `<option value="${m}" ${m === videoConfig.model ? 'selected' : ''}>${m}</option>`
+      `<option value="${escapeHtml(m)}" ${m === videoConfig.model ? 'selected' : ''}>${escapeHtml(m)}</option>`
     ).join('');
 
     const ttsProviders = getAllTTSProviders();
     const ttsConfig = getTTSConfig();
     const ttsStatus = getTTSStatus();
     const ttsProviderOpts = ttsProviders.map(p =>
-      `<option value="${p.id}" ${p.id === ttsConfig.provider ? 'selected' : ''}>${p.icon} ${p.name}</option>`
+      `<option value="${escapeHtml(p.id)}" ${p.id === ttsConfig.provider ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`
     ).join('');
     const currentTtsProvider = ttsProviders.find(p => p.id === ttsConfig.provider);
 
@@ -419,10 +419,10 @@ export function renderModal() {
                 groups[g].push(m);
               });
               return Object.entries(groups).map(([g, ms]) =>
-                `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('')}</optgroup>`
+                `<optgroup label="${escapeHtml(g)}">${ms.map(m => `<option value="${escapeHtml(m.id)}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${escapeHtml(m.name)} — ${escapeHtml(m.desc)}</option>`).join('')}</optgroup>`
               ).join('');
             }
-            return currentModels.map(m => `<option value="${m.id}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('');
+            return currentModels.map(m => `<option value="${escapeHtml(m.id)}" ${apiConfig.imageModel === m.id ? 'selected' : ''}>${escapeHtml(m.name)} — ${escapeHtml(m.desc)}</option>`).join('');
           })()
         : '';
 
@@ -788,14 +788,14 @@ export function renderModal() {
           groups[g].push(m);
         });
         modelOpts = Object.entries(groups).map(([g, ms]) =>
-          `<optgroup label="${g}">${ms.map(m => `<option value="${m.id}" ${config.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('')}</optgroup>`
+          `<optgroup label="${escapeHtml(g)}">${ms.map(m => `<option value="${escapeHtml(m.id)}" ${config.imageModel === m.id ? 'selected' : ''}>${escapeHtml(m.name)} — ${escapeHtml(m.desc)}</option>`).join('')}</optgroup>`
         ).join('');
       } else {
-        modelOpts = providerModels.map(m => `<option value="${m.id}" ${config.imageModel === m.id ? 'selected' : ''}>${m.name} — ${m.desc}</option>`).join('');
+        modelOpts = providerModels.map(m => `<option value="${escapeHtml(m.id)}" ${config.imageModel === m.id ? 'selected' : ''}>${escapeHtml(m.name)} — ${escapeHtml(m.desc)}</option>`).join('');
       }
     } else {
       modelOpts = (apiStatus.scannedModels || []).map(m =>
-        `<option value="${m.id}">${m.type === 'video' ? '🎬' : m.type === 'audio' ? '🔊' : '🖼'} ${m.name} (${m.categoryLabel})</option>`
+        `<option value="${escapeHtml(m.id)}">${m.type === 'video' ? '🎬' : m.type === 'audio' ? '🔊' : '🖼'} ${escapeHtml(m.name)} (${escapeHtml(m.categoryLabel)})</option>`
       ).join('');
     }
     const modelSelect = modelOpts

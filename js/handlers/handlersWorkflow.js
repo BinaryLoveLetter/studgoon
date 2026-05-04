@@ -1,6 +1,6 @@
 import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
 import { renderAll } from '../render.js';
-import { showToast, randomAvatarColor } from '../utils.js';
+import { showToast, randomAvatarColor, handleActionError } from '../utils.js';
 import { isMockMode } from '../api.js';
 import { exportData } from '../data.js';
 import { generateWithCritique, checkStyleConsistency } from '../llm.js';
@@ -28,9 +28,7 @@ export function handleAutoRun(e, target) {
       renderAll();
       showToast('✓ 概念优化完成，请复审后确认进入下一步');
     }).catch(err => {
-      hideLoading();
-      renderAll();
-      showToast(err.message || '概念优化失败', false);
+      handleActionError(err, '概念优化失败', { hideLoadingFn: hideLoading, afterFn: renderAll });
     });
     return;
   }
@@ -80,8 +78,7 @@ export function handleGenerateLogline(e, target) {
     renderAll();
     showToast('✓ 概念优化完成');
   }).catch(err => {
-    hideLoading();
-    showToast(err.message || '生成失败', false);
+    handleActionError(err, '生成失败', { hideLoadingFn: hideLoading });
   });
 }
 
@@ -99,8 +96,7 @@ export function handleApproveLogline(e, target) {
     renderAll();
     showToast('✓ 剧本创作完成，请复审');
   }).catch(err => {
-    hideLoading();
-    showToast(err.message || '剧本创作失败', false);
+    handleActionError(err, '剧本创作失败', { hideLoadingFn: hideLoading });
   });
 }
 
@@ -116,8 +112,7 @@ export function handleGenerateScript(e, target) {
     renderAll();
     showToast('✓ 剧本创作完成');
   }).catch(err => {
-    hideLoading();
-    showToast(err.message || '剧本创作失败', false);
+    handleActionError(err, '剧本创作失败', { hideLoadingFn: hideLoading });
   });
 }
 
@@ -140,8 +135,7 @@ export function handleExtractAssets(e, target) {
     renderAll();
     showToast('✓ 角色场景设定完成');
   }).catch(err => {
-    hideLoading();
-    showToast(err.message || '提取失败', false);
+    handleActionError(err, '提取失败', { hideLoadingFn: hideLoading });
   });
 }
 
@@ -159,7 +153,7 @@ export function handleApproveAssets(e, target) {
     renderAll();
     showToast('✓ 分镜生成完成');
   }).catch(err => {
-    showToast(err.message || '生成失败', false);
+    handleActionError(err, '生成失败');
   });
 }
 
@@ -176,8 +170,7 @@ export function handleGenerateShots(e, target) {
     renderAll();
     showToast('✓ 分镜生成完成');
   }).catch(err => {
-    hideLoading();
-    showToast(err.message || '生成失败', false);
+    handleActionError(err, '生成失败', { hideLoadingFn: hideLoading });
   });
 }
 

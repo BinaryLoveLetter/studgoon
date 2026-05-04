@@ -161,7 +161,7 @@ function initPageSortable() {
         setComicPages(reordered);
       },
     });
-  });
+  }).catch(() => {});
 }
 
 function renderComicToolbar() {

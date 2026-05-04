@@ -326,14 +326,14 @@ function bindComposeEvents(cs) {
     el.addEventListener('change', () => {
       const newState = { ...cs, keyframeMode: el.value };
       saveComposeState(newState);
-      import('../render.js').then(({ renderAll }) => renderAll());
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     });
   });
 
   const genStartEndBtn = document.getElementById('btnGenStartEndFrames');
   if (genStartEndBtn) {
     genStartEndBtn.addEventListener('click', () => {
-      import('../utils.js').then(({ showToast }) => showToast('📐 首尾帧生成功能需要配置视频生成 API'));
+      import('../utils.js').then(({ showToast }) => showToast('📐 首尾帧生成功能需要配置视频生成 API')).catch(() => {});
     });
   }
 
@@ -362,7 +362,7 @@ function bindComposeEvents(cs) {
         outputProfile: outputProfileEl?.value || 'creator',
       };
       saveComposeState(newState);
-      import('../utils.js').then(({ showToast }) => showToast('✓ 合成设置已保存'));
+      import('../utils.js').then(({ showToast }) => showToast('✓ 合成设置已保存')).catch(() => {});
     });
   }
 
@@ -372,7 +372,7 @@ function bindComposeEvents(cs) {
       if (saveBtn) saveBtn.click();
       import('../handlers/handlersWorkflow.js').then(({ handleQuickAction }) => {
         handleQuickAction('compose-video');
-      });
+      }).catch(() => {});
     });
   }
 
@@ -380,7 +380,7 @@ function bindComposeEvents(cs) {
   if (goWorkflowBtn) {
     goWorkflowBtn.addEventListener('click', () => {
       setView('workflow');
-      import('../render.js').then(({ renderAll }) => renderAll());
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     });
   }
 
@@ -388,7 +388,7 @@ function bindComposeEvents(cs) {
   if (goWorkflowForImagesBtn) {
     goWorkflowForImagesBtn.addEventListener('click', () => {
       setView('workflow');
-      import('../render.js').then(({ renderAll }) => renderAll());
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     });
   }
 
@@ -396,7 +396,7 @@ function bindComposeEvents(cs) {
   if (configCharVoiceBtn) {
     configCharVoiceBtn.addEventListener('click', () => {
       setView('assets');
-      import('../render.js').then(({ renderAll }) => renderAll());
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     });
   }
 
@@ -404,7 +404,7 @@ function bindComposeEvents(cs) {
   if (previewBtn) {
     previewBtn.addEventListener('click', () => {
       openModal('compose-progress');
-      import('../render.js').then(({ renderAll }) => renderAll());
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     });
   }
 }
@@ -417,10 +417,10 @@ function mountSubtitleExport(allPanels) {
   mountComponent(SubtitleExportPanel, '#subtitleExportMount', {
     panels: allPanels,
     onExportSrt: () => {
-      import('../compose.js').then(({ exportSrtFile }) => exportSrtFile(allPanels, durations));
+      import('../compose.js').then(({ exportSrtFile }) => exportSrtFile(allPanels, durations)).catch(() => {});
     },
     onExportVtt: () => {
-      import('../compose.js').then(({ exportVttFile }) => exportVttFile(allPanels, durations));
+      import('../compose.js').then(({ exportVttFile }) => exportVttFile(allPanels, durations)).catch(() => {});
     },
   });
 }

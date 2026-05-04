@@ -73,19 +73,19 @@ export function handleCopyPanelPrompt(e, target) {
   if (fullPrompt) {
     try {
       const text = decodeURIComponent(fullPrompt);
-      copyText(text).then(() => showToast('✓ 专业级分镜 Prompt 已复制'));
+      copyText(text).then(() => showToast('✓ 专业级分镜 Prompt 已复制')).catch(() => {});
     } catch {
-      copyText(fullPrompt).then(() => showToast('✓ 专业级分镜 Prompt 已复制'));
+      copyText(fullPrompt).then(() => showToast('✓ 专业级分镜 Prompt 已复制')).catch(() => {});
     }
   } else if (imagePrompt) {
     try {
       const text = decodeURIComponent(imagePrompt);
-      copyText(text).then(() => showToast('✓ 图片生成 Prompt 已复制'));
+      copyText(text).then(() => showToast('✓ 图片生成 Prompt 已复制')).catch(() => {});
     } catch {
-      copyText(imagePrompt).then(() => showToast('✓ 图片生成 Prompt 已复制'));
+      copyText(imagePrompt).then(() => showToast('✓ 图片生成 Prompt 已复制')).catch(() => {});
     }
   } else if (oldPrompt) {
-    copyText(oldPrompt).then(() => showToast('分镜提示词已复制'));
+    copyText(oldPrompt).then(() => showToast('分镜提示词已复制')).catch(() => {});
   } else {
     showToast('该分镜暂无提示词', false);
   }
@@ -139,13 +139,13 @@ export function handleBatchCopyShots(e, target) {
   const shots = s.shotPrompts || [];
   if (shots.length === 0) return;
   const allPrompts = shots.map((s, i) => `--- 镜头-${String(i + 1).padStart(2, '0')} ---\n${s.prompt_en || ''}`).join('\n\n');
-  copyText(allPrompts).then(() => showToast('✓ 全部提示词已复制'));
+  copyText(allPrompts).then(() => showToast('✓ 全部提示词已复制')).catch(() => {});
 }
 
 export function handleCopyPrompt(e, target) {
   const prompt = target.dataset.prompt;
   if (!prompt) return;
-  copyText(prompt).then(() => showToast('✓ 提示词已复制'));
+  copyText(prompt).then(() => showToast('✓ 提示词已复制')).catch(() => {});
 }
 
 function generatePromptsForStoryboard(sbId) {

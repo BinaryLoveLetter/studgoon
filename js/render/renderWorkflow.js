@@ -111,9 +111,9 @@ export function renderWorkflowView() {
         status: pipelineStatus,
         onStart: async () => {
           import('../state.js').then(({ setView }) => {
-            setView('workflow');
-            import('../render.js').then(({ renderAll }) => renderAll());
-          });
+      setView('workflow');
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
+    }).catch(() => {});
         },
         onRefresh: () => renderWorkflowView(),
       });

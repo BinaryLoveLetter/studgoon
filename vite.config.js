@@ -55,6 +55,24 @@ export default defineConfig({
           const url = new URL(req.url, referer || 'http://localhost:3000');
           const target = url.searchParams.get('target');
           if (target) {
+            try {
+              const parsed = new URL(target);
+              const allowed = ['https://api.deepseek.com', 'https://open.bigmodel.cn', 'https://dashscope.aliyuncs.com', 'https://api.openai.com', 'https://api.minimaxi.com', 'https://api.moonshot.cn'];
+              if (!allowed.some(base => target.startsWith(base))) {
+                res.statusCode = 403;
+                res.end('SSRF: target not allowed');
+                return false;
+              }
+              if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname.startsWith('192.168.') || parsed.hostname.startsWith('10.') || parsed.hostname.startsWith('172.')) {
+                res.statusCode = 403;
+                res.end('SSRF: private IP not allowed');
+                return false;
+              }
+            } catch {
+              res.statusCode = 400;
+              res.end('Invalid target URL');
+              return false;
+            }
             options.target = target;
             return path.replace(/^\/proxy\/llm/, '');
           }

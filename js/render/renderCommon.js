@@ -190,10 +190,10 @@ function setupWelcomeEvents() {
       } else if (action === 'blank-start') {
         import('../state.js').then(({ addProject }) => {
           addProject('我的短剧项目');
-          import('../data.js').then(({ saveData, getData }) => {
-            saveData(getData());
-            renderAll();
-          });
+      import('../data.js').then(({ saveData, getData }) => {
+        saveData(getData());
+        renderAll();
+      }).catch(() => {});
         });
       }
     });
@@ -205,12 +205,12 @@ function setupWelcomeEvents() {
       const prompt = document.getElementById('quickStartPrompt')?.value?.trim();
       if (!prompt) return;
       import('../state.js').then(({ addProject }) => {
-        addProject(prompt.slice(0, 20) + '...');
-        import('../data.js').then(({ saveData, getData }) => {
-          saveData(getData());
-          renderAll();
-        });
-      });
+      addProject(prompt.slice(0, 20) + '...');
+      import('../data.js').then(({ saveData, getData }) => {
+        saveData(getData());
+        renderAll();
+      }).catch(() => {});
+    }).catch(() => {});
     });
   }
 
@@ -220,12 +220,12 @@ function setupWelcomeEvents() {
       const style = card.dataset.style;
       const episodes = parseInt(card.dataset.episodes) || 5;
       import('../state.js').then(({ addProject }) => {
-        addProject(`${genre}短剧`);
-        import('../data.js').then(({ saveData, getData }) => {
-          saveData(getData());
-          renderAll();
-        });
-      });
+      addProject(`${genre}短剧`);
+      import('../data.js').then(({ saveData, getData }) => {
+        saveData(getData());
+        renderAll();
+      }).catch(() => {});
+    }).catch(() => {});
     });
   });
 }
@@ -373,7 +373,7 @@ function setupStepNavigation(currentView) {
       import('../state.js').then(({ setView }) => {
         setView(info.prev);
         renderAll();
-      });
+      }).catch(() => {});
     };
   }
 
@@ -384,15 +384,15 @@ function setupStepNavigation(currentView) {
           import('../state.js').then(({ getCurrentProject }) => {
             const proj = getCurrentProject();
             if (proj) composeVideo(proj.id);
-          });
-        });
+          }).catch(() => {});
+        }).catch(() => {});
         return;
       }
       if (info.next) {
         import('../state.js').then(({ setView }) => {
           setView(info.next);
           renderAll();
-        });
+        }).catch(() => {});
       }
     };
   }
@@ -406,7 +406,7 @@ function setupStepNavigation(currentView) {
         import('../state.js').then(({ setView }) => {
           setView(targetView);
           renderAll();
-        });
+        }).catch(() => {});
       }
     };
   });

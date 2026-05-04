@@ -108,7 +108,7 @@ const state = {
   autoRunning: false,
   autoStep: '',
   autoProgress: 0,
-  generatingLock: false,
+  generatingLocks: new Set(),
 };
 
 const USAGE_KEY = 'studgoon_usage';
@@ -200,9 +200,10 @@ export function getData() {
   return data;
 }
 
-export function getCurrentProject() {
-  const proj = data.projects.find(p => p.id === state.currentProjectId) || data.projects[0];
-  if (!proj) return null;
+let _projectCache = null;
+let _projectCacheId = null;
+
+function _ensureProjectArrays(proj) {
   if (!Array.isArray(proj.characters)) proj.characters = [];
   if (!Array.isArray(proj.scripts)) proj.scripts = [];
   if (!Array.isArray(proj.storyboards)) proj.storyboards = [];
@@ -211,6 +212,22 @@ export function getCurrentProject() {
   if (!Array.isArray(proj.versionHistory)) proj.versionHistory = [];
   if (!Array.isArray(proj.collaborationComments)) proj.collaborationComments = [];
   return proj;
+}
+
+export function getCurrentProject() {
+  const id = state.currentProjectId;
+  if (_projectCacheId === id && _projectCache) return _projectCache;
+  const proj = data.projects.find(p => p.id === id) || data.projects[0];
+  if (!proj) { _projectCache = null; _projectCacheId = null; return null; }
+  _ensureProjectArrays(proj);
+  _projectCache = proj;
+  _projectCacheId = proj.id;
+  return proj;
+}
+
+function _invalidateProjectCache() {
+  _projectCache = null;
+  _projectCacheId = null;
 }
 
 export function getCurrentCharacter() {
@@ -227,6 +244,7 @@ export function getCurrentAsset() {
 
 export function setCurrentProject(id) {
   state.currentProjectId = id;
+  _invalidateProjectCache();
   state.currentCharId = null;
   state.currentAssetId = null;
   state.loglineResult = null;
@@ -1000,6 +1018,7 @@ export function restoreWorkflowFromProject() {
 }
 
 function persist() {
+  _invalidateProjectCache();
   _debouncedPersist();
   if (_onChange) _onChange();
 }

@@ -149,13 +149,13 @@ function handleBtnCopy(e, target) {
     $('#btnCopyText').textContent = '已复制 ✓';
     showToast('Prompt 已复制到剪贴板');
     setTimeout(() => { $('#btnCopyText').textContent = '一键复制 Prompt'; }, 1500);
-  });
+  }).catch(() => showToast('复制失败', false));
 }
 
 function handleBtnCopyMobile(e, target) {
   const text = $('#promptTextMobile').textContent;
   if (!text) return;
-  copyText(text).then(() => showToast('Prompt 已复制到剪贴板'));
+  copyText(text).then(() => showToast('Prompt 已复制到剪贴板')).catch(() => {});
 }
 
 function handleBtnSettings(e, target) {

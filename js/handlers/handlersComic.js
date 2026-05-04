@@ -1,5 +1,5 @@
 import { getCurrentProject, openModal, closeModal } from '../state.js';
-import { showToast } from '../utils.js';
+import { showToast, handleActionError } from '../utils.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 import {
   getComicPages, setComicPages, getSelectedPageId, setSelectedPageId,
@@ -10,6 +10,17 @@ import {
   getPanelLayouts, getComicFonts, autoLayoutPanels,
 } from '../comic/comicConfig.js';
 import { exportComicAsImage, exportComicAsPDF, exportAllComicPages } from '../comic/comicExport.js';
+
+function _findSelectedPage() {
+  const pages = getComicPages();
+  return { pages, page: pages.find(p => p.id === getSelectedPageId()) };
+}
+
+function _findSelectedPanel() {
+  const { pages, page } = _findSelectedPage();
+  if (!page) return { pages, page: null, panel: null };
+  return { pages, page, panel: page.panels.find(p => p.id === getSelectedPanelId()) };
+}
 
 export function handleComicAddPage() {
   const proj = getCurrentProject();
@@ -104,8 +115,7 @@ export function handleComicChangeLayout(e, target) {
   const layoutId = target.dataset.layout;
   if (!layoutId) return;
 
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   const layout = getPanelLayouts()[layoutId];
@@ -130,8 +140,7 @@ export function handleComicChangeLayout(e, target) {
 
 export function handleComicChangeFont(e, target) {
   const fontId = target.value;
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   page.fontId = fontId;
@@ -141,8 +150,7 @@ export function handleComicChangeFont(e, target) {
 
 export function handleComicChangeBorder(e, target) {
   const width = parseInt(target.value, 10);
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   page.borderWidth = width;
@@ -152,8 +160,7 @@ export function handleComicChangeBorder(e, target) {
 
 export function handleComicChangeGap(e, target) {
   const gap = parseInt(target.value, 10);
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   page.gap = gap;
@@ -162,12 +169,8 @@ export function handleComicChangeGap(e, target) {
 }
 
 export function handleComicAddBubble() {
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
-  if (!page) return;
-
-  const panel = page.panels.find(p => p.id === getSelectedPanelId());
-  if (!panel) { showToast('请先选择一个分格', false); return; }
+  const { pages, page, panel } = _findSelectedPanel();
+  if (!page || !panel) { showToast('请先选择一个分格', false); return; }
 
   panel.bubbles.push(createDialogueBubble({ type: 'subtitle', position: 'bottom' }));
   setComicPages(pages);
@@ -176,8 +179,7 @@ export function handleComicAddBubble() {
 }
 
 export function handleComicDeletePanel() {
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   const panelIdx = page.panels.findIndex(p => p.id === getSelectedPanelId());
@@ -219,8 +221,7 @@ export function handleComicBubbleTextChange(e, target) {
 
 export function handleComicBubbleDelete(e, target) {
   const bubbleId = target.dataset.bubbleId;
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   for (const panel of page.panels) {
@@ -237,21 +238,15 @@ export function handleComicBubbleDelete(e, target) {
 }
 
 export function handleComicPanelDescChange(e, target) {
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
-  if (!page) return;
-  const panel = page.panels.find(p => p.id === getSelectedPanelId());
-  if (!panel) return;
+  const { pages, page, panel } = _findSelectedPanel();
+  if (!page || !panel) return;
   panel.description = target.value;
   setComicPages(pages);
 }
 
 export function handleComicPanelPromptChange(e, target) {
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
-  if (!page) return;
-  const panel = page.panels.find(p => p.id === getSelectedPanelId());
-  if (!panel) return;
+  const { pages, page, panel } = _findSelectedPanel();
+  if (!page || !panel) return;
   panel.prompt = target.value;
   setComicPages(pages);
 }
@@ -288,8 +283,7 @@ export function handleComicPreviewClose() {
 }
 
 function updateBubble(bubbleId, updates, reRender = true) {
-  const pages = getComicPages();
-  const page = pages.find(p => p.id === getSelectedPageId());
+  const { pages, page } = _findSelectedPage();
   if (!page) return;
 
   for (const panel of page.panels) {
@@ -315,8 +309,7 @@ export async function handleComicExportPNG() {
     hideLoading();
     showToast('✓ PNG导出成功');
   } catch (err) {
-    hideLoading();
-    showToast(`导出失败: ${err.message}`, false);
+    handleActionError(err, '导出失败', { hideLoadingFn: hideLoading });
   }
 }
 
@@ -330,8 +323,7 @@ export async function handleComicExportPDF() {
     hideLoading();
     showToast('✓ PDF导出成功');
   } catch (err) {
-    hideLoading();
-    showToast(`导出失败: ${err.message}`, false);
+    handleActionError(err, '导出失败', { hideLoadingFn: hideLoading });
   }
 }
 
@@ -352,6 +344,6 @@ export async function handleComicExportAllPNG() {
     }
     showToast(`✓ 已导出 ${results.length} 页PNG`);
   } catch (err) {
-    showToast(`导出失败: ${err.message}`, false);
+    handleActionError(err, '导出失败');
   }
 }

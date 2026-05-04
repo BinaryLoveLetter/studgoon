@@ -1,6 +1,6 @@
 import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
 import { renderSeriesView, renderAll } from '../render.js';
-import { showToast } from '../utils.js';
+import { showToast, handleActionError } from '../utils.js';
 import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes } from '../llm.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 
@@ -26,7 +26,7 @@ export { GENRE_DEFAULTS };
 
 async function handleGenBible(isRegen = false) {
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('bible')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
   const proj = getCurrentProject();
   if (!proj) { showToast('请先选择项目', false); return; }
   const cfg = getProjectConfig() || {};
@@ -44,7 +44,7 @@ async function handleGenBible(isRegen = false) {
 
   setProjectConfig({ concept, genre, totalEpisodes: totalEps, episodeDuration: epDuration, style, mood, characterCount: charCount, visualStyle: style });
 
-  s.generatingLock = true;
+  s.generatingLocks.add('bible');
   const btn = document.getElementById('btnGenBible') || document.getElementById('btnRegenBible');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 生成中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast('📖 正在生成故事圣经...');
@@ -71,24 +71,24 @@ async function handleGenBible(isRegen = false) {
     renderSeriesView();
     showToast(isRegen ? '✅ 故事圣经已重新生成！' : '✅ 故事圣经已生成！可编辑后继续');
   } catch (err) {
-    showToast('❌ 故事圣经生成失败: ' + err.message, false);
+    handleActionError(err, '故事圣经生成失败');
   } finally {
     hideLoading();
-    s.generatingLock = false;
+    s.generatingLocks.delete('bible');
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '📖 生成故事圣经'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
 }
 
 async function handleGenArcPlan(isRegen = false) {
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('arc')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
   const bible = getStoryBible();
   if (!bible) { showToast('请先生成故事圣经', false); return; }
   const cfg = getProjectConfig() || {};
   const totalEps = parseInt(document.getElementById('seriesTotalEps')?.value) || cfg.totalEpisodes || 100;
   const genre = document.getElementById('seriesGenre')?.value || cfg.genre || '悬疑';
 
-  s.generatingLock = true;
+  s.generatingLocks.add('arc');
   const btn = document.getElementById('btnGenArcPlan') || document.getElementById('btnRegenArcPlan');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 规划中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast('🗺️ 正在规划剧情弧线...');
@@ -99,17 +99,17 @@ async function handleGenArcPlan(isRegen = false) {
     renderSeriesView();
     showToast(isRegen ? '✅ 弧线已重新规划！' : '✅ 弧线规划完成！');
   } catch (err) {
-    showToast('❌ 弧线计划生成失败: ' + err.message, false);
+    handleActionError(err, '弧线计划生成失败');
   } finally {
     hideLoading();
-    s.generatingLock = false;
+    s.generatingLocks.delete('arc');
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🗺️ 规划弧线'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
 }
 
 async function handleGenSingleEpisode() {
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('episode')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
   const bible = getStoryBible();
   const arcPlan = getArcPlan();
   if (!bible || !arcPlan) { showToast('请先生成故事圣经和弧线规划', false); return; }
@@ -119,7 +119,7 @@ async function handleGenSingleEpisode() {
   const totalEps = parseInt(document.getElementById('seriesTotalEps')?.value) || cfg.totalEpisodes || 100;
   const epDuration = document.getElementById('seriesEpDuration')?.value || cfg.episodeDuration || '60s';
 
-  s.generatingLock = true;
+  s.generatingLocks.add('episode');
   const btn = document.getElementById('btnGenSingleEp');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 生成中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast(`🎬 正在生成第 ${epNum} 集...`);
@@ -145,17 +145,17 @@ async function handleGenSingleEpisode() {
       }
     }, 100);
   } catch (err) {
-    showToast('❌ 单集生成失败: ' + err.message, false);
+    handleActionError(err, '单集生成失败');
   } finally {
     hideLoading();
-    s.generatingLock = false;
+    s.generatingLocks.delete('episode');
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🎬 生成一集'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
 }
 
 async function handleBatchGenEpisodes() {
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('batch')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
   const bible = getStoryBible();
   const arcPlan = getArcPlan();
   if (!bible || !arcPlan) { showToast('请先生成故事圣经和弧线规划', false); return; }
@@ -166,7 +166,7 @@ async function handleBatchGenEpisodes() {
   const totalEps = parseInt(document.getElementById('seriesTotalEps')?.value) || cfg.totalEpisodes || 100;
   const epDuration = document.getElementById('seriesEpDuration')?.value || cfg.episodeDuration || '60s';
 
-  s.generatingLock = true;
+  s.generatingLocks.add('batch');
   const btn = document.getElementById('btnBatchGenEps');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 批量生成中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
   showToast(`⚡ 开始批量生成第 ${startEp}-${startEp + count - 1} 集...`);
@@ -184,16 +184,16 @@ async function handleBatchGenEpisodes() {
     renderSeriesView();
     showToast(`✅ 已批量生成 ${newEps.length} 集！`);
   } catch (err) {
-    showToast('❌ 批量生成失败: ' + err.message, false);
+    handleActionError(err, '批量生成失败');
   } finally {
-    s.generatingLock = false;
+    s.generatingLocks.delete('batch');
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '⚡ 批量生成'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
 }
 
 async function handleOneClickCreate() {
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('oneclick')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
 
   const proj = getCurrentProject();
   if (!proj) { showToast('请先选择项目', false); return; }
@@ -211,7 +211,7 @@ async function handleOneClickCreate() {
 
   setProjectConfig({ concept, genre, totalEpisodes: totalEps, episodeDuration: epDuration, style, mood, characterCount: charCount, visualStyle: style });
 
-  s.generatingLock = true;
+  s.generatingLocks.add('oneclick');
   const btn = document.getElementById('btnOneClickCreate');
   if (btn) { btn.disabled = true; btn.dataset.origText = btn.textContent; btn.textContent = '⏳ 创作中...'; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
 
@@ -269,9 +269,9 @@ async function handleOneClickCreate() {
       showToast(`✅ 已生成 ${finalEps.length}/${totalEps} 集，可继续点击「一键创作」或手动生成`);
     }
   } catch (err) {
-    showToast('❌ 一键创建失败: ' + err.message, false);
+    handleActionError(err, '一键创建失败');
   } finally {
-    s.generatingLock = false;
+    s.generatingLocks.delete('oneclick');
     if (btn) { btn.disabled = false; btn.textContent = btn.dataset.origText || '🚀 一键创作'; btn.classList.remove('opacity-50', 'cursor-not-allowed'); }
   }
 }
@@ -340,7 +340,7 @@ async function handleSaveAndRegenBible() {
     renderSeriesView();
     showToast('✅ 故事圣经已重新生成！弧线规划已清空，请重新规划');
   } catch (err) {
-    showToast('❌ 重新生成失败: ' + err.message, false);
+    handleActionError(err, '重新生成失败');
   }
 }
 
@@ -563,12 +563,12 @@ export function handleEpRegen(e, target) {
   const arcPlan = getArcPlan();
   if (!bible || !arcPlan) { showToast('请先生成故事圣经和弧线规划', false); return; }
   const s = getState();
-  if (s.generatingLock) { showToast('⏳ 正在生成中，请稍候...', false); return; }
+  if (s.generatingLocks.has('regen')) { showToast('⏳ 正在生成中，请稍候...', false); return; }
   const cfg = getProjectConfig() || {};
   const totalEps = cfg.totalEpisodes || 100;
   const epDuration = cfg.episodeDuration || '60s';
 
-  s.generatingLock = true;
+  s.generatingLocks.add('regen');
   showToast(`🔄 正在重新生成第 ${ep.episodeNumber} 集...`);
   (async () => {
     try {
@@ -583,9 +583,9 @@ export function handleEpRegen(e, target) {
       renderSeriesView();
       showToast(`✅ 第 ${ep.episodeNumber} 集已重新生成！`);
     } catch (err) {
-      showToast(err.message || '重新生成失败', false);
+      handleActionError(err, '重新生成失败');
     } finally {
-      s.generatingLock = false;
+      s.generatingLocks.delete('regen');
     }
   })();
 }

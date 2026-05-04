@@ -5,6 +5,14 @@ import { mountComponent } from '../components/mount.js';
 import { CharacterBibleEditor } from '../components/CharacterBible.js';
 import { CHARACTER_VIEW_ANGLES, WARDROBE_SYSTEM, CAMEO_VISION_CONFIG } from '../v3/schema.js';
 
+let assetsAbortCtrl = null;
+
+function _getAssetsSignal() {
+  if (assetsAbortCtrl) assetsAbortCtrl.abort();
+  assetsAbortCtrl = new AbortController();
+  return assetsAbortCtrl.signal;
+}
+
 export function renderAssetView() {
   renderCharacterList();
   renderMainAssetContent();
@@ -80,6 +88,7 @@ export function renderCharacterList() {
   const list = $('#characterList');
   if (!list) return;
   const q = state.filter.trim().toLowerCase();
+  const signal = _getAssetsSignal();
 
   if (!proj || proj.characters.length === 0) {
     list.innerHTML = emptyState({ icon: '👤', title: '暂无角色', desc: '创建角色开始你的短剧创作之旅', actions: [{ label: '+ 新建角色', id: 'btnNewCharEmpty' }] });
@@ -130,12 +139,12 @@ export function renderCharacterList() {
       if (e.target.closest('.char-edit-btn') || e.target.closest('.char-delete-btn')) return;
       setCurrentCharacter(c.id);
       renderAll();
-    });
+    }, { signal });
     el.querySelector('.char-edit-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       openModal('edit-character', c.id);
       renderAll();
-    });
+    }, { signal });
     el.querySelector('.char-delete-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       openConfirmModal(`确定删除角色「${c.name}」？此操作不可撤销。`, () => {
@@ -143,7 +152,7 @@ export function renderCharacterList() {
         renderAll();
       });
       renderAll();
-    });
+    }, { signal });
     list.appendChild(el);
   });
 }
@@ -152,6 +161,7 @@ export function renderMainAssetContent() {
   const c = getCurrentCharacter();
   const container = $('#mainContent');
   if (!container) return;
+  const signal = _getAssetsSignal();
 
   if (!c) {
     container.innerHTML = `
@@ -409,12 +419,12 @@ export function renderMainAssetContent() {
         if (e.target.closest('.asset-edit-btn') || e.target.closest('.asset-delete-btn')) return;
         setCurrentAsset(asset.id);
         renderAll();
-      });
+      }, { signal });
       t.querySelector('.asset-edit-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         openModal('edit-asset', asset.id);
         renderAll();
-      });
+      }, { signal });
       t.querySelector('.asset-delete-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         openConfirmModal(`确定删除资产「${asset.title}」？`, () => {
@@ -425,7 +435,7 @@ export function renderMainAssetContent() {
           }
         });
         renderAll();
-      });
+      }, { signal });
       thumbs.appendChild(t);
     });
   }
@@ -446,7 +456,7 @@ export function renderMainAssetContent() {
           },
         });
       }
-    });
+    }, { signal });
   }
 
   const btnAddAnchor = container.querySelector('#btnAddAnchor');
@@ -456,7 +466,7 @@ export function renderMainAssetContent() {
       if (!desc || !c) return;
       addConsistencyAnchor(c.id, { description: desc, type: 'appearance', label: '锚点' });
       renderAll();
-    });
+    }, { signal });
   }
 
   container.querySelectorAll('.anchor-delete').forEach(btn => {
@@ -467,7 +477,7 @@ export function renderMainAssetContent() {
         removeConsistencyAnchor(c.id, anchorId);
         renderAll();
       }
-    });
+    }, { signal });
   });
 }
 

@@ -186,6 +186,12 @@ export function deepClone(obj) {
   }
 }
 
+export function handleActionError(err, fallbackMsg = '操作失败', { hideLoadingFn, afterFn } = {}) {
+  if (hideLoadingFn) hideLoadingFn();
+  if (afterFn) afterFn();
+  showToast(err?.message || fallbackMsg, false);
+}
+
 export function renderSkeleton(type = 'card', count = 3) {
   const items = [];
   for (let i = 0; i < count; i++) {

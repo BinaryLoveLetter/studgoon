@@ -13,7 +13,7 @@ const sidebarOpen = signal(false);
 const autoRunning = signal(false);
 const autoStep = signal('');
 const autoProgress = signal(0);
-const generatingLock = signal(false);
+const generatingLocks = signal(new Set());
 
 const loglineResult = signal(null);
 const scriptResult = signal(null);
@@ -41,7 +41,7 @@ export const appSignals = {
   autoRunning,
   autoStep,
   autoProgress,
-  generatingLock,
+  generatingLocks,
   loglineResult,
   scriptResult,
   extractedAssets,
@@ -68,7 +68,7 @@ export function syncFromLegacyState(legacyState) {
     autoRunning.value = legacyState.autoRunning || false;
     autoStep.value = legacyState.autoStep || '';
     autoProgress.value = legacyState.autoProgress || 0;
-    generatingLock.value = legacyState.generatingLock || false;
+    generatingLocks.value = legacyState.generatingLocks || new Set();
     loglineResult.value = legacyState.loglineResult;
     scriptResult.value = legacyState.scriptResult;
     extractedAssets.value = legacyState.extractedAssets;

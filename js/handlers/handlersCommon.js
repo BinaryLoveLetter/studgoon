@@ -1,6 +1,6 @@
 import { getState, setCurrentProject, setFilter, closeModal, getCurrentCharacter, getCurrentAsset, updateAsset, addAsset, getData } from '../state.js';
 import { renderAll, renderAssetView } from '../render.js';
-import { showToast, escapeHtml } from '../utils.js';
+import { showToast, escapeHtml, handleActionError } from '../utils.js';
 import { scanModels, saveApiConfig } from '../api.js';
 import { importData, saveData } from '../data.js';
 import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
@@ -136,7 +136,7 @@ export function handleDelegatedChange(e) {
       renderAll();
       showToast('文件已替换');
     }).catch(err => {
-      showToast(err.message || '文件读取失败', false);
+      handleActionError(err, '文件读取失败');
     });
   }
   if (e.target.id === 'comicFontSelect') {
@@ -195,7 +195,7 @@ export async function handleScanModels() {
     if (scanResult) {
       scanResult.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20"><span class="text-xs text-rose-400">✗ 扫描失败: ${escapeHtml(err.message)}</span></div>`;
     }
-    showToast(`扫描失败: ${err.message}`, false);
+    handleActionError(err, '扫描失败');
   } finally {
     if (scanBtn) {
       scanBtn.disabled = false;
@@ -223,8 +223,8 @@ export async function handleFileImport(e) {
       renderAll();
       showToast('数据导入成功');
     } catch (err) {
-      showToast('导入失败：' + err.message, false);
-    }
+      handleActionError(err, '导入失败');
+  }
   }
 
   if (mediaFiles.length > 0) {

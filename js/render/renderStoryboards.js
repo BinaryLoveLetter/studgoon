@@ -379,10 +379,10 @@ function setupPanelDragSort() {
         import('../data.js').then(({ saveData }) => {
           import('../state.js').then(({ getData }) => {
             saveData(getData());
-            import('./renderCommon.js').then(({ renderAll }) => renderAll());
-          });
-        });
-      });
+            import('./renderCommon.js').then(({ renderAll }) => renderAll()).catch(() => {});
+          }).catch(() => {});
+        }).catch(() => {});
+      }).catch(() => {});
     }, { signal: storyboardAbortCtrl?.signal });
   });
 }
