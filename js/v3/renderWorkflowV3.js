@@ -5,7 +5,7 @@ import { saveData } from '../data.js';
 import { getApiStatus, getApiConfig, getProviderInfo, saveApiConfig } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { escapeHtml } from '../utils.js';
-import { getLlmStatus } from '../llm.js';
+import { getLlmStatus, buildCharacterPrompt } from '../llm.js';
 import { V3PipelineEngine } from './V3PipelineEngine.js';
 import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, createStyleDefinition, createHitDramaEpisodePlan, getStepsForGenre, HONGGUO_SCRIPT_STANDARD } from './schema.js';
 import {
@@ -293,10 +293,10 @@ function V3WorkflowApp() {
   }, [runStep]);
 
   const handleCharacterConfirm = useCallback(() => {
-    if (characterData.value?.characters?.length) {
+    if (characterData?.characters?.length) {
       const proj = getCurrentProject();
       if (proj) {
-        for (const char of characterData.value.characters) {
+        for (const char of characterData.characters) {
           if (char._refImageUrl && char.name) {
             const existing = proj.characters.find(c => c.name === char.name);
             if (existing) {
@@ -318,7 +318,6 @@ function V3WorkflowApp() {
             }
           }
         }
-        saveData();
       }
     }
     setCompletedSteps(prev => new Set([...prev, 'characterArc']));
@@ -327,11 +326,10 @@ function V3WorkflowApp() {
   }, [runStep]);
 
   const handleGenerateCharRefImage = useCallback(async (charIdx) => {
-    const chars = [...(characterData.value?.characters || [])];
+    const chars = [...(characterData?.characters || [])];
     const char = chars[charIdx];
     if (!char) return;
 
-    const { getApiConfig } = await import('../api.js');
     const config = getApiConfig();
     const hasKey = !!(config.runninghubApiKey || config.customApiKey);
     if (!hasKey) {
@@ -341,17 +339,15 @@ function V3WorkflowApp() {
     }
 
     chars[charIdx] = { ...char, _refImageLoading: true };
-    characterData.value = { ...characterData.value, characters: chars };
+    setCharacterData(prev => ({ ...prev, characters: chars }));
 
     try {
       const { submitAndPoll, downloadImage } = await import('../api.js');
-      const { buildCharacterPrompt } = await import('../llm.js');
 
       const fakeChar = { name: char.name, appearance: char.appearance, clothing: { daily: char.clothing }, bible: null, consistencyAnchors: [], lockedSeed: null, visualLocked: false };
       const prompt = buildCharacterPrompt(fakeChar);
 
-      const { IMAGE_TEMPLATES } = await import('../providers/image.js');
-      const templateId = selectedCharTemplate.value || 'standing_portrait';
+      const templateId = selectedCharTemplate || 'standing_portrait';
       const template = IMAGE_TEMPLATES.character.find(t => t.id === templateId) || IMAGE_TEMPLATES.character[0];
       const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
       const finalNeg = template.negSuffix || '';
@@ -361,7 +357,6 @@ function V3WorkflowApp() {
       if (config.runninghubApiKey) {
         const modelId = config.imageModel;
         if (modelId) {
-          const { getProviderInfo } = await import('../api.js');
           const rhProvider = getProviderInfo('runninghub');
           const modelInfo = rhProvider?.models?.find(m => m.id === modelId);
           if (modelInfo) {
@@ -389,13 +384,17 @@ function V3WorkflowApp() {
       if (!imgUrl) throw new Error('未获取到图片');
 
       const dataUrl = await downloadImage(imgUrl);
-      const updatedChars = [...(characterData.value?.characters || [])];
-      updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageUrl: dataUrl, _refImageLoading: false };
-      characterData.value = { ...characterData.value, characters: updatedChars };
+      setCharacterData(prev => {
+        const updatedChars = [...(prev?.characters || [])];
+        updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageUrl: dataUrl, _refImageLoading: false };
+        return { ...prev, characters: updatedChars };
+      });
     } catch (err) {
-      const updatedChars = [...(characterData.value?.characters || [])];
-      updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageLoading: false };
-      characterData.value = { ...characterData.value, characters: updatedChars };
+      setCharacterData(prev => {
+        const updatedChars = [...(prev?.characters || [])];
+        updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageLoading: false };
+        return { ...prev, characters: updatedChars };
+      });
       const { showToast } = await import('../utils.js');
       showToast(err.message || '参考图生成失败', false);
     }
@@ -875,6 +874,11 @@ function V3WorkflowApp() {
 
   const [selectedCharTemplate, setSelectedCharTemplate] = useState('standing_portrait');
 
+  const handleModelChange = useCallback((e) => {
+    const modelId = e.target.value;
+    saveApiConfig({ imageModel: modelId });
+  }, []);
+
   const renderCharacterStep = () => {
     const apiConfig = getApiConfig();
     const currentProviderId = apiConfig.provider || 'runninghub';
@@ -882,11 +886,6 @@ function V3WorkflowApp() {
     const currentModels = providerInfo?.models || [];
     const currentModelId = apiConfig.imageModel || providerInfo?.defaultModel || '';
     const selModel = currentModels.find(m => m.id === currentModelId);
-
-    const handleModelChange = useCallback((e) => {
-      const modelId = e.target.value;
-      saveApiConfig({ imageModel: modelId });
-    }, []);
 
     let modelSelectorHtml = null;
     if (currentModels.length > 0) {
@@ -922,7 +921,7 @@ function V3WorkflowApp() {
         <span class="text-xs text-gray-400">📐 模板</span>
         ${IMAGE_TEMPLATES.character.map(t => html`
           <button
-            class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition border cursor-pointer ${selectedCharTemplate.value === t.id ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-bg-800 border-line/30 text-gray-400 hover:border-accent/30 hover:text-gray-200'}"
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition border cursor-pointer ${selectedCharTemplate === t.id ? 'bg-accent/20 border-accent/40 text-accent' : 'bg-bg-800 border-line/30 text-gray-400 hover:border-accent/30 hover:text-gray-200'}"
             title=${t.desc}
             onClick=${() => setSelectedCharTemplate(t.id)}
           >${t.name}</button>

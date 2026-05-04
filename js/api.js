@@ -889,7 +889,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     if (options.loraId) body.loraId = options.loraId;
     if (options.seedLock) body.seedLock = true;
     const url = `${rhBase}/task/openapi/ai-app/run`;
-    const resp = await rateLimitedFetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    const resp = await rateLimitedFetch(url, { method: 'POST', headers, body: JSON.stringify(body) }, 120000);
     return handleRunningHubResponse(resp);
   }
 
@@ -914,6 +914,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     const endpoint = endpointMap[modelId];
     if (endpoint) {
       const body = { prompt, aspectRatio };
+      if (options.neg) body.negativePrompt = options.neg;
       if (modelId === 'youchuan_v6') {
         if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
         if (options.sref) { body.sref = options.sref; body.sw = options.sw || 100; }
@@ -945,6 +946,7 @@ async function submitRunningHubTask(prompt, options = {}) {
         aspectRatio,
         resolution: '1k',
       };
+      if (options.neg) body.negativePrompt = options.neg;
       const url = `${rhBase}${endpoint}`;
       const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
       if (!resp.ok) {
@@ -958,6 +960,7 @@ async function submitRunningHubTask(prompt, options = {}) {
   }
 
   const body = { prompt, aspectRatio };
+  if (options.neg) body.negativePrompt = options.neg;
   if (options.cref) {
     body.cref = options.cref;
     body.cw = options.cw || 100;
