@@ -1,4 +1,4 @@
-﻿export const BEHAVIOR_CONSTITUTION = `
+﻿﻿export const BEHAVIOR_CONSTITUTION = `
 ## 行为宪法（强制遵守，不可违反）
 
 执行规则：

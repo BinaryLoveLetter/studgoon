@@ -385,6 +385,8 @@ input:focus, textarea:focus, select:focus {
 
 .shot-card:hover {
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139,92,246,0.3) transparent;
 }
 
 .shot-card::before {
@@ -509,7 +511,7 @@ body.edit-mode .editable-field:hover {
   right: 12px;
   width: min(380px, calc(100vw - 24px));
   max-height: calc(100vh - 80px);
-  z-index: 9999;
+  z-index: 9000;
   background: rgba(10, 10, 26, 0.96);
   border: 1px solid rgba(139,92,246,0.25);
   border-radius: 14px;

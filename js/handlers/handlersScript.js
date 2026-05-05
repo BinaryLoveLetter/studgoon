@@ -1,4 +1,4 @@
-﻿import { openModal, openConfirmModal, deleteScript, deleteScene, deleteDialogue, addScript, addScene, addStoryboard, addPanel, addDialogue, addPromptTemplate, updatePromptTemplate, deletePromptTemplate, getPromptTemplates, getCurrentProject, getState, getData } from '../state.js';
+﻿﻿import { openModal, openConfirmModal, deleteScript, deleteScene, deleteDialogue, addScript, addScene, addStoryboard, addPanel, addDialogue, addPromptTemplate, updatePromptTemplate, deletePromptTemplate, getPromptTemplates, getCurrentProject, getState, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, copyText } from '../utils.js';
 import { saveData } from '../data.js';

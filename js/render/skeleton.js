@@ -69,13 +69,24 @@ export function renderSkeleton(type = 'card', count = 3) {
 
 export function renderLoadingOverlay(message = '加载中...') {
   return `
-    <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+    <div id="globalLoadingOverlay" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in" onclick="if(window.__dismissLoading)window.__dismissLoading()">
       <div class="glass rounded-xl p-6 flex flex-col items-center gap-3">
         <div class="loading-spinner" style="width:28px;height:28px;border-width:3px"></div>
         <span class="text-sm text-gray-300">${message}</span>
+        <button class="text-xs text-gray-500 hover:text-gray-300 transition mt-1" onclick="if(window.__dismissLoading)window.__dismissLoading()">点击关闭</button>
       </div>
     </div>
   `;
+}
+
+export function setupLoadingDismiss() {
+  window.__dismissLoading = () => {
+    const overlay = document.getElementById('globalLoadingOverlay');
+    if (overlay) overlay.remove();
+  };
+  setTimeout(() => {
+    window.__dismissLoading = null;
+  }, 30000);
 }
 
 export function renderInlineLoading(message = '处理中...') {

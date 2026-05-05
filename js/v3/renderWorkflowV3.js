@@ -1,4 +1,4 @@
-﻿import { html, render } from 'htm/preact';
+﻿﻿import { html, render } from 'htm/preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
 import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } from '../state.js';
 import { saveData } from '../data.js';
@@ -25,6 +25,8 @@ import { WorldbuildingAgent } from './WorldbuildingAgent.js';
 import { CharacterArcAgent } from './CharacterArcAgent.js';
 import { OutlineAgent, SceneWorkshopAgent } from './OutlineSceneAgents.js';
 import { ReviewAgent, ReadThroughAgent, FinalizeAgent } from './ReviewReadFinalizeAgents.js';
+import { EpisodeWriterAgent } from './EpisodeWriterAgent.js';
+import { StoryboardAgent } from './StoryboardAgent.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -39,6 +41,8 @@ function getAgents() {
       characterArc: new CharacterArcAgent(),
       outline: new OutlineAgent(),
       sceneWorkshop: new SceneWorkshopAgent(),
+      episodeWriting: new EpisodeWriterAgent(),
+      storyboard: new StoryboardAgent(),
       review: new ReviewAgent(),
       readThrough: new ReadThroughAgent(),
       finalize: new FinalizeAgent(),
@@ -59,6 +63,8 @@ function getPipeline() {
         characterArc: agents.characterArc,
         outline: agents.outline,
         sceneWorkshop: agents.sceneWorkshop,
+        episodeWriting: agents.episodeWriting,
+        storyboard: agents.storyboard,
         review: agents.review,
         readThrough: agents.readThrough,
         finalize: agents.finalize,
@@ -83,6 +89,9 @@ function V3WorkflowApp() {
   const [worldData, setWorldData] = useState(null);
   const [characterData, setCharacterData] = useState(null);
   const [sceneData, setSceneData] = useState(null);
+  const [episodeWritingData, setEpisodeWritingData] = useState(null);
+  const [episodeWritingProgress, setEpisodeWritingProgress] = useState(null);
+  const [storyboardData, setStoryboardData] = useState(null);
   const [reviewData, setReviewData] = useState(null);
   const [readThroughData, setReadThroughData] = useState(null);
   const [finalData, setFinalData] = useState(null);
@@ -97,10 +106,10 @@ function V3WorkflowApp() {
   const allState = useMemo(() => ({
     currentStep, genreType, concept, style, structure, hitSubgenre,
     episodePlan, breakdownData, selectedBreakdownIdx, outlineData,
-    worldData, characterData, sceneData, reviewData, readThroughData, finalData,
+    worldData, characterData, sceneData, episodeWritingData, storyboardData, reviewData, readThroughData, finalData,
   }), [currentStep, genreType, concept, style, structure, hitSubgenre,
     episodePlan, breakdownData, selectedBreakdownIdx, outlineData,
-    worldData, characterData, sceneData, reviewData, readThroughData, finalData]);
+    worldData, characterData, sceneData, episodeWritingData, storyboardData, reviewData, readThroughData, finalData]);
 
   useEffect(() => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
@@ -139,6 +148,8 @@ function V3WorkflowApp() {
           if (data.worldData) setWorldData(data.worldData);
           if (data.characterData) setCharacterData(data.characterData);
           if (data.sceneData) setSceneData(data.sceneData);
+          if (data.episodeWritingData) setEpisodeWritingData(data.episodeWritingData);
+          if (data.storyboardData) setStoryboardData(data.storyboardData);
           if (data.reviewData) setReviewData(data.reviewData);
           if (data.readThroughData) setReadThroughData(data.readThroughData);
           if (data.finalData) setFinalData(data.finalData);
@@ -198,6 +209,12 @@ function V3WorkflowApp() {
           break;
         case 'sceneWorkshop':
           setSceneData(result);
+          break;
+        case 'episodeWriting':
+          setEpisodeWritingData(result);
+          break;
+        case 'storyboard':
+          setStoryboardData(result);
           break;
         case 'review':
           setReviewData(result);
@@ -273,8 +290,8 @@ function V3WorkflowApp() {
     if (needsEpisodePlan) {
       setCurrentStep('episodePlan');
     } else {
-      setCurrentStep('worldbuilding');
-      runStep('worldbuilding');
+      setCurrentStep('characterArc');
+      runStep('characterArc');
     }
   }, [genreType, runStep]);
 
@@ -283,14 +300,14 @@ function V3WorkflowApp() {
       pipelineRef.current?.setStepData('episodePlan', episodePlan);
     }
     setCompletedSteps(prev => new Set([...prev, 'episodePlan']));
-    setCurrentStep('worldbuilding');
-    runStep('worldbuilding');
+    setCurrentStep('characterArc');
+    runStep('characterArc');
   }, [episodePlan, runStep]);
 
   const handleWorldConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'worldbuilding']));
-    setCurrentStep('characterArc');
-    runStep('characterArc');
+    setCurrentStep('sceneWorkshop');
+    runStep('sceneWorkshop');
   }, [runStep]);
 
   const handleCharacterConfirm = useCallback(() => {
@@ -322,8 +339,8 @@ function V3WorkflowApp() {
       }
     }
     setCompletedSteps(prev => new Set([...prev, 'characterArc']));
-    setCurrentStep('sceneWorkshop');
-    runStep('sceneWorkshop');
+    setCurrentStep('worldbuilding');
+    runStep('worldbuilding');
   }, [runStep]);
 
   const handleGenerateCharRefImage = useCallback(async (charIdx) => {
@@ -403,21 +420,73 @@ function V3WorkflowApp() {
 
   const handleSceneConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'sceneWorkshop']));
-    setCurrentStep('review');
-    runStep('review');
+    setCurrentStep('episodeWriting');
+    runEpisodeWriting();
   }, [runStep]);
+
+  const runEpisodeWriting = useCallback(async () => {
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+
+    setLoading(true);
+    setError(null);
+    setLightReview(null);
+    setLoadingMsg('逐集写作');
+    setEpisodeWritingProgress(null);
+
+    try {
+      const agents = getAgents();
+      const agent = agents.episodeWriting;
+
+      const input = pipeline._buildAgentInput('episodeWriting');
+
+      const onBatchComplete = (progress) => {
+        setEpisodeWritingProgress(progress);
+        setLoadingMsg(`逐集写作 ${progress.progress}% (${progress.totalEpisodesCompleted}/${progress.totalEpisodes}集)`);
+      };
+
+      agent.on('batchProgress', (progress) => {
+        setEpisodeWritingProgress(progress);
+      });
+
+      const result = await agent.executeAll(input, onBatchComplete);
+
+      pipeline.setStepData('episodeWriting', result);
+      setEpisodeWritingData(result);
+      setCompletedSteps(prev => new Set([...prev, 'episodeWriting']));
+
+      if (pipeline.options.lightReview) {
+        const reviewResult = await pipeline._runLightReview('episodeWriting', result);
+        setLightReview(reviewResult);
+        pipeline.emit('lightReview', { stepKey: 'episodeWriting', reviewResult });
+      }
+
+      pipeline.emit('stepCompleted', {
+        step: V3_STEP_CONFIG.find(s => s.key === 'episodeWriting'),
+        index: pipeline.steps.findIndex(s => s.key === 'episodeWriting'),
+        result,
+      });
+    } catch (err) {
+      setError(err.message);
+      pipeline.emit('stepError', { step: V3_STEP_CONFIG.find(s => s.key === 'episodeWriting'), error: err });
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+      setEpisodeWritingProgress(null);
+    }
+  }, []);
 
   const handleReviewConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'review']));
     setCurrentStep('readThrough');
-    runStep('readThrough');
-  }, [runStep]);
+    runStep('readThrough', { episodeWriting: episodeWritingData });
+  }, [runStep, episodeWritingData]);
 
   const handleReadThroughConfirm = useCallback(() => {
     setCompletedSteps(prev => new Set([...prev, 'readThrough']));
     setCurrentStep('finalize');
-    runStep('finalize');
-  }, [runStep]);
+    runStep('finalize', { episodeWriting: episodeWritingData });
+  }, [runStep, episodeWritingData]);
 
   const handleExportToProject = useCallback(() => {
     const proj = getCurrentProject();
@@ -464,7 +533,34 @@ function V3WorkflowApp() {
       }
     }
 
-    if (sceneData?.scenes) {
+    if (episodeWritingData?.episodes?.length) {
+      const scriptScenes = episodeWritingData.episodes.map((ep, i) => ({
+        id: `v3_ep_${ep.episodeNumber || i + 1}`,
+        episodeNumber: ep.episodeNumber || i + 1,
+        title: ep.title || `第${ep.episodeNumber || i + 1}集`,
+        location: '',
+        time: '',
+        description: ep.script || '',
+        characters: ep.characters || [],
+        dialogues: [],
+        notes: `钩子:${ep.hook?.type || '无'} | 悬念:${ep.cliffhanger?.type || '无'} | ${ep.durationEstimate || ''}${ep.isPaywall ? ' | [付费卡点]' : ''}`,
+        hook: ep.hook,
+        cliffhanger: ep.cliffhanger,
+        isPaywall: ep.isPaywall || false,
+        emotionArc: ep.emotionArc,
+      }));
+
+      if (!proj.scripts) proj.scripts = [];
+      proj.scripts.push({
+        id: `v3_script_${Date.now()}`,
+        title: finalData?.title || breakdownData?.proposals?.[selectedBreakdownIdx]?.title || 'V3剧本',
+        scenes: scriptScenes,
+        genre: genreType || '',
+        hasFullScripts: true,
+        totalEpisodes: episodeWritingData.totalEpisodes || episodeWritingData.episodes.length,
+        createdAt: Date.now(),
+      });
+    } else if (sceneData?.scenes) {
       const scriptScenes = sceneData.scenes.map((s, i) => ({
         id: `v3_scene_${i}`,
         location: s.location || '未命名',
@@ -501,13 +597,75 @@ function V3WorkflowApp() {
       };
     }
 
+    if (storyboardData?.characterImages?.length) {
+      for (const ci of storyboardData.characterImages) {
+        const existing = proj.characters?.find(c => c.name === ci.name);
+        if (existing) {
+          if (!existing.assets) existing.assets = [];
+          existing.assets.push({
+            id: `v3_char_img_${Date.now()}_${ci.name}`,
+            title: `${ci.name} 参考图`,
+            prompt: ci.prompt,
+            neg: ci.neg || '',
+            size: ci.size || '1024x1536',
+            status: 'pending',
+            imageUrl: '',
+          });
+        }
+      }
+    }
+
+    if (storyboardData?.sceneImages?.length) {
+      if (!proj.scripts) proj.scripts = [];
+      const mainScript = proj.scripts[proj.scripts.length - 1];
+      if (mainScript) {
+        if (!mainScript.sceneImages) mainScript.sceneImages = [];
+        for (const si of storyboardData.sceneImages) {
+          mainScript.sceneImages.push({
+            name: si.name,
+            episodeRange: si.episodeRange || '',
+            prompt: si.prompt,
+            neg: si.neg || '',
+            size: si.size || '1344x768',
+            imageUrl: '',
+          });
+        }
+      }
+    }
+
+    if (storyboardData?.panels?.length) {
+      if (!proj.storyboards) proj.storyboards = [];
+      proj.storyboards.push({
+        id: `v3_sb_${Date.now()}`,
+        title: finalData?.title || 'V3分镜',
+        panels: storyboardData.panels.map((p, i) => ({
+          id: `v3_panel_${i}`,
+          episodeNumber: p.episodeNumber,
+          panelIndex: p.panelIndex,
+          shotType: p.shotType,
+          description: p.description,
+          prompt: p.prompt,
+          neg: p.neg || '',
+          cameraMove: p.cameraMove,
+          lighting: p.lighting,
+          emotion: p.emotion,
+          characterTags: p.characterTags || [],
+          duration: p.duration,
+          transition: p.transition,
+          imageUrl: '',
+        })),
+        characterAnchors: storyboardData.characterAnchors || {},
+        createdAt: Date.now(),
+      });
+    }
+
     try {
       localStorage.setItem('studgoon_v3_state', '');
     } catch (e) { /* ignore */ }
 
     setError(null);
     showToast('✓ 已导出到项目！你可以在"资产"和"分镜"中查看。');
-  }, [characterData, sceneData, worldData, finalData, breakdownData, selectedBreakdownIdx, genreType]);
+  }, [characterData, sceneData, episodeWritingData, storyboardData, worldData, finalData, breakdownData, selectedBreakdownIdx, genreType]);
 
   const handleVariant = useCallback(async (idx) => {
     if (!breakdownData?.proposals?.[idx]) return;
@@ -575,6 +733,10 @@ function V3WorkflowApp() {
         return renderCharacterStep();
       case 'sceneWorkshop':
         return renderSceneStep();
+      case 'episodeWriting':
+        return renderEpisodeWritingStep();
+      case 'storyboard':
+        return renderStoryboardStep();
       case 'review':
         return renderReviewStep();
       case 'readThrough':
@@ -969,7 +1131,7 @@ function V3WorkflowApp() {
 
               ${char._refImageUrl ? html`
                 <div class="mb-3 rounded-xl overflow-hidden border border-line/40 bg-bg-900/50">
-                  <img src=${char._refImageUrl} class="w-full max-h-64 object-cover" alt=${char.name} />
+                  <img src=${char._refImageUrl} class="w-full max-h-64 object-contain" alt=${char.name} />
                   <div class="px-2 py-1 text-[10px] text-gray-500 bg-bg-900/80">✓ ${char.name} 参考图已生成，将自动同步到资产库</div>
                 </div>
               ` : null}
@@ -1141,6 +1303,500 @@ function V3WorkflowApp() {
       />
     </div>
   `;
+
+  const renderEpisodeWritingStep = () => html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">✍️ 逐集写作</h3>
+        <p class="text-xs text-gray-500">将场景大纲扩展为完整的、可直接拍摄的剧本，每集包含完整对白和动作描写</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 ${loadingMsg || '逐集写作中…'}</span>
+          ${episodeWritingProgress ? html`
+            <div class="w-full max-w-sm mt-4">
+              <div class="flex items-center justify-between text-[10px] text-gray-500 mb-1">
+                <span>批次 ${episodeWritingProgress.currentBatch}/${episodeWritingProgress.totalBatches}</span>
+                <span>第${episodeWritingProgress.startEpisode}-${episodeWritingProgress.endEpisode}集</span>
+              </div>
+              <div class="h-2 bg-bg-900 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-accent to-purple-600 rounded-full transition-all duration-500" style="width:${episodeWritingProgress.totalEpisodes > 0 ? Math.round((episodeWritingProgress.startEpisode - 1 + (episodeWritingProgress.endEpisode - episodeWritingProgress.startEpisode + 1)) / episodeWritingProgress.totalEpisodes * 100) : 0}%"></div>
+              </div>
+            </div>
+          ` : null}
+        </div>
+      ` : episodeWritingData?.episodes?.length ? html`
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl bg-accent/5 border border-accent/20">
+            <div class="flex items-center gap-3 text-xs text-accent">
+              <span>📊 共${episodeWritingData.totalEpisodes || episodeWritingData.episodes.length}集完整剧本</span>
+              <span>·</span>
+              <span>总字数约${episodeWritingData.episodes.reduce((sum, ep) => sum + (ep.wordCount || ep.script?.length || 0), 0).toLocaleString()}字</span>
+            </div>
+          </div>
+
+          ${episodeWritingData.episodes.map((ep, i) => html`
+            <details key=${i} class="group rounded-xl bg-bg-800 border border-line overflow-hidden">
+              <summary class="p-4 cursor-pointer hover:bg-bg-700/50 transition">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-3">
+                    <span class="px-2.5 py-1 rounded-lg bg-accent/10 text-accent text-xs font-bold">第${ep.episodeNumber || i + 1}集</span>
+                    <span class="text-sm font-medium text-gray-200">${ep.title || '未命名'}</span>
+                    ${ep.isPaywall ? html`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[9px]">付费卡点</span>` : null}
+                  </div>
+                  <div class="flex items-center gap-2 text-[10px] text-gray-500">
+                    <span>${ep.wordCount || ep.script?.length || '?'}字</span>
+                    <span>·</span>
+                    <span>${ep.durationEstimate || '?'}</span>
+                    <svg class="w-4 h-4 text-gray-600 group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 mt-2 text-[10px]">
+                  ${ep.hook ? html`<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">🪝 ${ep.hook.type}</span>` : null}
+                  ${ep.cliffhanger ? html`<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400">⏳ ${ep.cliffhanger.type}</span>` : null}
+                  ${ep.emotionArc ? html`<span class="text-gray-500">情绪: ${ep.emotionArc.start}→${ep.emotionArc.peak}→${ep.emotionArc.end}</span>` : null}
+                </div>
+              </summary>
+              <div class="px-4 pb-4">
+                <div class="p-4 rounded-xl bg-bg-900 border border-line/50 max-h-96 overflow-y-auto">
+                  <pre class="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap font-sans">${ep.script || '（无剧本内容）'}</pre>
+                </div>
+                ${ep.characters?.length ? html`
+                  <div class="flex flex-wrap gap-1.5 mt-2">
+                    ${ep.characters.map((c, j) => html`
+                      <span key=${j} class="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 text-[10px]">${c}</span>
+                    `)}
+                  </div>
+                ` : null}
+              </div>
+            </details>
+          `)}
+        </div>
+      ` : html`
+        <div class="p-6 rounded-xl bg-bg-800/50 border border-line/30 text-center">
+          <div class="text-2xl mb-2">✍️</div>
+          <p class="text-sm text-gray-400">点击下方按钮开始逐集写作</p>
+          <p class="text-[10px] text-gray-600 mt-1">AI 将把场景大纲扩展为完整的、可直接拍摄的剧本</p>
+        </div>
+      `}
+
+      ${!loading && !episodeWritingData?.episodes?.length ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${runEpisodeWriting}
+        >
+          ✍️ 开始逐集写作
+        </button>
+      ` : null}
+
+      ${episodeWritingData?.episodes?.length && !loading ? html`
+        <div class="space-y-3">
+          <button
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+            onClick=${() => {
+              setCompletedSteps(prev => new Set([...prev, 'episodeWriting']));
+              setCurrentStep('storyboard');
+              runStep('storyboard');
+            }}
+          >
+            ✓ 确认剧本，进入分镜生图 →
+          </button>
+          <button
+            class="w-full py-2 rounded-xl bg-bg-800 border border-line text-gray-400 text-xs hover:bg-bg-700 transition"
+            onClick=${runEpisodeWriting}
+          >
+            🔄 重新生成全部剧本
+          </button>
+        </div>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+  `;
+
+  const renderStoryboardStep = () => {
+    const charImages = storyboardData?.characterImages || [];
+    const sceneImages = storyboardData?.sceneImages || [];
+    const panels = storyboardData?.panels || [];
+    const anchors = storyboardData?.characterAnchors || {};
+    const hasData = charImages.length > 0 || sceneImages.length > 0 || panels.length > 0;
+
+    const [genState, setGenState] = useState({});
+    const [genImages, setGenImages] = useState({});
+
+    const getApiInfo = () => {
+      const config = getApiConfig();
+      const pid = config.provider || 'runninghub';
+      const pInfo = getProviderInfo(pid);
+      const models = pInfo?.models || [];
+      const modelId = config.imageModel || pInfo?.defaultModel || '';
+      return { config, pid, pInfo, models, modelId };
+    };
+
+    const buildModelOptions = (models, pid) => {
+      if (pid === 'runninghub') {
+        const groups = {};
+        models.forEach(m => { const g = m.group || '其他'; if (!groups[g]) groups[g] = []; groups[g].push(m); });
+        return Object.entries(groups).map(([g, ms]) =>
+          html`<optgroup label=${g}>${ms.map(m => html`<option key=${m.id} value=${m.id}>${m.name}</option>`)}</optgroup>`
+        );
+      }
+      return models.map(m => html`<option key=${m.id} value=${m.id}>${m.name} — ${m.desc || ''}</option>`);
+    };
+
+    const handleGenImage = async (key, prompt, neg, size) => {
+      const { config, modelId } = getApiInfo();
+      setGenState(prev => ({ ...prev, [key]: 'generating' }));
+      try {
+        const { submitAndPoll, downloadImage } = await import('../api.js');
+        const result = await submitAndPoll(prompt, {
+          model: modelId,
+          size: size || '1024x1536',
+          neg: neg || '',
+        });
+        const imgUrl = result?.images?.[0]?.url || result?.images?.[0];
+        if (imgUrl) {
+          const dataUrl = await downloadImage(imgUrl);
+          setGenImages(prev => ({ ...prev, [key]: dataUrl }));
+          setGenState(prev => ({ ...prev, [key]: 'done' }));
+        } else {
+          setGenState(prev => ({ ...prev, [key]: 'error' }));
+        }
+      } catch (err) {
+        showToast('生图失败: ' + err.message, false);
+        setGenState(prev => ({ ...prev, [key]: 'error' }));
+      }
+    };
+
+    const handleBatchGen = async (items, type) => {
+      const { config, modelId } = getApiInfo();
+      const { submitAndPoll, downloadImage } = await import('../api.js');
+      for (let i = 0; i < items.length; i++) {
+        const key = `${type}_${i}`;
+        setGenState(prev => ({ ...prev, [key]: 'generating' }));
+        try {
+          const result = await submitAndPoll(items[i].prompt, {
+            model: modelId,
+            size: items[i].size || '1024x1536',
+            neg: items[i].neg || '',
+          });
+          const imgUrl = result?.images?.[0]?.url || result?.images?.[0];
+          if (imgUrl) {
+            const dataUrl = await downloadImage(imgUrl);
+            setGenImages(prev => ({ ...prev, [key]: dataUrl }));
+          }
+          setGenState(prev => ({ ...prev, [key]: 'done' }));
+        } catch (err) {
+          setGenState(prev => ({ ...prev, [key]: 'error' }));
+        }
+        if (i < items.length - 1) await new Promise(r => setTimeout(r, 800));
+      }
+      showToast(`✓ ${items.length}张${type}全部完成`, false);
+    };
+
+    const renderImageCard = (key, name, prompt, neg, size, tags) => {
+      const state = genState[key];
+      const img = genImages[key];
+      const isGenerating = state === 'generating';
+
+      return html`
+        <div class="rounded-xl bg-bg-800 border border-line overflow-hidden">
+          <div class="aspect-[3/4] relative bg-bg-900 flex items-center justify-center overflow-hidden">
+            ${img ? html`
+              <img src=${img} class="absolute inset-0 w-full h-full object-cover" />
+            ` : isGenerating ? html`
+              <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <div class="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
+              </div>
+            ` : html`
+              <span class="text-gray-600 text-xs">点击下方按钮生成</span>
+            `}
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-gray-200 truncate">${name}</span>
+              <span class="text-[9px] text-gray-500">${size || ''}</span>
+            </div>
+            ${tags ? html`<div class="flex flex-wrap gap-1">${tags}</div>` : null}
+            <details class="group">
+              <summary class="text-[10px] text-accent cursor-pointer hover:underline">✏️ 编辑 Prompt</summary>
+              <textarea
+                class="w-full mt-1 p-2 rounded-lg bg-bg-900 border border-line text-[10px] text-gray-300 font-mono leading-relaxed resize-y"
+                rows="4"
+                value=${prompt}
+                onInput=${(e) => {
+                  if (key.startsWith('char_')) {
+                    const idx = parseInt(key.split('_')[1]);
+                    if (storyboardData?.characterImages?.[idx]) {
+                      storyboardData.characterImages[idx].prompt = e.target.value;
+                    }
+                  } else if (key.startsWith('scene_')) {
+                    const idx = parseInt(key.split('_')[1]);
+                    if (storyboardData?.sceneImages?.[idx]) {
+                      storyboardData.sceneImages[idx].prompt = e.target.value;
+                    }
+                  } else if (key.startsWith('panel_')) {
+                    const idx = parseInt(key.split('_')[1]);
+                    if (storyboardData?.panels?.[idx]) {
+                      storyboardData.panels[idx].prompt = e.target.value;
+                    }
+                  }
+                }}
+              >${prompt}</textarea>
+            </details>
+            <button
+              class="w-full py-2 rounded-lg ${img ? 'bg-emerald-500/10 text-emerald-400' : 'bg-accent/10 text-accent'} text-xs hover:opacity-80 transition ${isGenerating ? 'opacity-50 pointer-events-none' : ''}"
+              onClick=${() => {
+                let currentPrompt = prompt;
+                if (key.startsWith('char_')) {
+                  const idx = parseInt(key.split('_')[1]);
+                  currentPrompt = storyboardData?.characterImages?.[idx]?.prompt || prompt;
+                } else if (key.startsWith('scene_')) {
+                  const idx = parseInt(key.split('_')[1]);
+                  currentPrompt = storyboardData?.sceneImages?.[idx]?.prompt || prompt;
+                } else if (key.startsWith('panel_')) {
+                  const idx = parseInt(key.split('_')[1]);
+                  currentPrompt = storyboardData?.panels?.[idx]?.prompt || prompt;
+                }
+                handleGenImage(key, currentPrompt, neg, size);
+              }}
+            >
+              ${isGenerating ? '⏳ 生成中…' : img ? '🔄 重新生成' : '🎨 生成图片'}
+            </button>
+          </div>
+        </div>
+      `;
+    };
+
+    const { pid, models, modelId } = getApiInfo();
+
+    return html`
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold text-gray-100 mb-1">🖼️ 分镜生图</h3>
+        <p class="text-xs text-gray-500">根据剧本自动生成角色图、场景图、分镜图的 Prompt，选择模型直接出图</p>
+      </div>
+
+      ${loading ? html`
+        <div class="flex flex-col items-center py-12">
+          <div class="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
+          <span class="text-sm text-gray-400 animate-pulse">🤖 ${loadingMsg || '分镜生成中…'}</span>
+        </div>
+      ` : hasData ? html`
+        <div class="p-3 rounded-xl bg-accent/5 border border-accent/20">
+          <div class="flex items-center gap-3 text-xs text-accent">
+            <span>👤 ${charImages.length}角色图</span>
+            <span>·</span>
+            <span>🏙️ ${sceneImages.length}场景图</span>
+            <span>·</span>
+            <span>🎬 ${panels.length}分镜面板</span>
+          </div>
+        </div>
+
+        <!-- 模型选择器 -->
+        <div class="p-3 rounded-xl bg-bg-800 border border-line">
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-gray-400 whitespace-nowrap">生图模型:</span>
+            <select
+              class="flex-1 bg-bg-900 border border-line rounded-lg px-2 py-1.5 text-xs text-gray-200"
+              value=${modelId}
+              onChange=${(e) => saveApiConfig({ imageModel: e.target.value })}
+            >
+              ${buildModelOptions(models, pid)}
+            </select>
+          </div>
+        </div>
+
+        ${Object.keys(anchors).length > 0 ? html`
+          <details class="group rounded-xl bg-bg-800 border border-line overflow-hidden">
+            <summary class="p-3 cursor-pointer hover:bg-bg-700/50 transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-gray-200">🎭 角色外观锚点（一致性保障）</span>
+                <svg class="w-4 h-4 text-gray-600 group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              </div>
+            </summary>
+            <div class="px-3 pb-3 space-y-1.5">
+              ${Object.entries(anchors).map(([name, desc]) => html`
+                <div key=${name} class="p-2 rounded-lg bg-bg-900 border border-line/50">
+                  <div class="text-xs font-medium text-purple-400">${name}</div>
+                  <div class="text-[10px] text-gray-400 mt-0.5 font-mono">${desc}</div>
+                </div>
+              `)}
+            </div>
+          </details>
+        ` : null}
+
+        <!-- 角色图区 -->
+        ${charImages.length > 0 ? html`
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-sm font-semibold text-gray-200">👤 角色参考图</h4>
+              <button
+                class="px-3 py-1 rounded-lg bg-accent/10 text-accent text-xs hover:bg-accent/20 transition"
+                onClick=${() => handleBatchGen(charImages, '角色图')}
+              >
+                🎨 一键生成全部
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              ${charImages.map((ci, i) => renderImageCard(
+                `char_${i}`,
+                ci.name,
+                ci.prompt,
+                ci.neg,
+                ci.size,
+                html`<span class="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 text-[9px]">${ci.role || ''}</span>`
+              ))}
+            </div>
+          </div>
+        ` : null}
+
+        <!-- 场景图区 -->
+        ${sceneImages.length > 0 ? html`
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-sm font-semibold text-gray-200">🏙️ 场景参考图</h4>
+              <button
+                class="px-3 py-1 rounded-lg bg-accent/10 text-accent text-xs hover:bg-accent/20 transition"
+                onClick=${() => handleBatchGen(sceneImages, '场景图')}
+              >
+                🎨 一键生成全部
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              ${sceneImages.map((si, i) => renderImageCard(
+                `scene_${i}`,
+                si.name,
+                si.prompt,
+                si.neg,
+                si.size,
+                html`<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[9px]">${si.episodeRange || ''}</span>`
+              ))}
+            </div>
+          </div>
+        ` : null}
+
+        <!-- 分镜面板区 -->
+        ${panels.length > 0 ? html`
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-sm font-semibold text-gray-200">🎬 分镜面板 (${panels.length})</h4>
+              <button
+                class="px-3 py-1 rounded-lg bg-accent/10 text-accent text-xs hover:bg-accent/20 transition"
+                onClick=${() => handleBatchGen(panels, '分镜')}
+              >
+                🎨 一键生成全部
+              </button>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[600px] overflow-y-auto">
+              ${panels.map((panel, i) => {
+                const key = `panel_${i}`;
+                const state = genState[key];
+                const img = genImages[key];
+                const isGenerating = state === 'generating';
+
+                return html`
+                  <div class="rounded-lg bg-bg-800 border border-line overflow-hidden">
+                    <div class="aspect-[3/4] relative bg-bg-900 flex items-center justify-center overflow-hidden">
+                      ${img ? html`
+                        <img src=${img} class="absolute inset-0 w-full h-full object-cover" />
+                      ` : isGenerating ? html`
+                        <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <div class="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
+                        </div>
+                      ` : html`
+                        <div class="text-center p-1">
+                          <div class="text-[9px] text-accent font-bold">第${panel.episodeNumber || '?'}集</div>
+                          <div class="text-[8px] text-gray-500 mt-0.5">${panel.shotType || ''}</div>
+                        </div>
+                      `}
+                    </div>
+                    <div class="p-1.5">
+                      <div class="text-[8px] text-gray-400 truncate">${panel.description || ''}</div>
+                      <div class="flex flex-wrap gap-0.5 mt-0.5">
+                        ${(panel.characterTags || []).slice(0, 2).map((tag, j) => html`
+                          <span key=${j} class="px-1 py-0 rounded bg-purple-500/10 text-purple-400 text-[7px]">${tag}</span>
+                        `)}
+                      </div>
+                      <details class="group mt-0.5">
+                        <summary class="text-[8px] text-accent cursor-pointer">✏️</summary>
+                        <textarea
+                          class="w-full mt-0.5 p-1 rounded bg-bg-900 border border-line text-[8px] text-gray-300 font-mono resize-y"
+                          rows="3"
+                          value=${panel.prompt}
+                          onInput=${(e) => {
+                            if (storyboardData?.panels?.[i]) {
+                              storyboardData.panels[i].prompt = e.target.value;
+                            }
+                          }}
+                        >${panel.prompt}</textarea>
+                      </details>
+                      <button
+                        class="w-full mt-0.5 py-1 rounded text-[8px] ${img ? 'bg-emerald-500/10 text-emerald-400' : 'bg-accent/10 text-accent'} hover:opacity-80 transition ${isGenerating ? 'opacity-50 pointer-events-none' : ''}"
+                        onClick=${() => {
+                          const currentPrompt = storyboardData?.panels?.[i]?.prompt || panel.prompt;
+                          handleGenImage(key, currentPrompt, panel.neg, '1344x768');
+                        }}
+                      >
+                        ${isGenerating ? '⏳' : img ? '🔄' : '🎨'}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              })}
+            </div>
+          </div>
+        ` : null}
+      ` : html`
+        <div class="p-6 rounded-xl bg-bg-800/50 border border-line/30 text-center">
+          <div class="text-2xl mb-2">🖼️</div>
+          <p class="text-sm text-gray-400">点击下方按钮生成全部图片 Prompt</p>
+          <p class="text-[10px] text-gray-600 mt-1">AI 将根据剧本自动生成角色图、场景图、分镜图的英文 Prompt</p>
+        </div>
+      `}
+
+      ${!loading && !hasData ? html`
+        <button
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+          onClick=${() => runStep('storyboard')}
+        >
+          🖼️ 生成全部图片 Prompt
+        </button>
+      ` : null}
+
+      ${hasData && !loading ? html`
+        <div class="space-y-3">
+          <button
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20"
+            onClick=${() => {
+              setCompletedSteps(prev => new Set([...prev, 'storyboard']));
+              setCurrentStep('review');
+              runStep('review', { episodeWriting: episodeWritingData });
+            }}
+          >
+            ✓ 确认分镜，进入全面自审 →
+          </button>
+          <button
+            class="w-full py-2 rounded-xl bg-bg-800 border border-line text-gray-400 text-xs hover:bg-bg-700 transition"
+            onClick=${() => runStep('storyboard')}
+          >
+            🔄 重新生成
+          </button>
+        </div>
+      ` : null}
+
+      <${LightReviewPanel}
+        reviewResult=${lightReview}
+        onDismiss=${() => setLightReview(null)}
+      />
+    </div>
+    `;
+  };
 
   const renderReviewStep = () => html`
     <div class="space-y-6">

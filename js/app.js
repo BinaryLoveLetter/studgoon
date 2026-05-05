@@ -455,6 +455,7 @@ const CLICK_HANDLERS = {
 
   // Modal
   '#modalCancel': handleModalCancel,
+  '#modalClose': handleModalCancel,
   '#modalOverlay': handleModalOverlay,
   '#modalConfirm': handleModalConfirmClick,
 

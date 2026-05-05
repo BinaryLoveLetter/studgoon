@@ -1,4 +1,4 @@
-﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor } from '../state.js';
+﻿﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $, renderAll, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';

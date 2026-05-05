@@ -15,8 +15,11 @@ const $$ = sel => document.querySelectorAll(sel);
 
 function modalShell(title, bodyHtml, confirmText = '创建', confirmClass = 'bg-accent hover:bg-accent-hover') {
   return `
-    <div class="p-6">
-      <h3 class="text-lg font-semibold mb-4">${escapeHtml(title)}</h3>
+    <div class="relative p-6">
+      <button id="modalClose" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-400 hover:text-gray-200 flex items-center justify-center transition" title="关闭">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <h3 class="text-lg font-semibold mb-4 pr-8">${escapeHtml(title)}</h3>
       <div class="space-y-3">${bodyHtml}</div>
       <div class="flex justify-end gap-2 mt-5">
         <button id="modalCancel" class="px-4 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 text-sm text-gray-300 transition">取消</button>

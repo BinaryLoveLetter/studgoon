@@ -38,6 +38,8 @@ export class V3PipelineEngine extends EventEmitter {
       worldbuilding: null,
       characters: null,
       scenes: null,
+      episodeWriting: null,
+      storyboard: null,
       reviewResult: null,
       readThroughNotes: null,
       finalScript: null,
@@ -157,18 +159,42 @@ export class V3PipelineEngine extends EventEmitter {
         return { ...base, breakdownOption: this.context.breakdownOption, structure: this.context.structure, style: this.context.style, ...extraInput };
       case 'episodePlan':
         return { ...base, outline: this.context.outline, episodePlan: this.context.episodePlan, ...extraInput };
-      case 'worldbuilding':
-        return { ...base, breakdownOption: this.context.breakdownOption, outline: this.context.outline, ...extraInput };
       case 'characterArc':
-        return { ...base, breakdownOption: this.context.breakdownOption, worldbuilding: this.context.worldbuilding, ...extraInput };
+        return { ...base, breakdownOption: this.context.breakdownOption, ...extraInput };
+      case 'worldbuilding':
+        return { ...base, breakdownOption: this.context.breakdownOption, characters: this.context.characters, ...extraInput };
       case 'sceneWorkshop':
         return { ...base, outline: this.context.outline, characters: this.context.characters, worldbuilding: this.context.worldbuilding, ...extraInput };
+      case 'episodeWriting':
+        return {
+          ...base,
+          scenes: this.context.scenes,
+          characters: this.context.characters,
+          worldbuilding: this.context.worldbuilding,
+          outline: this.context.outline,
+          breakdownOption: this.context.breakdownOption,
+          style: this.context.style,
+          structure: this.context.structure,
+          episodePlan: this.context.episodePlan,
+          episodeWriting: this.context.episodeWriting,
+          ...extraInput,
+        };
+      case 'storyboard':
+        return {
+          ...base,
+          episodeWriting: this.context.episodeWriting,
+          scenes: this.context.scenes,
+          characters: this.context.characters,
+          worldbuilding: this.context.worldbuilding,
+          style: this.context.style,
+          ...extraInput,
+        };
       case 'review':
-        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, outline: this.context.outline, breakdownOption: this.context.breakdownOption, ...extraInput };
+        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, outline: this.context.outline, breakdownOption: this.context.breakdownOption, episodeWriting: this.context.episodeWriting, ...extraInput };
       case 'readThrough':
-        return { ...base, scenes: this.context.scenes, characters: this.context.characters, outline: this.context.outline, ...extraInput };
+        return { ...base, scenes: this.context.scenes, characters: this.context.characters, outline: this.context.outline, episodeWriting: this.context.episodeWriting, ...extraInput };
       case 'finalize':
-        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, outline: this.context.outline, breakdownOption: this.context.breakdownOption, reviewResult: this.context.reviewResult, readThroughNotes: this.context.readThroughNotes, style: this.context.style, structure: this.context.structure, ...extraInput };
+        return { ...base, scenes: this.context.scenes, characters: this.context.characters, worldbuilding: this.context.worldbuilding, outline: this.context.outline, breakdownOption: this.context.breakdownOption, reviewResult: this.context.reviewResult, readThroughNotes: this.context.readThroughNotes, style: this.context.style, structure: this.context.structure, episodeWriting: this.context.episodeWriting, ...extraInput };
       default:
         return { ...base, ...extraInput };
     }
@@ -398,6 +424,107 @@ export class V3PipelineEngine extends EventEmitter {
             );
             if (reversals.length < episodes.length * 0.15) {
               return { passed: false, message: `反转频率不足: 仅${reversals.length}/${episodes.length}集有反转` };
+            }
+          }
+        }
+        return { passed: true };
+
+      case 'script_completeness':
+        if (data?.episodes) {
+          const incomplete = data.episodes.filter(ep =>
+            !ep.script || ep.script.length < 200 || !ep.hook || !ep.cliffhanger
+          );
+          if (incomplete.length > 0) {
+            return { passed: false, message: `${incomplete.length}集剧本不完整（缺少对白/动作/钩子/悬念）` };
+          }
+        }
+        return { passed: true };
+
+      case 'dialogue_quality':
+        if (data?.episodes) {
+          const longDialogue = data.episodes.filter(ep => {
+            const lines = ep.script?.match(/：[^：\n]{21,}/g) || [];
+            return lines.length > 3;
+          });
+          if (longDialogue.length > data.episodes.length * 0.3) {
+            return { passed: false, message: `${longDialogue.length}集存在超长对白（>20字/句）` };
+          }
+        }
+        return { passed: true };
+
+      case 'action_specificity':
+        if (data?.episodes) {
+          const vagueActions = data.episodes.filter(ep => {
+            const vaguePatterns = ['很生气', '很伤心', '走了', '看了看', '想了想'];
+            return vaguePatterns.some(p => ep.script?.includes(p));
+          });
+          if (vagueActions.length > data.episodes.length * 0.5) {
+            return { passed: false, message: `${vagueActions.length}集动作描写不够具体` };
+          }
+        }
+        return { passed: true };
+
+      case 'episode_hook':
+        if (data?.episodes) {
+          const noHook = data.episodes.filter(ep => !ep.hook?.type && !ep.hook?.description);
+          if (noHook.length > data.episodes.length * 0.2) {
+            return { passed: false, message: `${noHook.length}集缺少钩子开头` };
+          }
+        }
+        return { passed: true };
+
+      case 'episode_cliffhanger':
+        if (data?.episodes) {
+          const noCliff = data.episodes.filter(ep => !ep.cliffhanger?.type && !ep.cliffhanger?.description);
+          if (noCliff.length > data.episodes.length * 0.2) {
+            return { passed: false, message: `${noCliff.length}集缺少断崖悬念结尾` };
+          }
+        }
+        return { passed: true };
+
+      case 'word_count_range':
+        if (data?.episodes) {
+          const outOfRange = data.episodes.filter(ep => {
+            const wc = ep.wordCount || ep.script?.length || 0;
+            return wc < 300 || wc > 1500;
+          });
+          if (outOfRange.length > data.episodes.length * 0.3) {
+            return { passed: false, message: `${outOfRange.length}集字数不在合理范围(300-1500)` };
+          }
+        }
+        return { passed: true };
+
+      case 'panel_completeness':
+        if (data?.panels && data?.episodes) {
+          const coveredEps = new Set(data.panels.map(p => p.episodeNumber));
+          const totalEps = data.episodes.length || 0;
+          if (totalEps > 0 && coveredEps.size < totalEps * 0.8) {
+            return { passed: false, message: `${totalEps - coveredEps.size}集缺少分镜面板` };
+          }
+        }
+        return { passed: true };
+
+      case 'prompt_quality':
+        if (data?.panels) {
+          const weakPrompts = data.panels.filter(p =>
+            !p.prompt || p.prompt.length < 30 || !p.prompt.includes(',') || p.prompt.split(',').length < 3
+          );
+          if (weakPrompts.length > data.panels.length * 0.3) {
+            return { passed: false, message: `${weakPrompts.length}个面板Prompt质量不足（缺少角色/场景/镜头描述）` };
+          }
+        }
+        return { passed: true };
+
+      case 'character_consistency':
+        if (data?.characterAnchors && data?.panels) {
+          const anchorNames = Object.keys(data.characterAnchors);
+          if (anchorNames.length > 0) {
+            const panelsWithChars = data.panels.filter(p => p.characterTags?.length > 0);
+            const noAnchor = panelsWithChars.filter(p =>
+              p.characterTags.some(tag => !anchorNames.includes(tag))
+            );
+            if (noAnchor.length > panelsWithChars.length * 0.3) {
+              return { passed: false, message: `${noAnchor.length}个面板引用了未定义外观锚点的角色` };
             }
           }
         }
