@@ -99,7 +99,7 @@ export function renderStoryboardView() {
           </div>
       `;
       if (sb.panels.length === 0) {
-        html += '<div class="text-sm text-gray-500 py-4 text-center">暂无分镜</div>';
+        html += emptyState({ icon: '🎬', title: '暂无分镜', desc: '添加分镜面板开始创作' });
       } else {
         html += '<div class="sortable-panels grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" data-sb-id="' + sb.id + '">';
         sb.panels.forEach(panel => {

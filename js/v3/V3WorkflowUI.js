@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+﻿import { html } from 'htm/preact';
 import { useState, useEffect, useMemo } from 'preact/hooks';
 import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, ARC_TYPES, VISUAL_STYLES, TEXT_STYLES, HIT_DRAMA_SUBGENRES, PAYWALL_STRATEGIES } from '../v3/schema.js';
 
@@ -306,7 +306,7 @@ export function LightReviewPanel({ reviewResult, onDismiss }) {
         <h4 class="text-xs font-semibold ${
           reviewResult.passed ? 'text-amber-400' : 'text-rose-400'
         }">
-          ${reviewResult.passed ? '⚠️ 建议改进' : '❌ 需要修正'}
+          ${reviewResult.passed ? '⚠ 建议改进' : '✗ 需要修正'}
         </h4>
         <button class="text-gray-500 hover:text-gray-300 text-xs" onClick=${onDismiss}>✕</button>
       </div>

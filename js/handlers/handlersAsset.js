@@ -1,9 +1,10 @@
-import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
+﻿import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, handleActionError } from '../utils.js';
 import { getApiStatus, submitAndPoll, downloadImage, getApiConfig } from '../api.js';
 import { batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { closeAndToast, val, el, readFileAsDataURL, openFullscreenPreview, closeFullscreenPreview, downloadAssetFile } from './handlersCommon.js';
+import { showLoading, hideLoading } from '../render/skeleton.js';
 import { saveData } from '../data.js';
 import { buildCharacterTurnaroundPrompt, buildSingleViewPrompt, buildWardrobePrompt, cameoVisionScore } from '../llm.js';
 import { CHARACTER_VIEW_ANGLES, CAMEO_VISION_CONFIG } from '../v3/schema.js';
@@ -111,6 +112,7 @@ export function handleSubmitChar(e, target) {
   }
 
   showToast(`🤖 正在生成 ${charName} ${template.name}…`);
+  showLoading(`🤖 正在生成 ${charName}…`);
   submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
     const imgUrl = result.images?.[0]?.url || result.images?.[0];
     if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
@@ -123,8 +125,10 @@ export function handleSubmitChar(e, target) {
       addAsset(char.id, { title: `${charName} 立绘`, prompt: finalPrompt, status: 'completed', imageUrl: dataUrl, size });
     }
     renderAll();
+    hideLoading();
     showToast(`✓ ${charName} 立绘生成完成`);
   }).catch(err => {
+    hideLoading();
     handleActionError(err, '图像生成失败');
   });
 }
@@ -155,6 +159,7 @@ export function handleSubmitScene(e, target) {
   }
 
   showToast(`🤖 正在生成场景 ${sceneName} ${template.name}…`);
+  showLoading(`🤖 正在生成场景 ${sceneName}…`);
   submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
     const imgUrl = result.images?.[0]?.url || result.images?.[0];
     if (!imgUrl) { showToast('生成完成但未获取到图片', false); return; }
@@ -176,8 +181,10 @@ export function handleSubmitScene(e, target) {
       saveData(getData());
     }
     renderAll();
+    hideLoading();
     showToast(`✓ 场景 ${sceneName} 生成完成`);
   }).catch(err => {
+    hideLoading();
     handleActionError(err, '图像生成失败');
   });
 }
@@ -342,7 +349,7 @@ export function handleGenerateTurnaround(e, target) {
       if (score) {
         updateCharacter(charId, { cameoScore: score });
         if (score.overall < CAMEO_VISION_CONFIG.scoreThreshold) {
-          showToast(`⚠️ 评分 ${score.overall} 低于阈值 ${CAMEO_VISION_CONFIG.scoreThreshold}，建议重新生成`, false);
+          showToast(`⚠ 评分 ${score.overall} 低于阈值 ${CAMEO_VISION_CONFIG.scoreThreshold}，建议重新生成`, false);
         }
       }
     }
@@ -424,7 +431,7 @@ export function handleCameoVisionScore(e, target) {
     if (score.overall >= CAMEO_VISION_CONFIG.scoreThreshold) {
       showToast(`✓ Cameo Vision 评分: ${score.overall}分 (达标)`);
     } else {
-      showToast(`⚠️ Cameo Vision 评分: ${score.overall}分 (低于阈值${CAMEO_VISION_CONFIG.scoreThreshold})`, false);
+      showToast(`⚠ Cameo Vision 评分: ${score.overall}分 (低于阈值${CAMEO_VISION_CONFIG.scoreThreshold})`, false);
     }
   }).catch(err => {
     handleActionError(err, 'Cameo Vision 评分失败');

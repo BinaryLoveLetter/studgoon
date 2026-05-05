@@ -1,4 +1,4 @@
-import { getCurrentProject } from '../state.js';
+﻿import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getTaskQueue } from '../automation.js';
 import { $, emptyState } from './renderCommon.js';
@@ -36,7 +36,7 @@ export function renderScriptView() {
           </div>
       `;
       if (script.scenes.length === 0) {
-        html += '<div class="text-sm text-gray-500 py-4 text-center">暂无场景</div>';
+        html += emptyState({ icon: '🎬', title: '暂无场景', desc: '在剧本中添加场景' });
       } else {
         script.scenes.forEach(scene => {
           html += `
@@ -110,7 +110,7 @@ export function renderScriptView() {
         <div class="space-y-1 max-h-40 overflow-y-auto">
           ${recentTasks.map(t => `
             <div class="flex items-center gap-2 p-1.5 rounded bg-bg-700/50 text-[11px]">
-              <span class="${t.status === 'completed' ? 'text-emerald-400' : t.status === 'failed' ? 'text-rose-400' : t.status === 'running' ? 'text-blue-400' : 'text-gray-500'}">${t.status === 'completed' ? '✅' : t.status === 'failed' ? '❌' : t.status === 'running' ? '⏳' : '⏸️'}</span>
+              <span class="${t.status === 'completed' ? 'text-emerald-400' : t.status === 'failed' ? 'text-rose-400' : t.status === 'running' ? 'text-blue-400' : 'text-gray-500'}">${t.status === 'completed' ? '✓' : t.status === 'failed' ? '✗' : t.status === 'running' ? '⏳' : '⏸️'}</span>
               <span class="text-gray-300 truncate flex-1">${escapeHtml(t.prompt.slice(0, 60))}...</span>
               ${t.status === 'failed' ? `<button class="retry-task text-amber-400 hover:underline" data-task-id="${t.id}">重试</button>` : ''}
             </div>

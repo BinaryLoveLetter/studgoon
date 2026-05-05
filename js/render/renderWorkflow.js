@@ -1,4 +1,4 @@
-import { getCurrentProject, getState } from '../state.js';
+﻿import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
 import { getPipelineStatus } from '../automation.js';
@@ -202,7 +202,7 @@ function renderStep1Logline(proj, loglineResult) {
           <p class="text-xs text-gray-400 mb-3">请审阅概念和一句话故事，点击文本可直接编辑修改。确认无误后进入下一步。</p>
           <div class="flex gap-3">
             <button id="btnApproveLogline" class="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-medium transition flex items-center justify-center gap-2">
-              ✅ 确认通过，创作剧本
+              ✓ 确认通过，创作剧本
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
@@ -282,7 +282,7 @@ function renderStep1Logline(proj, loglineResult) {
         </div>
 
         <div class="mt-4 flex gap-3">
-          <button id="btnAutoRun" class="flex-1 px-4 py-3.5 rounded-xl bg-gradient-to-r from-accent to-red-900 hover:opacity-90 text-white font-bold transition flex items-center justify-center gap-2 text-base">
+          <button id="btnAutoRun" class="flex-1 px-4 py-3.5 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:opacity-90 text-white font-bold transition flex items-center justify-center gap-2 text-base">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             🚀 开始创作
           </button>
@@ -359,7 +359,7 @@ function renderStep2Script(proj, scriptResult) {
           <p class="text-xs text-gray-400 mb-3">请仔细审阅剧本内容，点击文本可直接编辑。确认无误后进入下一步。</p>
           <div class="flex gap-3">
             <button id="btnApproveScript" class="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-medium transition flex items-center justify-center gap-2">
-              ✅ 确认通过，进入下一步
+              ✓ 确认通过，进入下一步
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
@@ -385,7 +385,7 @@ function renderStep2Script(proj, scriptResult) {
         <div class="blood-card p-8 text-center">
           <div class="text-3xl mb-3">📝</div>
           <p class="text-sm text-gray-400 mb-4">AI 将基于概念和参数创作完整剧本</p>
-          <button id="btnGenerateScript" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-red-900 hover:opacity-90 text-white font-medium transition">
+          <button id="btnGenerateScript" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:opacity-90 text-white font-medium transition">
             📝 创作剧本
           </button>
         </div>
@@ -479,7 +479,7 @@ function renderStep3Assets(proj, extractedAssets) {
         <p class="text-xs text-gray-400 mb-3">请审阅提取的资产，点击文本可直接编辑。确认无误后进入分镜生成。</p>
         <div class="flex gap-3">
           <button id="btnApproveAssets" class="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-medium transition flex items-center justify-center gap-2">
-            ✅ 确认通过，生成分镜
+            ✓ 确认通过，生成分镜
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
           </button>
           <button id="btnWfRetry2" class="px-4 py-3 rounded-xl bg-bg-700 hover:bg-bg-600 text-gray-400 text-sm transition border border-line">🔄 重新提取</button>
@@ -498,7 +498,7 @@ function renderStep3Assets(proj, extractedAssets) {
         <div class="blood-card p-8 text-center">
           <div class="text-3xl mb-3">👤</div>
           <p class="text-sm text-gray-400 mb-4">点击下方按钮，AI 将分析故事并自动设定角色和场景</p>
-          <button id="btnExtractAssets" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-red-900 hover:opacity-90 text-white font-medium transition">
+          <button id="btnExtractAssets" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:opacity-90 text-white font-medium transition">
             🔮 生成角色与场景设定
           </button>
         </div>
@@ -570,7 +570,7 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
         <p class="text-xs text-gray-400 mb-3">请审阅分镜内容，点击文本可直接编辑。确认无误后进入画布。</p>
         <div class="flex gap-3">
           <button id="btnApproveShots" class="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-medium transition flex items-center justify-center gap-2">
-            ✅ 确认通过，进入画布
+            ✓ 确认通过，进入画布
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
           </button>
           <button id="btnWfRetryShots2" class="px-4 py-3 rounded-xl bg-bg-700 hover:bg-bg-600 text-gray-400 text-sm transition border border-line">🔄 重新分析</button>
@@ -593,7 +593,7 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
         <div class="blood-card p-8 text-center">
           <div class="text-3xl mb-3">🎬</div>
           <p class="text-sm text-gray-400 mb-4">基于角色和场景设定，AI 生成每个镜头的画面描述</p>
-          <button id="btnGenerateShots" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-red-900 hover:opacity-90 text-white font-medium transition">
+          <button id="btnGenerateShots" class="px-6 py-3 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:opacity-90 text-white font-medium transition">
             ⚡ 生成分镜
           </button>
         </div>
@@ -760,7 +760,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
 
   html += `
     <div class="text-center mt-6 flex flex-col items-center gap-3">
-      <button id="btnBatchGenCanvas" class="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-accent to-red-900 hover:opacity-90 text-white font-bold text-base transition shadow-lg shadow-accent/20">
+      <button id="btnBatchGenCanvas" class="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:opacity-90 text-white font-bold text-base transition shadow-lg shadow-accent/20">
         🤖 一键批量生成全部资产
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
       </button>

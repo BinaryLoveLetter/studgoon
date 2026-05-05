@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+﻿import { html } from 'htm/preact';
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 
 const STAGE_CONFIG = [
@@ -165,7 +165,7 @@ export function PipelineProgressBar({ pipeline, onStageComplete, onError }) {
 
   const statusText = useMemo(() => {
     if (isRunning) return '运行中';
-    if (progress?.status === 'complete') return '✅ 已完成';
+    if (progress?.status === 'complete') return '✓ 已完成';
     return '⏸️ 待启动';
   }, [isRunning, progress?.status]);
 
@@ -284,7 +284,7 @@ export function MiniPipelineIndicator({ progress, onClick }) {
             <span class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-accent">${percent}</span>
           </div>
         ` : html`
-          <span class="text-xl">${percent === 100 ? '✅' : '⚡'}</span>
+          <span class="text-xl">${percent === 100 ? '✓' : '⚡'}</span>
         `}
         <div class="text-left">
           <div class="text-sm font-semibold text-white group-hover:text-accent transition">

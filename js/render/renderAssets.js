@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor } from '../state.js';
+﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setCurrentCharacter, setCurrentAsset, openModal, openConfirmModal, deleteCharacter, deleteAsset, getStoryBible, getArcPlan, getEpisodes, setCharacterBible, addConsistencyAnchor, removeConsistencyAnchor } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $, renderAll, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
@@ -318,7 +318,7 @@ export function renderMainAssetContent() {
     <div class="mb-6 p-4 rounded-2xl bg-bg-800/40 border border-line/30 backdrop-blur-sm">
       <div class="flex items-center justify-between mb-3">
         <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">🔍 Cameo Vision 评分</span>
-        <span class="text-xs px-2 py-1 rounded-lg ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${c.cameoScore.overall}分 ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? '✓' : '⚠️'}</span>
+        <span class="text-xs px-2 py-1 rounded-lg ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${c.cameoScore.overall}分 ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? '✓' : '⚠'}</span>
       </div>
       <div class="grid grid-cols-4 gap-3 text-center">
         ${CAMEO_VISION_CONFIG.scoringDimensions.map(dim => `
@@ -462,10 +462,8 @@ export function renderMainAssetContent() {
   const btnAddAnchor = container.querySelector('#btnAddAnchor');
   if (btnAddAnchor) {
     btnAddAnchor.addEventListener('click', () => {
-      const desc = prompt('输入一致性锚点描述:');
-      if (!desc || !c) return;
-      addConsistencyAnchor(c.id, { description: desc, type: 'appearance', label: '锚点' });
-      renderAll();
+      if (!c) return;
+      openModal('add-anchor', c.id);
     }, { signal });
   }
 

@@ -1,4 +1,4 @@
-import { RateLimiter, withRetry as _withRetry } from './utils.js';
+﻿import { RateLimiter, withRetry as _withRetry } from './utils.js';
 import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl } from './providers/llm.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 import { BEHAVIOR_CONSTITUTION, budgetContent } from './prompts/index.js';
@@ -554,7 +554,7 @@ export async function generateStoryboardFromScene(scene, characters, style) {
   const charDesc = characters.map(c => {
     let desc = `${c.name}: ${c.desc}`;
     if (c.appearance) desc += `\n外貌关键词(必须严格遵循): ${c.appearance}`;
-    if (c.visualLocked) desc += `\n⚠️ 此角色视觉已锁定，所有分镜中必须保持外貌一致`;
+    if (c.visualLocked) desc += `\n⚠ 此角色视觉已锁定，所有分镜中必须保持外貌一致`;
     if (c.referenceImages && c.referenceImages.length > 0) desc += `\n参考图: 已提供${c.referenceImages.length}张`;
     return desc;
   }).join('\n\n');

@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
+﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
 import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';
@@ -231,6 +231,46 @@ export function renderModal() {
         }, { signal });
       }
     }, 50);
+  } else if (state.modalOpen === 'add-anchor') {
+    const charId = state.modalData;
+    content.innerHTML = modalShell(
+      '添加一致性锚点',
+      `<div class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">锚点描述 *</label>
+          <textarea id="modalAnchorDesc" class="w-full px-3 py-2 rounded-lg bg-bg-800 border border-line text-sm text-gray-200 focus:border-accent/50 focus:ring-1 focus:ring-accent/20 outline-none resize-y" rows="3" placeholder="例：左眉上方有一道竖直伤疤"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">类型</label>
+          <select id="modalAnchorType" class="w-full px-3 py-2 rounded-lg bg-bg-800 border border-line text-sm text-gray-200 outline-none">
+            <option value="appearance">外貌特征</option>
+            <option value="clothing">服装特征</option>
+            <option value="accessory">配饰特征</option>
+          </select>
+        </div>
+        <p class="text-[11px] text-gray-500">一致性锚点确保角色在不同场景中保持视觉统一</p>
+      </div>`,
+      '添加'
+    );
+    setTimeout(() => {
+      const saveBtn = document.getElementById('modalSaveBtn');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', () => {
+          const desc = document.getElementById('modalAnchorDesc')?.value?.trim();
+          const type = document.getElementById('modalAnchorType')?.value || 'appearance';
+          if (!desc) { showToast('请输入锚点描述', false); return; }
+          import('../state.js').then(({ getCurrentCharacter, addConsistencyAnchor }) => {
+            const char = getCurrentCharacter();
+            if (char) {
+              addConsistencyAnchor(char.id, { description: desc, type, label: '锚点' });
+              closeModal();
+              renderAll();
+              showToast('✓ 锚点已添加');
+            }
+          }).catch(() => {});
+        }, { signal });
+      }
+    }, 50);
   } else if (state.modalOpen === 'new-script') {
     content.innerHTML = modalShell(
       '新建剧本',
@@ -355,7 +395,7 @@ export function renderModal() {
         <div class="flex items-center gap-3 p-3 rounded-xl ${apiStatus.isReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
           <div class="w-3 h-3 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
           <div class="flex-1">
-            <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠️ 需要配置'}</div>
+            <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠ 需要配置'}</div>
             <div class="text-[11px] text-gray-500 mt-0.5">${apiStatus.mode === 'mock' ? 'Mock 模式（模拟数据）' : 'Live 模式（真实 API）'} · 密钥: ${apiStatus.hasApiKey ? '已配置' : '未配置'}</div>
           </div>
         </div>
@@ -431,7 +471,7 @@ export function renderModal() {
           <div class="flex items-center gap-2">
             <div class="w-2.5 h-2.5 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
             <div class="flex-1">
-              <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠️ 需要配置生图 API'}</div>
+              <div class="text-xs ${apiStatus.isReady ? 'text-emerald-400' : 'text-amber-400'} font-medium">${apiStatus.isReady ? `${apiStatus.providerIcon} ${apiStatus.providerName} 就绪` : '⚠ 需要配置生图 API'}</div>
               <div class="text-[11px] text-gray-500 mt-0.5">${apiStatus.mode === 'mock' ? 'Mock 模式（模拟图片）' : `Live 模式 · ${apiStatus.providerName}`}</div>
             </div>
           </div>
@@ -854,7 +894,7 @@ export function renderModal() {
       <div class="flex items-center gap-2 p-3 rounded-xl ${llmReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'}">
         <div class="w-2.5 h-2.5 rounded-full ${llmReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
         <div class="flex-1">
-          <div class="text-xs ${llmReady ? 'text-emerald-400' : 'text-amber-400'}">${llmReady ? `${llmStatus.providerIcon} ${llmStatus.providerName} 就绪` : '⚠️ LLM 未配置'}</div>
+          <div class="text-xs ${llmReady ? 'text-emerald-400' : 'text-amber-400'}">${llmReady ? `${llmStatus.providerIcon} ${llmStatus.providerName} 就绪` : '⚠ LLM 未配置'}</div>
           <div class="text-[11px] ${llmReady ? 'text-gray-500' : 'text-amber-400/70'}">${llmReady ? '可自动生成角色、剧本、分镜' : '使用 Mock 数据生成（可正常体验）'}</div>
         </div>
         <button class="text-[11px] text-accent hover:underline whitespace-nowrap" data-action="open-settings">${llmReady ? '修改' : '配置 LLM'}</button>

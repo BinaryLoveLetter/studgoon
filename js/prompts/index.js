@@ -1,4 +1,4 @@
-export const BEHAVIOR_CONSTITUTION = `
+﻿export const BEHAVIOR_CONSTITUTION = `
 ## 行为宪法（强制遵守，不可违反）
 
 执行规则：
@@ -93,15 +93,15 @@ registerPromptSection('dialogue_style', {
 
 ## Few-shot 对白示例
 
-✅ 好的对白（有辨识度、口语化、有张力）：
+✓ 好的对白（有辨识度、口语化、有张力）：
 角色A（霸总）："合同我签了。人，我也要。"
 角色B（倔强女主）："你买得了公司，买不了我。"
 角色A："那我就把公司还给你——连我一起。"
 
-✅ 好的对白（体感描述替代知识描述）：
+✓ 好的对白（体感描述替代知识描述）：
 角色A："你手在抖。"  角色B："没有。是空调太冷了。"
 
-❌ 差的对白（AI味、书面语、同质化）：
+✗ 差的对白（AI味、书面语、同质化）：
 角色A："综上所述，我认为我们应该重新审视这段关系。"
 角色B："值得注意的是，你的观点本质上存在偏差。"`,
   zone: 'static',
@@ -119,16 +119,16 @@ registerPromptSection('hook_rules', {
 
 ## Few-shot 钩子示例
 
-✅ 开场钩子（悬念型）：
+✓ 开场钩子（悬念型）：
 画面：一只手把婚戒扔进下水道。旁白："离婚协议我签了，但你不知道的是——那份协议是假的。"
 
-✅ 开场钩子（冲突型）：
+✓ 开场钩子（冲突型）：
 画面：女主当众扇了霸总一巴掌。女主："三年了，你连我名字都叫不对。"
 
-✅ 集末钩子（反转型）：
+✓ 集末钩子（反转型）：
 画面：男主打开保险柜，里面是一张和女主的合照——日期是十年前。他喃喃："原来……先动心的人是我。"
 
-✅ 集末钩子（视觉冲击型）：
+✓ 集末钩子（视觉冲击型）：
 画面：女主转身离开，镜头定格在她手背上的疤痕——和男主记忆中"那个人"的伤疤一模一样。`,
   zone: 'static',
   priority: 11,
@@ -144,10 +144,10 @@ registerPromptSection('storyboard_constraints', {
 
 ## Few-shot 分镜示例
 
-✅ 好的分镜Prompt（具体、有视觉细节、有情绪）：
+✓ 好的分镜Prompt（具体、有视觉细节、有情绪）：
 "Close-up of a woman's trembling hand clutching a crumpled divorce paper, tears dripping onto the document, dark moody lighting, shallow depth of field, cinematic film grain, 85mm lens"
 
-✅ 差的分镜Prompt（模糊、无细节、AI味）：
+✓ 差的分镜Prompt（模糊、无细节、AI味）：
 "A sad woman holding a paper in a dark room, emotional scene, high quality"`,
   zone: 'static',
   priority: 12,

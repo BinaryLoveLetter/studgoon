@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+﻿import { html } from 'htm/preact';
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 import {
   createCharacterTemplate,
@@ -268,7 +268,7 @@ export function AppearanceConsistencyChecker({ characters = [], onFix, onApply }
                   <${ConsistencyScoreRing} score=${result.score} size=${96} />
                   <div class="flex-1">
                     <div class="text-sm font-semibold ${result.isConsistent ? 'text-emerald-400' : 'text-rose-400'}">
-                      ${result.isConsistent ? '✅ 通过一致性检查' : '⚠️ 存在一致性问题'}
+                      ${result.isConsistent ? '✓ 通过一致性检查' : '⚠ 存在一致性问题'}
                     </div>
                     <div class="text-[11px] text-gray-400 mt-1">${result.suggestion}</div>
                     <div class="text-[10px] text-gray-600 mt-1">阈值: ${result.threshold}% · 当前: ${result.score}%</div>

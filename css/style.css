@@ -42,6 +42,11 @@ body::before {
   opacity: 1 !important;
 }
 
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgba(139, 92, 246, 0.5);
+  outline-offset: 2px;
+}
+
 .thumb.active {
   outline: 2px solid #8b5cf6;
   outline-offset: 2px;
@@ -378,6 +383,10 @@ input:focus, textarea:focus, select:focus {
   overflow: hidden;
 }
 
+.shot-card:hover {
+  overflow-y: auto;
+}
+
 .shot-card::before {
   content: '';
   position: absolute;
@@ -498,7 +507,7 @@ body.edit-mode .editable-field:hover {
   position: fixed;
   top: 60px;
   right: 12px;
-  width: 380px;
+  width: min(380px, calc(100vw - 24px));
   max-height: calc(100vh - 80px);
   z-index: 9999;
   background: rgba(10, 10, 26, 0.96);
@@ -506,7 +515,7 @@ body.edit-mode .editable-field:hover {
   border-radius: 14px;
   box-shadow: 0 8px 40px rgba(139,92,246,0.15), 0 0 80px rgba(139,92,246,0.05);
   font-size: 12px;
-  overflow: hidden;
+  overflow-y: auto;
   animation: auditSlideIn 0.3s ease both;
   backdrop-filter: blur(16px);
 }

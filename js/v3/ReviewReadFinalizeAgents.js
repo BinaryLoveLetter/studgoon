@@ -1,4 +1,4 @@
-import { BaseAgent } from '../agents/BaseAgent.js';
+﻿import { BaseAgent } from '../agents/BaseAgent.js';
 
 const REVIEW_SYSTEM_PROMPT = `你是一位严苛的剧本医生（Script Doctor），你的工作是找出剧本中的结构性问题、逻辑漏洞和情感断裂。
 
@@ -66,7 +66,7 @@ const HIT_DRAMA_REVIEW_EXTRA = `
 - [ ] 主要角色前10集全部登场
 - [ ] 核心矛盾前5集建立
 - [ ] 避免连续3个静态对话场景
-- [ ] 动作描写具体可执行（❌"很生气"→✅"攥紧拳头，指甲陷入掌心"）
+- [ ] 动作描写具体可执行（✗"很生气"→✓"攥紧拳头，指甲陷入掌心"）
 - [ ] 全剧节奏：1-5集极速建世界+3集小爆 | 6-30集三集一小爆五集一大爆 | 31-60集终极冲突 | 61-90集收尾 | 91-100集大结局`;
 
 const MCKEE_REVIEW_DIMENSIONS = `

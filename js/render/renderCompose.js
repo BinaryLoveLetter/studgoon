@@ -1,4 +1,4 @@
-import { getCurrentProject, openModal, setView } from '../state.js';
+﻿import { getCurrentProject, openModal, setView } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getComposeState, saveComposeState, getTransitions, getOutputFormats } from '../compose.js';
 import { saveData } from '../data.js';
@@ -121,7 +121,7 @@ export function renderComposeView() {
           ${!hasImages ? `
             <div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
               <div class="flex items-center gap-2">
-                <span class="text-amber-400 text-sm">⚠️</span>
+                <span class="text-amber-400 text-sm">⚠</span>
                 <span class="text-xs text-amber-300">分镜画面尚未生成，合成时将使用占位图</span>
               </div>
               <button id="btnGoWorkflowForImages" class="mt-2 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium transition border border-amber-500/30">

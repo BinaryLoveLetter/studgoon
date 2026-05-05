@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
+﻿import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
 import { renderSeriesView, renderAll } from '../render.js';
 import { showToast, handleActionError } from '../utils.js';
 import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes } from '../llm.js';
@@ -69,7 +69,7 @@ async function handleGenBible(isRegen = false) {
 
     setStoryBible(bible);
     renderSeriesView();
-    showToast(isRegen ? '✅ 故事圣经已重新生成！' : '✅ 故事圣经已生成！可编辑后继续');
+    showToast(isRegen ? '✓ 故事圣经已重新生成！' : '✓ 故事圣经已生成！可编辑后继续');
   } catch (err) {
     handleActionError(err, '故事圣经生成失败');
   } finally {
@@ -97,7 +97,7 @@ async function handleGenArcPlan(isRegen = false) {
     const plan = await generateArcPlan(bible, { totalEpisodes: totalEps, genre });
     setArcPlan(plan);
     renderSeriesView();
-    showToast(isRegen ? '✅ 弧线已重新规划！' : '✅ 弧线规划完成！');
+    showToast(isRegen ? '✓ 弧线已重新规划！' : '✓ 弧线规划完成！');
   } catch (err) {
     handleActionError(err, '弧线计划生成失败');
   } finally {
@@ -132,7 +132,7 @@ async function handleGenSingleEpisode() {
     });
     appendEpisode(episode);
     renderSeriesView();
-    showToast(`✅ 第 ${epNum} 集已生成！请审查后通过或重新生成`);
+    showToast(`✓ 第 ${epNum} 集已生成！请审查后通过或重新生成`);
     setTimeout(() => {
       const cards = document.querySelectorAll('.episode-card');
       const lastCard = cards[cards.length - 1];
@@ -182,7 +182,7 @@ async function handleBatchGenEpisodes() {
       appendEpisode(ep);
     }
     renderSeriesView();
-    showToast(`✅ 已批量生成 ${newEps.length} 集！`);
+    showToast(`✓ 已批量生成 ${newEps.length} 集！`);
   } catch (err) {
     handleActionError(err, '批量生成失败');
   } finally {
@@ -266,7 +266,7 @@ async function handleOneClickCreate() {
     if (finalEps.length >= totalEps) {
       showToast('🎉 全部集数已生成完毕！');
     } else {
-      showToast(`✅ 已生成 ${finalEps.length}/${totalEps} 集，可继续点击「一键创作」或手动生成`);
+      showToast(`✓ 已生成 ${finalEps.length}/${totalEps} 集，可继续点击「一键创作」或手动生成`);
     }
   } catch (err) {
     handleActionError(err, '一键创建失败');
@@ -297,7 +297,7 @@ function handleSaveSeriesConfig() {
     characterCount,
     visualStyle: style,
   });
-  showToast('✅ 项目设定已保存');
+  showToast('✓ 项目设定已保存');
 }
 
 async function handleSaveAndRegenBible() {
@@ -338,7 +338,7 @@ async function handleSaveAndRegenBible() {
     setStoryBible(bible);
     setArcPlan(null);
     renderSeriesView();
-    showToast('✅ 故事圣经已重新生成！弧线规划已清空，请重新规划');
+    showToast('✓ 故事圣经已重新生成！弧线规划已清空，请重新规划');
   } catch (err) {
     handleActionError(err, '重新生成失败');
   }
@@ -400,7 +400,7 @@ function handleSaveBible() {
   const bible = collectBibleFromEditor();
   if (!bible) { showToast('没有可保存的故事圣经', false); return; }
   setStoryBible(bible);
-  showToast('✅ 故事圣经已保存');
+  showToast('✓ 故事圣经已保存');
 }
 
 function handleBibleDelItem(path) {
@@ -550,7 +550,7 @@ export function handleEpApprove(e, target) {
     eps[idx]._approved = true;
     setEpisodes(eps);
     renderSeriesView();
-    showToast(`✅ 第${eps[idx].episodeNumber}集审查通过`);
+    showToast(`✓ 第${eps[idx].episodeNumber}集审查通过`);
   }
 }
 
@@ -581,7 +581,7 @@ export function handleEpRegen(e, target) {
       eps[idx] = { ...newEp, _approved: false };
       setEpisodes(eps);
       renderSeriesView();
-      showToast(`✅ 第 ${ep.episodeNumber} 集已重新生成！`);
+      showToast(`✓ 第 ${ep.episodeNumber} 集已重新生成！`);
     } catch (err) {
       handleActionError(err, '重新生成失败');
     } finally {

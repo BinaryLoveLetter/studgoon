@@ -1,4 +1,4 @@
-import { BaseAgent } from '../agents/BaseAgent.js';
+﻿import { BaseAgent } from '../agents/BaseAgent.js';
 import { STRUCTURE_TEMPLATES, CAMERA_TRANSITIONS } from './schema.js';
 
 const TRANSITION_VOCAB = CAMERA_TRANSITIONS.map(t => `${t.key}(${t.name})`).join('、');
@@ -192,8 +192,8 @@ const HIT_DRAMA_SCENE_EXTRA = `
 
 【视觉化写作】
 - 用△标注动作，动作必须具体可执行（演员能演）
-- ❌"△徐溺很生气" → ✅"△徐溺攥紧拳头，指甲陷入掌心，眼眶通红"
-- ❌"△他走了" → ✅"△他猛地转身，摔门而出，门框震了一下"
+- ✗"△徐溺很生气" → ✓"△徐溺攥紧拳头，指甲陷入掌心，眼眶通红"
+- ✗"△他走了" → ✓"△他猛地转身，摔门而出，门框震了一下"
 
 【付费卡点公式】卡点 = 高潮时刻 + 悬念/未完成 + 强烈情绪
 - 身份揭秘型："其实，你的亲生父亲是..."（戛然而止）

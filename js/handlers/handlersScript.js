@@ -1,4 +1,4 @@
-import { openModal, openConfirmModal, deleteScript, deleteScene, deleteDialogue, addScript, addScene, addStoryboard, addPanel, addDialogue, addPromptTemplate, updatePromptTemplate, deletePromptTemplate, getPromptTemplates, getCurrentProject, getState, getData } from '../state.js';
+﻿import { openModal, openConfirmModal, deleteScript, deleteScene, deleteDialogue, addScript, addScene, addStoryboard, addPanel, addDialogue, addPromptTemplate, updatePromptTemplate, deletePromptTemplate, getPromptTemplates, getCurrentProject, getState, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, copyText } from '../utils.js';
 import { saveData } from '../data.js';
@@ -117,7 +117,7 @@ export function handleEditScript(e, target) {
   const isEdit = document.body.classList.contains('edit-mode');
   const btn = target;
   if (isEdit) {
-    btn.textContent = '✅ 完成编辑';
+    btn.textContent = '✓ 完成编辑';
     btn.classList.remove('bg-amber-500/10', 'hover:bg-amber-500/20', 'text-amber-400', 'border-amber-500/30');
     btn.classList.add('bg-emerald-500/10', 'hover:bg-emerald-500/20', 'text-emerald-400', 'border-emerald-500/30');
     showToast('✏️ 编辑模式已开启：点击任意文本直接修改');
@@ -128,7 +128,7 @@ export function handleEditScript(e, target) {
     btn.classList.add('bg-amber-500/10', 'hover:bg-amber-500/20', 'text-amber-400', 'border-amber-500/30');
     const toast = document.createElement('div');
     toast.className = 'edit-save-toast';
-    toast.textContent = '✅ 修改已保存';
+    toast.textContent = '✓ 修改已保存';
     document.body.appendChild(toast);
     setTimeout(() => toast.remove(), 2200);
   }

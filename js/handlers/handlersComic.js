@@ -1,4 +1,4 @@
-import { getCurrentProject, openModal, closeModal } from '../state.js';
+import { getCurrentProject, openModal, closeModal, openConfirmModal } from '../state.js';
 import { showToast, handleActionError } from '../utils.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 import {
@@ -59,41 +59,47 @@ export function handleComicAutoLayout() {
   if (existingPages.length > 0) {
     const hasEdits = existingPages.some(p => p.panels.some(cp => cp.bubbles.length > 0 || cp.imageUrl));
     if (hasEdits) {
-      if (!confirm('自动排版将覆盖当前漫剧页的编辑内容，是否继续？')) return;
+      openConfirmModal('自动排版将覆盖当前漫剧页的编辑内容，是否继续？', () => {
+        _doAutoLayout();
+      });
+      return;
     }
   }
+  _doAutoLayout();
 
-  const allPanels = proj.storyboards?.flatMap(sb => sb.panels || []) || [];
-  if (allPanels.length === 0) {
-    showToast('当前项目没有分镜数据，请先生成分镜', false);
-    return;
+  function _doAutoLayout() {
+    const allPanels = proj.storyboards?.flatMap(sb => sb.panels || []) || [];
+    if (allPanels.length === 0) {
+      showToast('当前项目没有分镜数据，请先生成分镜', false);
+      return;
+    }
+
+    initComicPagesFromProject();
+    const rawPages = getComicPages();
+    if (rawPages.length === 0) {
+      showToast('排版失败', false);
+      return;
+    }
+
+    const layoutResult = autoLayoutPanels(allPanels.map(p => ({
+      ...p,
+      isEmotionPeak: p.emotion === 'peak' || p.emotion === '高潮',
+    })));
+
+    if (layoutResult.length > 0) {
+      rawPages.forEach((page, i) => {
+        if (layoutResult[i]) {
+          page.layoutId = layoutResult[i].layoutId;
+        }
+      });
+      setComicPages(rawPages);
+    }
+
+    setSelectedPageId(rawPages[0]?.id || null);
+    setSelectedPanelId(null);
+    renderComicView();
+    showToast(`✓ 智能排版完成，共 ${rawPages.length} 页`);
   }
-
-  initComicPagesFromProject();
-  const rawPages = getComicPages();
-  if (rawPages.length === 0) {
-    showToast('排版失败', false);
-    return;
-  }
-
-  const layoutResult = autoLayoutPanels(allPanels.map(p => ({
-    ...p,
-    isEmotionPeak: p.emotion === 'peak' || p.emotion === '高潮',
-  })));
-
-  if (layoutResult.length > 0) {
-    rawPages.forEach((page, i) => {
-      if (layoutResult[i]) {
-        page.layoutId = layoutResult[i].layoutId;
-      }
-    });
-    setComicPages(rawPages);
-  }
-
-  setSelectedPageId(rawPages[0]?.id || null);
-  setSelectedPanelId(null);
-  renderComicView();
-  showToast(`✓ 智能排版完成，共 ${rawPages.length} 页`);
 }
 
 export function handleComicSelectPage(e, target) {

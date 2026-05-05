@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
+﻿import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, randomAvatarColor, handleActionError } from '../utils.js';
 import { isMockMode } from '../api.js';
@@ -362,7 +362,7 @@ export async function runAutoGeneration(proj, projectInfo) {
       }
     }
     renderAll();
-    showToast(`✅ [1/3] 已生成 ${characters.length} 个角色`);
+    showToast(`✓ [1/3] 已生成 ${characters.length} 个角色`);
 
     currentStep = 1;
     showToast(`🎬 [2/3] 正在生成剧本...`);
@@ -395,7 +395,7 @@ export async function runAutoGeneration(proj, projectInfo) {
       }
     }
     renderAll();
-    showToast(`✅ [2/3] 剧本已生成（${(scriptData.scenes || []).length} 个场景）`);
+    showToast(`✓ [2/3] 剧本已生成（${(scriptData.scenes || []).length} 个场景）`);
 
     currentStep = 2;
     showToast(`🎞 [3/3] 正在生成分镜...`);
@@ -432,14 +432,14 @@ export async function runAutoGeneration(proj, projectInfo) {
       }
     }
     renderAll();
-    showToast(`✅ [3/3] 分镜已生成`);
+    showToast(`✓ [3/3] 分镜已生成`);
 
     setView('storyboards');
     renderAll();
     showToast('🎉 全流程自动生成完成！可前往分镜面板查看');
 
   } catch (err) {
-    showToast('❌ 自动生成失败: ' + err.message, false);
+    showToast('✗ 自动生成失败: ' + err.message, false);
   }
 }
 
@@ -460,7 +460,7 @@ export async function handleAICritique() {
     const result = await generateWithCritique(messages, 'storyboard', { maxCritiqueRounds: 1 });
     const score = result.finalScore;
     const passed = result.passed;
-    showToast(`🤖 AI自审完成: ${score !== null ? score.toFixed(1) + '/10' : '已完成'} ${passed ? '✅ 通过' : '⚠️ 建议修改'}`);
+    showToast(`🤖 AI自审完成: ${score !== null ? score.toFixed(1) + '/10' : '已完成'} ${passed ? '✓ 通过' : '⚠ 建议修改'}`);
   } catch (e) {
     showToast('AI自审失败: ' + e.message, false);
   }
@@ -477,10 +477,10 @@ export async function handleStyleCheck() {
   try {
     const result = await checkStyleConsistency(panels);
     if (result.consistent) {
-      showToast('✅ 风格一致性检查通过');
+      showToast('✓ 风格一致性检查通过');
     } else {
       const issueCount = result.issues?.length || 0;
-      showToast(`⚠️ 发现 ${issueCount} 个风格不一致问题`, false);
+      showToast(`⚠ 发现 ${issueCount} 个风格不一致问题`, false);
     }
   } catch (e) {
     showToast('风格检查失败: ' + e.message, false);

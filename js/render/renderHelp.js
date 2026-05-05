@@ -1,4 +1,4 @@
-let helpPanelVisible = false;
+﻿let helpPanelVisible = false;
 
 export function toggleHelpPanel() {
   helpPanelVisible = !helpPanelVisible;
@@ -125,7 +125,7 @@ function renderWorkflowHelp() {
         </div>
       </div>
       <div class="p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/15 text-[11px] text-emerald-400/80">
-        ✅ 配置图像 API 后，画布中的「🤖 生成」按钮可直接调用 RunningHub / OpenAI / Stability AI 等平台生成图片
+        ✓ 配置图像 API 后，画布中的「🤖 生成」按钮可直接调用 RunningHub / OpenAI / Stability AI 等平台生成图片
       </div>
     </div>
   `;
@@ -233,7 +233,7 @@ function renderStoryboardsHelp() {
           <p class="text-gray-400 text-[12px]">支持评论和版本快照，方便团队协作审阅。</p>
         </div>
         <div class="p-2.5 rounded-lg bg-bg-900/60 border border-line/30">
-          <div class="font-medium text-gray-200 mb-1">⚠️ 提示词缺失标记</div>
+          <div class="font-medium text-gray-200 mb-1">⚠ 提示词缺失标记</div>
           <p class="text-gray-400 text-[12px]">缺少 Prompt 的面板会显示「缺提示词」警告标签，提醒补充。</p>
         </div>
       </div>

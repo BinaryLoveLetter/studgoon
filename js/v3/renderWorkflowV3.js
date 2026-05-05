@@ -1,7 +1,8 @@
-import { html, render } from 'htm/preact';
+﻿import { html, render } from 'htm/preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
 import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } from '../state.js';
 import { saveData } from '../data.js';
+import { showToast } from '../utils.js';
 import { getApiStatus, getApiConfig, getProviderInfo, saveApiConfig } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { escapeHtml } from '../utils.js';
@@ -505,7 +506,7 @@ function V3WorkflowApp() {
     } catch (e) { /* ignore */ }
 
     setError(null);
-    alert('✅ 已导出到项目！你可以在"资产"和"分镜"中查看。');
+    showToast('✓ 已导出到项目！你可以在"资产"和"分镜"中查看。');
   }, [characterData, sceneData, worldData, finalData, breakdownData, selectedBreakdownIdx, genreType]);
 
   const handleVariant = useCallback(async (idx) => {
@@ -1374,7 +1375,7 @@ function V3WorkflowApp() {
         </div>
         <div class="flex items-center gap-2">
           ${!llmStatus.isReady ? html`
-            <span class="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-[10px]">⚠️ AI未配置</span>
+            <span class="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-[10px]">⚠ AI未配置</span>
           ` : html`
             <span class="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 text-[10px]">${llmStatus.providerIcon} ${llmStatus.providerName}</span>
           `}
@@ -1391,8 +1392,11 @@ function V3WorkflowApp() {
       ${error ? html`
         <div class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-rose-400">❌ ${error}</span>
-            <button class="text-rose-400/60 hover:text-rose-400 text-xs" onClick=${() => setError(null)}>✕</button>
+            <span class="text-xs text-rose-400">✗ ${error}</span>
+            <div class="flex items-center gap-2">
+              <button class="text-rose-400/80 hover:text-rose-300 text-xs px-2 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 transition" onClick=${() => { setError(null); if (onRetry) onRetry(); }}>🔄 重试</button>
+              <button class="text-rose-400/60 hover:text-rose-400 text-xs" onClick=${() => setError(null)}>✕</button>
+            </div>
           </div>
         </div>
       ` : null}

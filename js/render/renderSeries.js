@@ -1,4 +1,4 @@
-import { getCurrentProject, getStoryBible, getArcPlan, getEpisodes, getProjectConfig } from '../state.js';
+﻿import { getCurrentProject, getStoryBible, getArcPlan, getEpisodes, getProjectConfig } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $ } from './renderCommon.js';
 
@@ -286,7 +286,7 @@ function renderGlobalProgress(bible, arcPlan, episodes, cfg) {
 
   const stepDone = [!!bible, !!arcPlan, genCount > 0];
   const stepLabels = ['📖 圣经', '🗺️ 弧线', '🎬 集数'];
-  const stepIcons = stepDone.map(d => d ? '✅' : '⬜');
+  const stepIcons = stepDone.map(d => d ? '✓' : '⬜');
 
   let arcsProgress = '';
   if (arcs.length > 0) {
@@ -385,7 +385,7 @@ function renderEpisodesList(episodes, arcPlan) {
             ${(ep.foreshadowingPlanted?.length || ep.foreshadowingPayedOff?.length) ? `
               <div class="flex gap-2 mt-1">
                 ${ep.foreshadowingPlanted?.length ? `<span class="text-[11px] text-amber-400/60">📌 埋伏笔: ${ep.foreshadowingPlanted.map(escapeHtml).join(', ')}</span>` : ''}
-                ${ep.foreshadowingPayedOff?.length ? `<span class="text-[11px] text-emerald-400/60">✅ 收伏笔: ${ep.foreshadowingPayedOff.map(escapeHtml).join(', ')}</span>` : ''}
+                ${ep.foreshadowingPayedOff?.length ? `<span class="text-[11px] text-emerald-400/60">✓ 收伏笔: ${ep.foreshadowingPayedOff.map(escapeHtml).join(', ')}</span>` : ''}
               </div>
             ` : ''}
             <div class="mt-2 hidden ep-detail">
@@ -400,7 +400,7 @@ function renderEpisodesList(episodes, arcPlan) {
               ${ep.lintIssues?.length ? `<div class="text-[11px] text-amber-300 mt-1">质检详情：${ep.lintIssues.map(escapeHtml).join('；')}</div>` : ''}
               <div class="flex items-center gap-2 mt-2 pt-2 border-t border-line/30">
                 <span class="text-[11px] text-gray-500">审查：</span>
-                <button class="btn-ep-approve text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition" data-ep-idx="${i}">✅ 通过</button>
+                <button class="btn-ep-approve text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition" data-ep-idx="${i}">✓ 通过</button>
                 <button class="btn-ep-regen text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 transition" data-ep-idx="${i}">🔄 重新生成</button>
                 <button class="btn-ep-to-storyboard text-[11px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition" data-ep-idx="${i}">🎬 生成分镜</button>
               </div>
@@ -408,7 +408,7 @@ function renderEpisodesList(episodes, arcPlan) {
             <div class="flex items-center gap-2 mt-1">
               <button class="btn-toggle-ep-detail text-[11px] text-accent hover:underline" data-ep-idx="${i}">展开详情 ▾</button>
               <button class="btn-ep-copy-script text-[11px] text-gray-500 hover:text-gray-300 transition" data-ep-idx="${i}" title="复制剧本文本">📋 复制剧本</button>
-              ${ep._approved ? '<span class="text-[11px] text-emerald-400">✅ 已审查通过</span>' : ''}
+              ${ep._approved ? '<span class="text-[11px] text-emerald-400">✓ 已审查通过</span>' : ''}
             </div>
           </div>
         `;

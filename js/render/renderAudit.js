@@ -1,4 +1,4 @@
-import { isAuditMode, getAuditLogs, getLastCheckResult, runFullAudit, clearAuditLogs, toggleAuditMode } from '../audit.js';
+﻿import { isAuditMode, getAuditLogs, getLastCheckResult, runFullAudit, clearAuditLogs, toggleAuditMode } from '../audit.js';
 import { getState, getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $ } from './renderCommon.js';
@@ -89,17 +89,17 @@ export function renderAuditPanel() {
       </div>
       ${result.errors.length > 0 ? `
       <div class="audit-section">
-        <div class="audit-section-title audit-title-error">❌ 错误 (${result.errors.length})</div>
+        <div class="audit-section-title audit-title-error">✗ 错误 (${result.errors.length})</div>
         ${errorItems}
       </div>` : ''}
       ${result.warnings.length > 0 ? `
       <div class="audit-section">
-        <div class="audit-section-title audit-title-warn">⚠️ 警告 (${result.warnings.length}${result.warnings.length > 10 ? '，显示前10条' : ''})</div>
+        <div class="audit-section-title audit-title-warn">⚠ 警告 (${result.warnings.length}${result.warnings.length > 10 ? '，显示前10条' : ''})</div>
         ${warnItems}
       </div>` : ''}
       ${result.errors.length === 0 && result.warnings.length === 0 ? `
       <div class="audit-section">
-        <div class="audit-section-title audit-title-ok">✅ 数据一致性检查通过</div>
+        <div class="audit-section-title audit-title-ok">✓ 数据一致性检查通过</div>
       </div>` : ''}
       <div class="audit-section">
         <div class="audit-section-title">📝 操作日志 (最近15条)</div>

@@ -1,4 +1,4 @@
-import { html } from 'htm/preact';
+﻿import { html } from 'htm/preact';
 import { useState, useEffect, useCallback } from 'preact/hooks';
 
 export function PipelinePanel({ onStart, onRefresh, status }) {
@@ -66,12 +66,12 @@ export function PipelinePanel({ onStart, onRefresh, status }) {
           </div>
           ${status?.hasFailed ? html`
             <div class="mt-2 text-[11px] text-rose-400 bg-rose-500/10 rounded px-2 py-1">
-              ⚠️ 有 ${status.failed} 个任务失败，可点击重试
+              ⚠ 有 ${status.failed} 个任务失败，可点击重试
             </div>
           ` : null}
           ${status?.isComplete && !status?.hasFailed ? html`
             <div class="mt-2 text-[11px] text-emerald-400 bg-emerald-500/10 rounded px-2 py-1">
-              ✅ 所有任务已完成！
+              ✓ 所有任务已完成！
             </div>
           ` : null}
         </div>
