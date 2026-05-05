@@ -1,6 +1,7 @@
 import { getState, setView, openModal, closeModal, openConfirmModal, deleteProject, getData, getCurrentProject, setOnChange, setWorkflowStep, restoreWorkflowFromProject, forcePersist } from './state.js';
 import { renderAll } from './render.js';
 import { showToast, copyText, registerShortcut, initLazyImages, debounce } from './utils.js';
+import { IMAGE_TEMPLATES } from './providers/image.js';
 import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
@@ -428,6 +429,14 @@ const CLICK_HANDLERS = {
     section.querySelectorAll(submitBtnSelector).forEach(btn => {
       btn.dataset.template = templateId;
     });
+    const templates = templateType === 'character' ? IMAGE_TEMPLATES.character : IMAGE_TEMPLATES.scene;
+    const tpl = templates.find(t => t.id === templateId);
+    if (tpl) {
+      const sizeInputSelector = templateType === 'character' ? '.char-size-edit' : '.scene-size-edit';
+      section.querySelectorAll(sizeInputSelector).forEach(input => {
+        input.value = tpl.size;
+      });
+    }
   },
 
   // Data handlers

@@ -673,8 +673,12 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
         </div>
         <div class="text-xs font-semibold text-gray-200 mb-1">${escapeHtml(c.name)}</div>
         <div class="text-[11px] text-gray-500 mb-2">${escapeHtml(c.character_tag || '')}</div>
-        <div class="p-2 rounded bg-bg-900 border border-line mb-2">
-          <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
+        <div class="p-2 rounded bg-bg-900 border border-line mb-1.5">
+          <textarea class="char-prompt-edit w-full text-[11px] text-gray-300 whitespace-pre-wrap break-words font-mono bg-transparent border-none outline-none resize-y min-h-[3rem] max-h-24" data-char-id="${escapeHtml(c.id)}">${escapeHtml(prompt)}</textarea>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <label class="text-[10px] text-gray-500">尺寸</label>
+          <input type="text" class="char-size-edit flex-1 px-1.5 py-0.5 rounded bg-bg-900 border border-line text-[10px] text-gray-300 font-mono w-20" data-char-id="${escapeHtml(c.id)}" value="1024x1536" placeholder="1024x1536" />
         </div>
         <div class="flex gap-1.5">
           <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-accent/10 text-[11px] text-gray-400 hover:text-accent transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>
@@ -707,8 +711,12 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
             : `<span class="text-gray-600 text-xs">场景图</span>`}
         </div>
         <div class="text-xs font-semibold text-gray-200 mb-1">${escapeHtml(s.name)}</div>
-        <div class="p-2 rounded bg-bg-900 border border-line mb-2">
-          <pre class="text-[11px] text-gray-400 whitespace-pre-wrap break-words font-mono max-h-16 overflow-y-auto">${escapeHtml(prompt)}</pre>
+        <div class="p-2 rounded bg-bg-900 border border-line mb-1.5">
+          <textarea class="scene-prompt-edit w-full text-[11px] text-gray-300 whitespace-pre-wrap break-words font-mono bg-transparent border-none outline-none resize-y min-h-[3rem] max-h-24" data-scene-name="${escapeHtml(s.name)}">${escapeHtml(prompt)}</textarea>
+        </div>
+        <div class="flex items-center gap-1.5 mb-2">
+          <label class="text-[10px] text-gray-500">尺寸</label>
+          <input type="text" class="scene-size-edit flex-1 px-1.5 py-0.5 rounded bg-bg-900 border border-line text-[10px] text-gray-300 font-mono w-20" data-scene-name="${escapeHtml(s.name)}" value="1344x768" placeholder="1344x768" />
         </div>
         <div class="flex gap-1.5">
           <button class="copy-prompt-btn flex-1 px-2 py-1.5 rounded-lg bg-bg-700 hover:bg-electric/10 text-[11px] text-gray-400 hover:text-electric transition border border-line" data-prompt="${escapeHtml(prompt)}">📋 复制</button>

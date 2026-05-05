@@ -87,18 +87,28 @@ export function handleAssetUploadToPreview(e, target) {
 }
 
 export function handleSubmitChar(e, target) {
-  const prompt = target.dataset.prompt;
   const charId = target.dataset.charId;
   const charName = target.dataset.charName;
   const templateId = target.dataset.template || 'standing_portrait';
+
+  const promptEl = target.closest('.blood-card')?.querySelector('.char-prompt-edit');
+  const sizeEl = target.closest('.blood-card')?.querySelector('.char-size-edit');
+  const prompt = promptEl?.value?.trim() || target.dataset.prompt;
+  const customSize = sizeEl?.value?.trim();
+
   if (!prompt) { showToast('无可用提示词', false); return; }
   const apiStatus = getApiStatus();
   if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
 
   const template = IMAGE_TEMPLATES.character.find(t => t.id === templateId) || IMAGE_TEMPLATES.character[0];
-  const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
+  let finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
   const finalNeg = template.negSuffix || '';
-  const size = template.size || '1024x1536';
+  const size = customSize || template.size || '1024x1536';
+
+  const config = getApiConfig();
+  if (config.imageModel === 'midjourney' && template.mjParams) {
+    finalPrompt = `${finalPrompt} ${template.mjParams}`;
+  }
 
   showToast(`🤖 正在生成 ${charName} ${template.name}…`);
   submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
@@ -108,9 +118,9 @@ export function handleSubmitChar(e, target) {
     const proj = getCurrentProject();
     const char = proj?.characters.find(c => c.id === charId);
     if (char && char.assets?.[0]) {
-      updateAsset(char.id, char.assets[0].id, { imageUrl: dataUrl, status: 'completed' });
+      updateAsset(char.id, char.assets[0].id, { imageUrl: dataUrl, status: 'completed', prompt: finalPrompt, size });
     } else if (char) {
-      const newAsset = addAsset(char.id, { title: `${charName} 立绘`, prompt, status: 'completed', imageUrl: dataUrl });
+      addAsset(char.id, { title: `${charName} 立绘`, prompt: finalPrompt, status: 'completed', imageUrl: dataUrl, size });
     }
     renderAll();
     showToast(`✓ ${charName} 立绘生成完成`);
@@ -120,19 +130,29 @@ export function handleSubmitChar(e, target) {
 }
 
 export function handleSubmitScene(e, target) {
-  const prompt = target.dataset.prompt;
   const scriptId = target.dataset.scriptId;
   const sceneId = target.dataset.sceneId;
   const sceneName = target.dataset.sceneName;
   const templateId = target.dataset.template || 'wide_shot';
+
+  const promptEl = target.closest('.blood-card')?.querySelector('.scene-prompt-edit');
+  const sizeEl = target.closest('.blood-card')?.querySelector('.scene-size-edit');
+  const prompt = promptEl?.value?.trim() || target.dataset.prompt;
+  const customSize = sizeEl?.value?.trim();
+
   if (!prompt) { showToast('无可用提示词', false); return; }
   const apiStatus = getApiStatus();
   if (!apiStatus.isReady) { showToast('请先配置图像生成 API', false); return; }
 
   const template = IMAGE_TEMPLATES.scene.find(t => t.id === templateId) || IMAGE_TEMPLATES.scene[0];
-  const finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
+  let finalPrompt = template.promptSuffix ? `${prompt}, ${template.promptSuffix}` : prompt;
   const finalNeg = template.negSuffix || '';
-  const size = template.size || '1344x768';
+  const size = customSize || template.size || '1344x768';
+
+  const config = getApiConfig();
+  if (config.imageModel === 'midjourney' && template.mjParams) {
+    finalPrompt = `${finalPrompt} ${template.mjParams}`;
+  }
 
   showToast(`🤖 正在生成场景 ${sceneName} ${template.name}…`);
   submitAndPoll(finalPrompt, buildSubmitOptions({ size, neg: finalNeg })).then(async (result) => {
