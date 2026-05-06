@@ -1,4 +1,4 @@
-﻿import { BaseAgent } from '../agents/BaseAgent.js';
+﻿﻿﻿﻿import { BaseAgent } from '../agents/BaseAgent.js';
 
 const REVIEW_SYSTEM_PROMPT = `你是剧本医生，找出剧本中的结构性问题。
 

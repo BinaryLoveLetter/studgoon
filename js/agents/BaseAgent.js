@@ -1,6 +1,6 @@
 import { chatCompletion } from '../llm.js';
 import { EventEmitter } from '../utils/eventEmitter.js';
-import { errorHandler } from '../utils/errorHandler.js';
+import { errorHandler, createError } from '../utils/errorHandler.js';
 
 export class BaseAgent extends EventEmitter {
   constructor(name, options = {}) {

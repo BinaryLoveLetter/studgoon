@@ -128,7 +128,7 @@ export async function decryptAsync(ciphertext) {
 }
 
 export function encryptConfigSync(config) {
-  console.warn(SEURITY_NOTICE);
+  console.warn(SECURITY_NOTICE);
   const encrypted = { ...config };
   for (const key of Object.keys(encrypted)) {
     if (isSensitiveKey(key) && encrypted[key] && !isEncrypted(encrypted[key])) {

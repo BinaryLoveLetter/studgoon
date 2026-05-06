@@ -1,4 +1,4 @@
-﻿﻿import { getCurrentProject, getStoryBible, getArcPlan, getEpisodes, getProjectConfig } from '../state.js';
+﻿﻿﻿﻿﻿﻿import { getCurrentProject, getStoryBible, getArcPlan, getEpisodes, getProjectConfig } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $ } from './renderCommon.js';
 

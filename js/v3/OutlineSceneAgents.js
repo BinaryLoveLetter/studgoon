@@ -1,4 +1,4 @@
-﻿import { BaseAgent } from '../agents/BaseAgent.js';
+﻿﻿﻿﻿import { BaseAgent } from '../agents/BaseAgent.js';
 import { STRUCTURE_TEMPLATES, CAMERA_TRANSITIONS } from './schema.js';
 
 const TRANSITION_VOCAB = CAMERA_TRANSITIONS.map(t => `${t.key}(${t.name})`).join('、');
