@@ -1,5 +1,21 @@
 import { defineConfig } from 'vite';
-import { resolve } from 'path';
+import { resolve, normalize } from 'path';
+
+const SRC_DIR = normalize(resolve(__dirname, 'js'));
+
+function stripBomPlugin() {
+  return {
+    name: 'strip-bom',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!normalize(id).startsWith(SRC_DIR)) return null;
+      if (code.charCodeAt(0) === 0xFEFF) {
+        return { code: code.replace(/^\uFEFF+/, ''), map: null };
+      }
+      return null;
+    },
+  };
+}
 
 export default defineConfig({
   resolve: {
@@ -7,6 +23,7 @@ export default defineConfig({
       preact: resolve(__dirname, 'node_modules/preact'),
     },
   },
+  plugins: [stripBomPlugin()],
   server: {
     port: 3000,
     open: true,

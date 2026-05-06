@@ -1,4 +1,4 @@
-﻿﻿﻿﻿import { html } from 'htm/preact';
+﻿import { html } from 'htm/preact';
 import { useState, useEffect, useMemo } from 'preact/hooks';
 import { V3_STEP_CONFIG, GENRE_TYPES, STRUCTURE_TEMPLATES, ARC_TYPES, VISUAL_STYLES, TEXT_STYLES, HIT_DRAMA_SUBGENRES, PAYWALL_STRATEGIES } from '../v3/schema.js';
 
