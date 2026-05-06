@@ -1,4 +1,4 @@
-﻿import { html } from 'htm/preact';
+import { html } from 'htm/preact';
 import { useState, useEffect, useMemo, useCallback } from 'preact/hooks';
 
 const STAGE_CONFIG = [

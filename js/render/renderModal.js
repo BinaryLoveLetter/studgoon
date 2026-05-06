@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
+﻿﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
 import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';

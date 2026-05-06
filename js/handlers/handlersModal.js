@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, closeModal, addProject, addCharacter, updateCharacter, addAsset, updateAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, addPromptTemplate, updatePromptTemplate, setProjectConfig, getProjectConfig } from '../state.js';
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿import { getState, getCurrentProject, getCurrentCharacter, closeModal, addProject, addCharacter, updateCharacter, addAsset, updateAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, addPromptTemplate, updatePromptTemplate, setProjectConfig, getProjectConfig } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, randomAvatarColor } from '../utils.js';
 import { getApiConfig, saveApiConfig, submitAndPoll, downloadImage, getProviderInfo, saveVideoConfig, saveTTSConfig, isMockMode } from '../api.js';

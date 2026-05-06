@@ -1,4 +1,4 @@
-﻿import { html } from 'htm/preact';
+import { html } from 'htm/preact';
 import { useState, useEffect, useCallback } from 'preact/hooks';
 
 export function PipelinePanel({ onStart, onRefresh, status }) {

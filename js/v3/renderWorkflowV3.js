@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { html, render } from 'htm/preact';
+﻿﻿﻿﻿import { html, render } from 'htm/preact';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'preact/hooks';
 import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } from '../state.js';
 import { saveData } from '../data.js';

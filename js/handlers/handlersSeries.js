@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
+﻿﻿﻿﻿import { getState, getCurrentProject, setProjectConfig, getProjectConfig, setStoryBible, setArcPlan, setEpisodes, getStoryBible, getArcPlan, getEpisodes, appendEpisode, openConfirmModal, setView, addStoryboard } from '../state.js';
 import { renderSeriesView, renderAll } from '../render.js';
 import { showToast, handleActionError } from '../utils.js';
 import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes } from '../llm.js';

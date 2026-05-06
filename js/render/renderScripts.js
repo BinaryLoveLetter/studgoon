@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { getCurrentProject } from '../state.js';
+﻿﻿﻿﻿import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getTaskQueue } from '../automation.js';
 import { $, emptyState } from './renderCommon.js';

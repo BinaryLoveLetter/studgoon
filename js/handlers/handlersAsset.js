@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
+﻿﻿﻿﻿import { getCurrentAsset, getCurrentCharacter, openModal, updateAsset, getCurrentProject, addAsset, setView, updateCharacter, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, handleActionError } from '../utils.js';
 import { getApiStatus, submitAndPoll, downloadImage, getApiConfig } from '../api.js';

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { getCurrentProject, getState } from '../state.js';
+﻿﻿﻿﻿import { getCurrentProject, getState } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
 import { getPipelineStatus } from '../automation.js';
