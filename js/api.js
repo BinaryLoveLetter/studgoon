@@ -504,7 +504,6 @@ function detectProvider(url) {
 function getEnvConfig() {
   return {
     provider: import.meta.env.VITE_API_PROVIDER || '',
-    runninghubApiKey: import.meta.env.VITE_RUNNINGHUB_API_KEY || '',
     customApiUrl: import.meta.env.VITE_CUSTOM_API_URL || '',
     customApiKey: import.meta.env.VITE_CUSTOM_API_KEY || '',
     corsProxy: import.meta.env.VITE_CORS_PROXY || '',
@@ -541,7 +540,7 @@ export function getApiConfig() {
   return {
     provider,
     detectedProviderId: detectedProvider?.id || provider,
-    runninghubApiKey: localConfig.runninghubApiKey || envConfig.runninghubApiKey,
+    runninghubApiKey: localConfig.runninghubApiKey || '',
     customApiUrl: localConfig.customApiUrl || envConfig.customApiUrl,
     customApiKey: localConfig.customApiKey || envConfig.customApiKey,
     corsProxy: localConfig.corsProxy || envConfig.corsProxy,

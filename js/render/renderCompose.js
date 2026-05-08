@@ -1,4 +1,4 @@
-﻿﻿﻿﻿import { getCurrentProject, openModal, setView } from '../state.js';
+﻿﻿﻿﻿﻿﻿﻿﻿﻿import { getCurrentProject, openModal, setView } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getComposeState, saveComposeState, getTransitions, getOutputFormats } from '../compose.js';
 import { saveData } from '../data.js';

@@ -1,7 +1,15 @@
 const ENCRYPTION_PREFIX = 'enc_v1:';
 const OBFUSCATION_KEY = 'studgoon_obf_2024';
 
-const SECURITY_NOTICE = '注意：本地存储的API Key仅做了混淆处理（非真加密），请勿在公共设备上保存敏感密钥。';
+let _warned = false;
+const SECURITY_NOTICE = '安全提示：本地存储的密钥仅做了遮眼处理（非真正加密，key硬编码在源码中），攻击者可从JS bundle提取。建议不要在公共设备上保存敏感密钥。';
+
+function warnOnce() {
+  if (!_warned) {
+    _warned = true;
+    console.warn(SECURITY_NOTICE);
+  }
+}
 
 const SENSITIVE_KEY_PATTERNS = [
   /apikey/i,
@@ -34,7 +42,7 @@ function xorObfuscate(input, key) {
   return result;
 }
 
-export function encryptSync(plaintext) {
+export function obfuscateSync(plaintext) {
   if (!plaintext) return '';
   try {
     const obfuscated = xorObfuscate(plaintext, OBFUSCATION_KEY);
@@ -45,7 +53,7 @@ export function encryptSync(plaintext) {
   }
 }
 
-export function decryptSync(ciphertext) {
+export function deobfuscateSync(ciphertext) {
   if (!ciphertext || !isEncrypted(ciphertext)) return ciphertext;
   try {
     const encoded = ciphertext.slice(ENCRYPTION_PREFIX.length);
@@ -61,78 +69,29 @@ export function decryptSync(ciphertext) {
   }
 }
 
-const AES_KEY = 'studgoon_aes_v1';
-const AES_SALT = 'studgoon_salt_2024';
-
-async function deriveAesKey(password, salt) {
-  const encoder = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(password),
-    'PBKDF2',
-    false,
-    ['deriveKey'],
-  );
-  return crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: encoder.encode(salt),
-      iterations: 100000,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
-}
-
-export async function encryptAsync(plaintext) {
+export async function obfuscateAsync(plaintext) {
   if (!plaintext) return '';
-  try {
-    const encoder = new TextEncoder();
-    const key = await deriveAesKey(AES_KEY, AES_SALT);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const encrypted = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      encoder.encode(plaintext),
-    );
-    const combined = new Uint8Array(iv.length + encrypted.byteLength);
-    combined.set(iv, 0);
-    combined.set(new Uint8Array(encrypted), iv.length);
-    return ENCRYPTION_PREFIX + btoa(String.fromCharCode(...combined));
-  } catch {
-    return encryptSync(plaintext);
-  }
+  return obfuscateSync(plaintext);
 }
 
-export async function decryptAsync(ciphertext) {
-  if (!ciphertext || !isEncrypted(ciphertext)) return ciphertext;
-  try {
-    const encoded = ciphertext.slice(ENCRYPTION_PREFIX.length);
-    const combined = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-    if (combined.length <= 12) return decryptSync(ciphertext);
-    const iv = combined.slice(0, 12);
-    const data = combined.slice(12);
-    const key = await deriveAesKey(AES_KEY, AES_SALT);
-    const decrypted = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      data,
-    );
-    return new TextDecoder().decode(decrypted);
-  } catch {
-    return decryptSync(ciphertext);
-  }
+export async function deobfuscateAsync(ciphertext) {
+  return deobfuscateSync(ciphertext);
+}
+
+export function encryptSync(plaintext) {
+  return obfuscateSync(plaintext);
+}
+
+export function decryptSync(ciphertext) {
+  return deobfuscateSync(ciphertext);
 }
 
 export function encryptConfigSync(config) {
-  console.warn(SECURITY_NOTICE);
+  warnOnce();
   const encrypted = { ...config };
   for (const key of Object.keys(encrypted)) {
     if (isSensitiveKey(key) && encrypted[key] && !isEncrypted(encrypted[key])) {
-      encrypted[key] = encryptSync(encrypted[key]);
+      encrypted[key] = obfuscateSync(encrypted[key]);
     }
   }
   return encrypted;
@@ -142,7 +101,7 @@ export function decryptConfigSync(config) {
   const decrypted = { ...config };
   for (const key of Object.keys(decrypted)) {
     if (isSensitiveKey(key) && decrypted[key] && isEncrypted(decrypted[key])) {
-      decrypted[key] = decryptSync(decrypted[key]);
+      decrypted[key] = deobfuscateSync(decrypted[key]);
     }
   }
   return decrypted;
@@ -164,7 +123,7 @@ export async function migrateUnencryptedStorage() {
       let needsSave = false;
       for (const key of Object.keys(config)) {
         if (isSensitiveKey(key) && config[key] && !isEncrypted(config[key])) {
-          config[key] = encryptSync(config[key]);
+          config[key] = obfuscateSync(config[key]);
           needsSave = true;
         }
       }

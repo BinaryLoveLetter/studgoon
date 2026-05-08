@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import { registerUser, loginUser, verifyToken, getUserById } from './services/auth.js';
+import { registerUser, loginUser, verifyToken, logoutUser, getUserById } from './services/auth.js';
 import { getUsage, incrementUsage, checkLimit } from './services/usage.js';
 import { createStripeCheckout, handleStripeWebhookEvent, verifyAndParseWebhook, createMockChinaCheckout } from './services/billing.js';
 import { proxyChat, proxyImageStatus, proxyImageSubmit, proxyVideoSubmit, proxyVideoStatus, proxyTTS } from './services/proxy.js';
@@ -75,6 +75,12 @@ app.post('/api/auth/login', authRateLimit, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
+});
+
+app.post('/api/auth/logout', authGuard, async (req, res) => {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  await logoutUser(token);
+  res.json({ ok: true });
 });
 
 app.post('/api/billing/checkout/stripe', authGuard, async (req, res) => {

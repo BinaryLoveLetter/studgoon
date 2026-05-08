@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { createHash } from 'crypto';
 import { readDb, updateDb } from './store.js';
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_secret_change_me') {
@@ -10,6 +11,10 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev_secret_change_me'
   }
 }
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
+
+function hashToken(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 export async function registerUser(email, password, profile = {}) {
   const db = readDb();
@@ -34,12 +39,25 @@ export async function loginUser(email, password) {
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) throw new Error('密码错误');
   const token = jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-  await updateDb(d => d.sessions.push({ token, userId: user.id, createdAt: Date.now() }));
+  await updateDb(d => d.sessions.push({ tokenHash: hashToken(token), userId: user.id, createdAt: Date.now() }));
   return { token, user };
 }
 
+export async function logoutUser(token) {
+  const hash = hashToken(token);
+  await updateDb(d => {
+    const session = d.sessions.find(s => s.tokenHash === hash && !s.revokedAt);
+    if (session) session.revokedAt = Date.now();
+  });
+}
+
 export function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET);
+  const payload = jwt.verify(token, JWT_SECRET);
+  const hash = hashToken(token);
+  const db = readDb();
+  const session = db.sessions.find(s => s.tokenHash === hash);
+  if (session?.revokedAt) throw new Error('token has been revoked');
+  return payload;
 }
 
 export function getUserById(id) {
