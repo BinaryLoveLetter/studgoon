@@ -2,6 +2,7 @@ import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharac
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
+import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -500,6 +501,18 @@ export async function oneClickPipeline(onProgress) {
   if (!proj) { onProgress?.('error', '请先选择项目', 0); return null; }
 
   const results = { characters: 0, scenes: 0, panels: 0, videos: 0 };
+  const quality = evaluateProductionQuality(proj);
+  const hardBlocks = quality.stages.filter(stage =>
+    ['concept', 'characters', 'script', 'storyboard'].includes(stage.key) && stage.status === 'block'
+  );
+
+  results.quality = quality;
+
+  if (hardBlocks.length > 0) {
+    const first = hardBlocks[0];
+    onProgress?.('blocked', `质量门未通过：${first.label} - ${first.issues[0] || '需要补齐内容'}`, 0);
+    return results;
+  }
 
   onProgress?.('step', '正在收集待生成任务...', 5);
   const queue = getTaskQueue();

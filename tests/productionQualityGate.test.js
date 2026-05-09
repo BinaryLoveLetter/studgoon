@@ -1,0 +1,173 @@
+import { describe, it, expect } from 'vitest';
+import {
+  evaluateProductionQuality,
+  formatProductionQualityGate,
+  getProductionQualityGateConfig,
+} from '../js/pipeline/ProductionQualityGate.js';
+
+function makeReadyProject() {
+  return {
+    id: 'proj-ready',
+    name: 'Ready project',
+    desc: '一个失忆侦探发现自己的搭档隐藏了关键秘密，被迫在雨夜追查真相并迎来反转',
+    logline: '失忆侦探发现搭档隐藏秘密，被迫追查真相并在雨夜迎来反转',
+    characters: [
+      {
+        id: 'char-1',
+        name: '林夏',
+        role: '主角',
+        desc: '失忆侦探，行动果断但害怕真相',
+        appearance: 'short black hair, sharp eyes, black coat',
+        referenceImages: ['ref-a.png'],
+        bible: { appearance: 'black coat, sharp eyes', aiPrompt: 'detective character sheet' },
+        assets: [
+          {
+            id: 'asset-1',
+            title: '角色立绘',
+            prompt: 'detective in black coat, consistent face',
+            model: 'sdxl',
+            status: 'completed',
+            imageUrl: 'asset-1.png',
+            referenceImageUrl: 'ref-a.png',
+          },
+        ],
+      },
+      {
+        id: 'char-2',
+        name: '顾沉',
+        role: '搭档',
+        desc: '隐藏秘密的搭档',
+        appearance: 'gray suit, calm expression',
+        referenceImages: ['ref-b.png'],
+        bible: { appearance: 'gray suit, calm expression' },
+        assets: [
+          {
+            id: 'asset-2',
+            title: '角色立绘',
+            prompt: 'partner in gray suit',
+            model: 'sdxl',
+            status: 'completed',
+            imageUrl: 'asset-2.png',
+            referenceImageUrl: 'ref-b.png',
+          },
+        ],
+      },
+    ],
+    scripts: [
+      {
+        id: 'script-1',
+        title: '雨夜追查',
+        scenes: [
+          {
+            id: 'scene-1',
+            description: '林夏在雨夜发现秘密文件，意识到搭档在说谎，冲突爆发',
+            notes: '开场钩子，秘密文件',
+            dialogues: [{ characterId: 'char-1', line: '你早就知道真相。' }],
+          },
+          {
+            id: 'scene-2',
+            description: '顾沉被迫承认自己保护的是另一个更大的秘密，形成反转',
+            notes: '结尾反转',
+            dialogues: [{ characterId: 'char-2', line: '我骗你，是为了让你活下来。' }],
+          },
+          {
+            id: 'scene-3',
+            description: '两人决定合作追查幕后黑手，对抗升级',
+            notes: '悬念收尾',
+            dialogues: [{ characterId: 'char-1', line: '那就一起查到底。' }],
+          },
+        ],
+      },
+    ],
+    storyboards: [
+      {
+        id: 'sb-1',
+        scriptId: 'script-1',
+        panels: [
+          {
+            id: 'panel-1',
+            order: 1,
+            description: '雨夜街口，林夏发现秘密文件',
+            prompt: 'rainy alley, detective holding secret file, cinematic close up',
+            cameraAngle: 'close-up',
+            duration: 4,
+            characterIds: ['char-1'],
+            assetIds: ['asset-1'],
+          },
+          {
+            id: 'panel-2',
+            order: 2,
+            description: '顾沉从阴影中出现，气氛紧张',
+            prompt: 'partner appears from shadow, tense cinematic lighting',
+            cameraAngle: 'medium shot',
+            duration: 4,
+            characterIds: ['char-2'],
+            assetIds: ['asset-2'],
+          },
+          {
+            id: 'panel-3',
+            order: 3,
+            description: '两人对峙，秘密揭开形成反转',
+            prompt: 'two characters confrontation, reveal twist, rain reflections',
+            cameraAngle: 'over shoulder',
+            duration: 5,
+            characterIds: ['char-1', 'char-2'],
+            assetIds: ['asset-1', 'asset-2'],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe('ProductionQualityGate', () => {
+  it('blocks an empty project before automation continues', () => {
+    const report = evaluateProductionQuality({ id: 'empty', name: 'Empty' });
+
+    expect(report.ready).toBe(false);
+    expect(report.blockingIssues.length).toBeGreaterThan(0);
+    expect(report.stages.find(stage => stage.key === 'concept').status).toBe('block');
+    expect(report.nextRecommendedStage).toBe('concept');
+  });
+
+  it('passes a project that has concept, characters, script, storyboard, and assets', () => {
+    const report = evaluateProductionQuality(makeReadyProject(), { readyThreshold: 60 });
+
+    expect(report.ready).toBe(true);
+    expect(report.overallScore).toBeGreaterThanOrEqual(60);
+    expect(report.blockingIssues).toEqual([]);
+    expect(report.stages.find(stage => stage.key === 'storyboard').status).toBe('pass');
+  });
+
+  it('warns when generated assets are not completed yet', () => {
+    const project = makeReadyProject();
+    for (const ch of project.characters) {
+      for (const asset of ch.assets) {
+        asset.status = 'pending';
+        asset.imageUrl = '';
+      }
+    }
+
+    const report = evaluateProductionQuality(project);
+    const assetsStage = report.stages.find(stage => stage.key === 'assets');
+
+    expect(assetsStage.status).toBe('block');
+    expect(assetsStage.issues.some(issue => issue.includes('可用图像'))).toBe(true);
+    expect(report.nextRecommendedStage).toBe('assets');
+  });
+
+  it('formats a compact status line', () => {
+    const report = evaluateProductionQuality(makeReadyProject(), { readyThreshold: 60 });
+    const line = formatProductionQualityGate(report);
+
+    expect(line).toContain('READY');
+    expect(line).toContain('Concept');
+  });
+
+  it('exposes stage configuration for UI integration', () => {
+    const config = getProductionQualityGateConfig();
+
+    expect(config.order).toContain('concept');
+    expect(config.stages.storyboard.threshold).toBeGreaterThan(0);
+  });
+});
