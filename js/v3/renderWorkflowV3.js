@@ -27,6 +27,8 @@ import { OutlineAgent, SceneWorkshopAgent } from './OutlineSceneAgents.js';
 import { ReviewAgent, ReadThroughAgent, FinalizeAgent } from './ReviewReadFinalizeAgents.js';
 import { EpisodeWriterAgent } from './EpisodeWriterAgent.js';
 import { StoryboardAgent } from './StoryboardAgent.js';
+import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
+import { runProductionQualityAutoFix } from '../pipeline/QualityAutoFix.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -99,6 +101,7 @@ function V3WorkflowApp() {
   const [loadingMsg, setLoadingMsg] = useState('');
   const [lightReview, setLightReview] = useState(null);
   const [error, setError] = useState(null);
+  const [qualityRefreshKey, setQualityRefreshKey] = useState(0);
 
   const pipelineRef = useRef(null);
   const autoSaveTimer = useRef(null);
@@ -257,6 +260,23 @@ function V3WorkflowApp() {
 
     runStep('breakdown', { concept: concept.trim(), genreType, hitSubgenre });
   }, [concept, genreType, hitSubgenre, episodePlan, runStep]);
+
+  const handleQualityFix = useCallback(async (stageKey) => {
+    setLoading(true);
+    setLoadingMsg(`质量门修复：${stageKey}`);
+    setError(null);
+    try {
+      const result = await runProductionQualityAutoFix(stageKey);
+      showToast(result.message || '质量门修复完成');
+      setQualityRefreshKey(prev => prev + 1);
+    } catch (err) {
+      setError(err.message || '质量门修复失败');
+      showToast(err.message || '质量门修复失败', false);
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+    }
+  }, []);
 
   const handleBreakdownSelect = useCallback((idx) => {
     setSelectedBreakdownIdx(idx);
@@ -2042,6 +2062,15 @@ function V3WorkflowApp() {
         onStepClick=${(key) => { if (completedSteps.has(key) || key === currentStep) setCurrentStep(key); }}
         genreType=${genreType}
       />
+
+      <div class="mb-6">
+        <${ProductionQualityPanel}
+          project=${getCurrentProject()}
+          refreshKey=${qualityRefreshKey}
+          onFix=${handleQualityFix}
+          onRefresh=${() => setQualityRefreshKey(prev => prev + 1)}
+        />
+      </div>
 
       ${error ? html`
         <div class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">

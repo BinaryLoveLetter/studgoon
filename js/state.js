@@ -819,6 +819,40 @@ function persistWorkflowToProject() {
     proj.logline = state.loglineResult;
   }
 
+  if (state.scriptResult && proj.scripts.length === 0 && proj.characters.length > 0) {
+    const scriptId = generateId('s');
+    const scriptScenes = state.scriptResult.scenes || [];
+    proj.scripts.push({
+      id: scriptId,
+      title: state.scriptResult.title || (state.loglineResult?.concept || proj.name) + ' · 剧本',
+      scenes: scriptScenes.map((s, i) => {
+        const charNames = s.characters || [];
+        const charIds = charNames.map(name => {
+          const ch = proj.characters.find(c => c.name === name);
+          return ch?.id || '';
+        }).filter(Boolean);
+        return {
+          id: generateId('sc'),
+          order: i + 1,
+          location: s.location || '',
+          time: s.time || '',
+          description: s.description || '',
+          characters: charIds,
+          dialogues: (s.dialogues || []).map(d => {
+            const ch = proj.characters.find(c => c.name === d.character);
+            return {
+              characterId: ch?.id || '',
+              line: d.line || '',
+              direction: d.direction || '',
+            };
+          }),
+          notes: s.notes || '',
+          imageUrl: '',
+        };
+      }),
+    });
+  }
+
   if (state.extractedAssets) {
     const ea = state.extractedAssets;
     if (ea.characters && ea.characters.length > 0 && proj.characters.length === 0) {
@@ -898,7 +932,11 @@ function persistWorkflowToProject() {
           const char = proj.characters.find(c => t.includes(c.name));
           return char?.id || '';
         }).filter(Boolean),
-        assetIds: [],
+        assetIds: (shot.character_tags || []).flatMap(t => {
+          const char = proj.characters.find(c => t.includes(c.name));
+          if (!char?.assets?.length) return [];
+          return char.assets[0]?.id ? [char.assets[0].id] : [];
+        }),
         prompt: shot.prompt_en || '',
         neg: '',
         duration: parseFloat(shot.duration) || 3,

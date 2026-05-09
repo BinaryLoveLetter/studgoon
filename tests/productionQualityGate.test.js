@@ -4,6 +4,7 @@ import {
   formatProductionQualityGate,
   getProductionQualityGateConfig,
 } from '../js/pipeline/ProductionQualityGate.js';
+import { getProductionQualityFixStage } from '../js/pipeline/QualityAutoFix.js';
 
 function makeReadyProject() {
   return {
@@ -162,6 +163,44 @@ describe('ProductionQualityGate', () => {
 
     expect(line).toContain('READY');
     expect(line).toContain('Concept');
+  });
+
+  it('reads object logline values instead of treating them as generic objects', () => {
+    const report = evaluateProductionQuality({
+      id: 'object-logline',
+      name: 'Object logline',
+      logline: {
+        concept: '失忆侦探在雨夜发现搭档隐藏秘密，被迫追查真相并迎来反转',
+        logline: '失忆侦探发现搭档隐藏关键秘密，被迫在追杀中揭开真相',
+      },
+    });
+    const conceptStage = report.stages.find(stage => stage.key === 'concept');
+
+    expect(conceptStage.score).toBeGreaterThan(0);
+    expect(conceptStage.metrics.length).toBeGreaterThan(10);
+  });
+
+  it('accepts storyboards linked by characterIds before rendered assetIds exist', () => {
+    const project = makeReadyProject();
+    for (const board of project.storyboards) {
+      for (const panel of board.panels) {
+        panel.characterIds = panel.assetIds.includes('asset-1') ? ['char-1'] : ['char-2'];
+        panel.assetIds = [];
+      }
+    }
+
+    const report = evaluateProductionQuality(project, { readyThreshold: 60 });
+    const storyboardStage = report.stages.find(stage => stage.key === 'storyboard');
+
+    expect(storyboardStage.status).toBe('pass');
+    expect(storyboardStage.metrics.characterLinkedCount).toBeGreaterThan(0);
+  });
+
+  it('selects the first blocking stage for auto repair', () => {
+    const report = evaluateProductionQuality({ id: 'empty', name: 'Empty' });
+
+    expect(getProductionQualityFixStage(report)).toBe('concept');
+    expect(getProductionQualityFixStage(report, 'storyboard')).toBe('concept');
   });
 
   it('exposes stage configuration for UI integration', () => {

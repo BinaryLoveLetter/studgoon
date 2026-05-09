@@ -8,7 +8,9 @@ import { $ } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
 import { PipelinePanel } from '../components/PipelinePanel.js';
 import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
+import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
+import { runProductionQualityAutoFix } from '../pipeline/QualityAutoFix.js';
 
 export function renderWorkflowView() {
   const proj = getCurrentProject();
@@ -85,12 +87,26 @@ export function renderWorkflowView() {
     ${navHtml}
     <div id="wfContent" class="rain-overlay">${contentHtml}</div>
     <div class="mt-6 space-y-4">
+      <div id="productionQualityMount"></div>
       <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
     </div>
   `;
 
   setTimeout(() => {
+    const qualityMount = $('#productionQualityMount');
+    if (qualityMount) {
+      mountComponent(ProductionQualityPanel, '#productionQualityMount', {
+        project: getCurrentProject(),
+        onFix: async (stageKey) => {
+          const result = await runProductionQualityAutoFix(stageKey);
+          import('../utils.js').then(({ showToast }) => showToast(result.message || '质量门修复完成')).catch(() => {});
+          renderWorkflowView();
+        },
+        onRefresh: () => renderWorkflowView(),
+      });
+    }
+
     const pipelineProgressMount = $('#pipelineProgressMount');
     if (pipelineProgressMount) {
       mountComponent(PipelineProgressBar, '#pipelineProgressMount', {

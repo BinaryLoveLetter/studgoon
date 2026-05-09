@@ -38,6 +38,9 @@ const CONFLICT_MARKERS = [
 ];
 
 function toText(value) {
+  if (value && typeof value === 'object') {
+    return String(value.logline || value.concept || value.desc || value.title || '').trim();
+  }
   return String(value ?? '').trim();
 }
 
@@ -314,6 +317,11 @@ function evaluateStoryboard(project) {
 
   const promptCount = panels.filter(p => nonSpaceLength(p?.prompt || p?.visualDescription) > 0).length;
   const assetLinkedCount = panels.filter(p => (p?.assetIds || []).length > 0).length;
+  const characterLinkedCount = panels.filter(p =>
+    (p?.assetIds || []).length > 0
+    || (p?.characterIds || []).length > 0
+    || (p?.characterBindings || []).length > 0
+  ).length;
   const cameraCount = panels.filter(p => toText(p?.cameraAngle || p?.shotType)).length;
   const durationCount = panels.filter(p => Number(p?.duration || 0) > 0).length;
   const mediaReadyCount = panels.filter(panel => findPanelMedia(panel, project)).length;
@@ -321,7 +329,7 @@ function evaluateStoryboard(project) {
   let score = 15;
   score += clamp(panels.length * 5, 0, 30);
   score += clamp(promptCount * 8, 0, 24);
-  score += clamp(assetLinkedCount * 6, 0, 18);
+  score += clamp(characterLinkedCount * 6, 0, 18);
   score += clamp(cameraCount * 4, 0, 12);
   score += clamp(durationCount * 3, 0, 9);
   score += clamp(mediaReadyCount * 2, 0, 12);
@@ -331,8 +339,8 @@ function evaluateStoryboard(project) {
     score -= 8;
   }
 
-  if (assetLinkedCount === 0) {
-    issues.push('分镜没有绑定角色资产');
+  if (characterLinkedCount === 0) {
+    issues.push('分镜没有绑定角色或资产');
     score -= 10;
   }
 
@@ -345,7 +353,7 @@ function evaluateStoryboard(project) {
   }
 
   score = clamp(score);
-  const status = scoreToStatus(score, STAGE_CONFIG.storyboard.threshold, assetLinkedCount === 0);
+  const status = scoreToStatus(score, STAGE_CONFIG.storyboard.threshold, characterLinkedCount === 0);
 
   if (score < STAGE_CONFIG.storyboard.threshold) {
     fixes.push('把分镜收敛成可画、可拍、可合成的镜头列表');
@@ -358,7 +366,7 @@ function evaluateStoryboard(project) {
     status,
     issues,
     fixes,
-    metrics: { boards: boards.length, panels: panels.length, promptCount, assetLinkedCount, cameraCount, durationCount, mediaReadyCount },
+    metrics: { boards: boards.length, panels: panels.length, promptCount, assetLinkedCount, characterLinkedCount, cameraCount, durationCount, mediaReadyCount },
   };
 }
 
