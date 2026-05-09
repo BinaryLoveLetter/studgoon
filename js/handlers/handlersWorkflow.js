@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
+import { getState, getCurrentProject, openModal, closeModal, openConfirmModal, setView, setWorkflowStep, setLoglineResult, setExtractedAssets, setShotPrompts, setProjectConfig, getProjectConfig, setScriptResult, addCharacter, addAsset, addScript, addScene, addDialogue, addStoryboard, addPanel, getData } from '../state.js';
 import { renderAll } from '../render.js';
 import { showToast, randomAvatarColor, handleActionError } from '../utils.js';
 import { isMockMode } from '../api.js';

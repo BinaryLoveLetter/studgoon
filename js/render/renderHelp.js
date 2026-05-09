@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿let helpPanelVisible = false;
+let helpPanelVisible = false;
 
 export function toggleHelpPanel() {
   helpPanelVisible = !helpPanelVisible;
