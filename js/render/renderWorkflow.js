@@ -1,7 +1,7 @@
 import { getCurrentProject, getState, setAutoRunning, setView } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
-import { getPipelineStatus, getTaskQueue, oneClickPipeline } from '../automation.js';
+import { getPipelineStatus, getTaskQueue, runProductionAutomationFlow } from '../automation.js';
 import { getApiConfig, getProviderInfo } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { $ } from './renderCommon.js';
@@ -140,13 +140,15 @@ export function renderWorkflowView() {
           setAutoRunning(true, '启动质量门循环...', 1);
           renderWorkflowView();
           try {
-            const result = await oneClickPipeline((status, message, progress) => {
+            const result = await runProductionAutomationFlow((status, message, progress) => {
               setAutoRunning(status !== 'done' && status !== 'blocked' && status !== 'error', message, progress);
               renderWorkflowView();
             });
             setAutoRunning(false, '', 0);
             if (result?.blocked) {
               import('../utils.js').then(({ showToast }) => showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false)).catch(() => {});
+            } else if (result?.composeReady) {
+              import('../utils.js').then(({ showToast }) => showToast('全流程自动制片已完成，可进入合成')).catch(() => {});
             } else if (result?.queued === 0) {
               import('../utils.js').then(({ showToast }) => showToast('前置质检已通过，当前没有待生成任务', 'info')).catch(() => {});
             } else {

@@ -106,6 +106,15 @@ describe('Store Facade Modules', () => {
   });
 });
 
+describe('Production Automation Flow', () => {
+  it('automation module should expose end-to-end production helpers', async () => {
+    const mod = await import('../js/automation.js');
+
+    expect(mod.runProductionAutomationFlow).toBeTypeOf('function');
+    expect(mod.waitForTaskQueueIdle).toBeTypeOf('function');
+  });
+});
+
 describe('Modal Handler Split', () => {
   it('handlersModal should export individual handlers', async () => {
     const mod = await import('../js/handlers/handlersModal.js');

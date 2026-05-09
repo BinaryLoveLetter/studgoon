@@ -1,5 +1,6 @@
 import { html } from 'htm/preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { getTaskQueue } from '../automation.js';
 import { evaluateProductionQuality } from '../pipeline/ProductionQualityGate.js';
 
 const PRE_PRODUCTION_STAGES = ['concept', 'characters', 'script', 'storyboard'];
@@ -109,19 +110,28 @@ export function ProductionControlPanel({
   onOpenCompose,
 }) {
   const [expanded, setExpanded] = useState(true);
+  const [queueSnapshot, setQueueSnapshot] = useState(() => queueStatus || getTaskQueue().getStatus());
 
   const quality = useMemo(() => {
     if (report) return report;
     return evaluateProductionQuality(project || {});
   }, [project, report, refreshKey]);
 
+  useEffect(() => {
+    const queue = getTaskQueue();
+    setQueueSnapshot(queueStatus || queue.getStatus());
+    const offChange = queue.onChange(next => setQueueSnapshot(next));
+    return () => offChange();
+  }, [queueStatus, refreshKey]);
+
   const nextStage = getNextBlockingStage(quality);
   const preProductionReady = getPreProductionReady(quality);
   const assetsStage = getStage(quality, 'assets');
   const compositionStage = getStage(quality, 'composition');
-  const queueTotal = getQueueTotal(queueStatus);
-  const queueProgress = queueStatus?.progress || 0;
-  const isRunning = !!runState?.running || !!queueStatus?.isRunning;
+  const liveQueueStatus = queueSnapshot || queueStatus || getTaskQueue().getStatus();
+  const queueTotal = getQueueTotal(liveQueueStatus);
+  const queueProgress = liveQueueStatus?.progress || 0;
+  const isRunning = !!runState?.running || !!liveQueueStatus?.isRunning;
   const consoleStateLabel = isRunning
     ? '运行中'
     : !preProductionReady
@@ -144,9 +154,9 @@ export function ProductionControlPanel({
     {
       label: '素材生成队列',
       detail: queueTotal > 0
-        ? `已进入队列 ${queueTotal} 个任务，完成 ${queueStatus?.completed || 0} 个`
+        ? `已进入队列 ${queueTotal} 个任务，完成 ${liveQueueStatus?.completed || 0} 个`
         : preProductionReady ? '可提交角色图、场景图和分镜镜头图' : '等待前置质量闭环通过',
-      status: queueTotal > 0 ? (queueStatus?.hasFailed ? 'warn' : 'pass') : (preProductionReady ? 'warn' : 'idle'),
+      status: queueTotal > 0 ? (liveQueueStatus?.hasFailed ? 'warn' : 'pass') : (preProductionReady ? 'warn' : 'idle'),
       score: queueProgress,
     },
     {
@@ -190,7 +200,7 @@ export function ProductionControlPanel({
             >
               ${isRunning ? '自动制片中...' : '启动全流程自动制片'}
             </button>
-            ${queueStatus?.hasFailed && onRetryFailed ? html`
+            ${liveQueueStatus?.hasFailed && onRetryFailed ? html`
               <button type="button" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" onClick=${onRetryFailed}>
                 重试失败任务
               </button>
@@ -255,7 +265,7 @@ export function ProductionControlPanel({
           <div>
             <div class="text-[11px] font-semibold text-gray-400 mb-1">最近任务</div>
             <div class="rounded-lg bg-bg-900/50 border border-line/50 px-3 py-1 min-h-[104px]">
-              ${(queueStatus?.recentTasks || []).length ? queueStatus.recentTasks.slice(0, 5).map(task => html`
+              ${(liveQueueStatus?.recentTasks || []).length ? liveQueueStatus.recentTasks.slice(0, 5).map(task => html`
                 <${TaskRow} key=${task.id} task=${task} />
               `) : html`
                 <div class="py-8 text-center text-[11px] text-gray-600">暂无队列任务</div>

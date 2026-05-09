@@ -4,7 +4,7 @@ import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } 
 import { saveData } from '../data.js';
 import { showToast } from '../utils.js';
 import { getApiStatus, getApiConfig, getProviderInfo, saveApiConfig } from '../api.js';
-import { getPipelineStatus, getTaskQueue, oneClickPipeline } from '../automation.js';
+import { getPipelineStatus, getTaskQueue, runProductionAutomationFlow } from '../automation.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt } from '../llm.js';
@@ -313,7 +313,7 @@ function V3WorkflowApp() {
     setProductionRun({ running: true, step: '启动质量门循环...', progress: 1 });
     setError(null);
     try {
-      const result = await oneClickPipeline((status, message, progress) => {
+      const result = await runProductionAutomationFlow((status, message, progress) => {
         setProductionRun({
           running: status !== 'done' && status !== 'blocked' && status !== 'error',
           step: message || '',
@@ -323,6 +323,8 @@ function V3WorkflowApp() {
 
       if (result?.blocked) {
         showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false);
+      } else if (result?.composeReady) {
+        showToast('全流程自动制片已完成，可进入合成');
       } else if (result?.queued === 0) {
         showToast('前置质检已通过，当前没有待生成任务', 'info');
       } else {

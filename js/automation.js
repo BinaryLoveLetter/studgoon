@@ -360,6 +360,57 @@ export function getTaskQueue() {
   return _queue;
 }
 
+export async function waitForTaskQueueIdle(options = {}) {
+  const queue = getTaskQueue();
+  const timeoutMs = options.timeoutMs ?? 60 * 60 * 1000;
+  const pollMs = options.pollMs ?? 1000;
+
+  const isIdle = status => status.pending === 0 && status.running === 0;
+
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let intervalId = null;
+    let timeoutId = null;
+    let offChange = null;
+
+    const cleanup = () => {
+      if (intervalId) clearInterval(intervalId);
+      if (timeoutId) clearTimeout(timeoutId);
+      if (offChange) offChange();
+    };
+
+    const finish = status => {
+      if (done) return;
+      done = true;
+      cleanup();
+      resolve(status);
+    };
+
+    const fail = err => {
+      if (done) return;
+      done = true;
+      cleanup();
+      reject(err);
+    };
+
+    const check = () => {
+      const status = queue.getStatus();
+      if (isIdle(status)) finish(status);
+      else options.onProgress?.(status);
+    };
+
+    offChange = queue.onChange(status => {
+      if (isIdle(status)) finish(status);
+      else options.onProgress?.(status);
+    });
+
+    intervalId = setInterval(check, Math.max(250, pollMs));
+    timeoutId = setTimeout(() => fail(new Error(`等待任务队列完成超时（${Math.round(timeoutMs / 1000)} 秒）`)), timeoutMs);
+
+    check();
+  });
+}
+
 export function batchGenerateFromProject() {
   const proj = getCurrentProject();
   if (!proj) return 0;
@@ -625,6 +676,62 @@ export async function oneClickPipeline(onProgress, options = {}) {
 
   onProgress?.('step', `已提交 ${totalTasks} 个任务到队列`, 75);
   return results;
+}
+
+export async function runProductionAutomationFlow(onProgress, options = {}) {
+  const startResult = await oneClickPipeline(onProgress, options);
+  if (!startResult) return null;
+
+  const finalQueueStatusNow = getTaskQueue().getStatus();
+  if (startResult.blocked || startResult.queued === 0 || options.waitForQueue === false) {
+    return {
+      ...startResult,
+      waitedForQueue: false,
+      finalQueueStatus: finalQueueStatusNow,
+      finalQuality: startResult.quality || null,
+      composeReady: !!startResult.quality?.ready && !startResult.blocked && startResult.queued === 0,
+    };
+  }
+
+  onProgress?.(
+    'queue-wait',
+    `正在等待素材队列完成（剩余 ${finalQueueStatusNow.pending + finalQueueStatusNow.running} 个任务）`,
+    80,
+    finalQueueStatusNow,
+  );
+
+  const finalQueueStatus = await waitForTaskQueueIdle({
+    timeoutMs: options.queueTimeoutMs ?? 60 * 60 * 1000,
+    onProgress: status => {
+      const total = Math.max(1, status.total || 0);
+      const pct = Math.min(95, 80 + Math.round((status.completed / total) * 15));
+      onProgress?.('queue-progress', `队列进度 ${status.completed}/${total}`, pct, status);
+    },
+  });
+
+  const { evaluateProductionQuality } = await import('./pipeline/ProductionQualityGate.js');
+  const finalQuality = evaluateProductionQuality(getCurrentProject());
+  const composeReady = finalQuality.ready && finalQueueStatus.failed === 0;
+  const result = {
+    ...startResult,
+    waitedForQueue: true,
+    finalQueueStatus,
+    finalQuality,
+    composeReady,
+    ready: composeReady,
+    message: composeReady
+      ? '全流程自动制片已完成，可进入合成'
+      : '队列已完成，但仍有阻断项需要处理',
+  };
+
+  onProgress?.(
+    composeReady ? 'done' : 'blocked',
+    result.message,
+    composeReady ? 100 : 98,
+    result,
+  );
+
+  return result;
 }
 
 export function getPipelineStatus() {
