@@ -96,7 +96,7 @@ function StageCard({ stage, onFix, busyStage }) {
   `;
 }
 
-export function ProductionQualityPanel({ project, report, refreshKey = 0, onFix, onRefresh }) {
+export function ProductionQualityPanel({ project, report, refreshKey = 0, onFix, onRepairAll, onRefresh }) {
   const [expanded, setExpanded] = useState(true);
   const [busyStage, setBusyStage] = useState('');
 
@@ -114,6 +114,16 @@ export function ProductionQualityPanel({ project, report, refreshKey = 0, onFix,
     setBusyStage(stageKey);
     try {
       await onFix(stageKey, quality);
+    } finally {
+      setBusyStage('');
+    }
+  }
+
+  async function handleRepairAll() {
+    if (!onRepairAll || busyStage) return;
+    setBusyStage('__all__');
+    try {
+      await onRepairAll(quality);
     } finally {
       setBusyStage('');
     }
@@ -142,6 +152,16 @@ export function ProductionQualityPanel({ project, report, refreshKey = 0, onFix,
               <div class=${`text-2xl font-bold ${quality.ready ? 'text-emerald-400' : 'text-amber-400'}`}>${quality.overallScore}</div>
               <div class="text-[10px] text-gray-500">综合分</div>
             </div>
+            ${!quality.ready && onRepairAll ? html`
+              <button
+                type="button"
+                class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-wait"
+                disabled=${!!busyStage}
+                onClick=${handleRepairAll}
+              >
+                ${busyStage === '__all__' ? '闭环修复中...' : '自动修到可继续'}
+              </button>
+            ` : null}
             ${!quality.ready && nextStage ? html`
               <button
                 type="button"

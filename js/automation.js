@@ -2,7 +2,6 @@ import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharac
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
-import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -390,7 +389,7 @@ export function batchGenerateFromStoryboard() {
 
   for (const sb of proj.storyboards) {
     for (const panel of sb.panels) {
-      if (panel.prompt && !panel.assetIds?.length) {
+      if (panel.prompt && !hasStoryboardRenderAsset(panel, proj)) {
         const charIds = panel.characterIds?.length ? panel.characterIds : (proj.characters[0] ? [proj.characters[0].id] : []);
         const targetCharId = charIds[0];
         if (!targetCharId) continue;
@@ -413,6 +412,7 @@ export function batchGenerateFromStoryboard() {
           referenceImageUrl: allRefs[0] || '',
           loraId: targetChar.assets?.[0]?.loraId || '',
           seedLock: true,
+          source: 'storyboard',
         });
         if (!asset) continue;
         if (!Array.isArray(panel.assetIds)) panel.assetIds = [];
@@ -496,25 +496,76 @@ function buildMultiRefInjection(characterIds, proj) {
   };
 }
 
-export async function oneClickPipeline(onProgress) {
+function findAssetById(proj, assetId) {
+  for (const char of proj?.characters || []) {
+    const asset = (char.assets || []).find(item => item.id === assetId);
+    if (asset) return asset;
+  }
+  return null;
+}
+
+function isStoryboardRenderAsset(asset) {
+  if (!asset) return false;
+  const title = String(asset.title || '');
+  return title.startsWith('分镜#')
+    || title.includes('镜头')
+    || asset.source === 'storyboard';
+}
+
+function hasStoryboardRenderAsset(panel, proj) {
+  if (panel?.imageUrl) return true;
+  return (panel?.assetIds || []).some(assetId => {
+    const asset = findAssetById(proj, assetId);
+    return isStoryboardRenderAsset(asset)
+      && ['pending', 'running', 'completed'].includes(asset.status);
+  });
+}
+
+export async function oneClickPipeline(onProgress, options = {}) {
   const proj = getCurrentProject();
   if (!proj) { onProgress?.('error', '请先选择项目', 0); return null; }
 
-  const results = { characters: 0, scenes: 0, panels: 0, videos: 0 };
-  const quality = evaluateProductionQuality(proj);
-  const hardBlocks = quality.stages.filter(stage =>
-    ['concept', 'characters', 'script', 'storyboard'].includes(stage.key) && stage.status === 'block'
-  );
+  const results = { characters: 0, scenes: 0, panels: 0, videos: 0, queued: 0, qualityLoop: null, blocked: false };
+  const maxQualityIterations = options.maxQualityIterations ?? 6;
+  const {
+    PRE_PRODUCTION_FIX_STAGES,
+    getProductionQualityLoopStatus,
+    runProductionQualityLoop,
+  } = await import('./pipeline/QualityAutoFix.js');
 
+  onProgress?.('quality', '正在执行质量门循环...', 2);
+  const qualityLoop = await runProductionQualityLoop({
+    maxIterations: maxQualityIterations,
+    stages: PRE_PRODUCTION_FIX_STAGES,
+    fixWarnings: options.fixWarnings ?? true,
+    onProgress: event => {
+      if (event.status === 'fixing') {
+        const pct = Math.min(55, 4 + event.iteration * Math.max(6, Math.floor(46 / maxQualityIterations)));
+        onProgress?.('quality', `质量门循环 ${event.iteration}/${event.maxIterations}：修复 ${event.stage}`, pct, event);
+      } else if (event.status === 'reviewing') {
+        const pct = Math.min(60, 8 + event.iteration * Math.max(7, Math.floor(48 / maxQualityIterations)));
+        onProgress?.('quality', `质量门复评：${event.fixResult?.message || event.stage}`, pct, event);
+      } else if (event.status === 'ready') {
+        onProgress?.('quality', event.loop?.message || '前置质量门已通过', 62, event);
+      }
+    },
+  });
+  const quality = qualityLoop.report;
+  const loopStatus = getProductionQualityLoopStatus(quality, {
+    stages: PRE_PRODUCTION_FIX_STAGES,
+    fixWarnings: options.fixWarnings ?? true,
+  });
+  results.qualityLoop = qualityLoop;
   results.quality = quality;
 
-  if (hardBlocks.length > 0) {
-    const first = hardBlocks[0];
-    onProgress?.('blocked', `质量门未通过：${first.label} - ${first.issues[0] || '需要补齐内容'}`, 0);
+  if (!loopStatus.ready) {
+    const first = loopStatus.nextStageReport;
+    results.blocked = true;
+    onProgress?.('blocked', `质量门循环未通过：${first?.label || loopStatus.nextStage} - ${first?.issues?.[0] || '需要人工复审'}`, 62);
     return results;
   }
 
-  onProgress?.('step', '正在收集待生成任务...', 5);
+  onProgress?.('step', '正在收集待生成任务...', 65);
   const queue = getTaskQueue();
 
   for (const char of proj.characters) {
@@ -541,7 +592,7 @@ export async function oneClickPipeline(onProgress) {
 
   for (const sb of proj.storyboards) {
     for (const panel of sb.panels) {
-      if (panel.prompt && !panel.assetIds?.length) {
+      if (panel.prompt && !hasStoryboardRenderAsset(panel, proj)) {
         results.panels++;
       }
     }
@@ -550,12 +601,13 @@ export async function oneClickPipeline(onProgress) {
   batchGenerateFromStoryboard();
 
   const totalTasks = results.characters + results.panels;
+  results.queued = totalTasks;
   if (totalTasks === 0) {
     onProgress?.('done', '没有待生成的任务', 100);
     return results;
   }
 
-  onProgress?.('step', `已提交 ${totalTasks} 个任务到队列`, 10);
+  onProgress?.('step', `已提交 ${totalTasks} 个任务到队列`, 75);
   return results;
 }
 

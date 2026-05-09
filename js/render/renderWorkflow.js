@@ -1,7 +1,7 @@
-import { getCurrentProject, getState } from '../state.js';
+import { getCurrentProject, getState, setAutoRunning } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
-import { getPipelineStatus } from '../automation.js';
+import { getPipelineStatus, oneClickPipeline } from '../automation.js';
 import { getApiConfig, getProviderInfo } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { $ } from './renderCommon.js';
@@ -10,7 +10,7 @@ import { PipelinePanel } from '../components/PipelinePanel.js';
 import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
-import { runProductionQualityAutoFix } from '../pipeline/QualityAutoFix.js';
+import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
 
 export function renderWorkflowView() {
   const proj = getCurrentProject();
@@ -103,6 +103,11 @@ export function renderWorkflowView() {
           import('../utils.js').then(({ showToast }) => showToast(result.message || '质量门修复完成')).catch(() => {});
           renderWorkflowView();
         },
+        onRepairAll: async () => {
+          const result = await runProductionQualityAutoPilot();
+          import('../utils.js').then(({ showToast }) => showToast(result.message || '质量门自动闭环完成', result.ready)).catch(() => {});
+          renderWorkflowView();
+        },
         onRefresh: () => renderWorkflowView(),
       });
     }
@@ -126,10 +131,27 @@ export function renderWorkflowView() {
       mountComponent(PipelinePanel, '#pipelineMount', {
         status: pipelineStatus,
         onStart: async () => {
-          import('../state.js').then(({ setView }) => {
-      setView('workflow');
-      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
-    }).catch(() => {});
+          setAutoRunning(true, '启动质量门循环...', 1);
+          renderWorkflowView();
+          try {
+            const result = await oneClickPipeline((status, message, progress) => {
+              setAutoRunning(status !== 'done' && status !== 'blocked' && status !== 'error', message, progress);
+              renderWorkflowView();
+            });
+            setAutoRunning(false, '', 0);
+            if (result?.blocked) {
+              import('../utils.js').then(({ showToast }) => showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false)).catch(() => {});
+            } else if (result?.queued === 0) {
+              import('../utils.js').then(({ showToast }) => showToast('前置质检已通过，当前没有待生成任务', 'info')).catch(() => {});
+            } else {
+              import('../utils.js').then(({ showToast }) => showToast('一键全流程已完成前置质检并提交生成队列')).catch(() => {});
+            }
+            renderWorkflowView();
+          } catch (err) {
+            setAutoRunning(false, '', 0);
+            import('../utils.js').then(({ showToast }) => showToast(err.message || '一键全流程失败', false)).catch(() => {});
+            renderWorkflowView();
+          }
         },
         onRefresh: () => renderWorkflowView(),
       });

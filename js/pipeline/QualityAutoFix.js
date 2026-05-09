@@ -23,10 +23,14 @@ import {
   extractAssets,
   generateShotPrompts,
 } from '../llm.js';
-import { batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { evaluateProductionQuality } from './ProductionQualityGate.js';
 
 const HARD_FIX_ORDER = ['concept', 'characters', 'script', 'storyboard'];
+const DEFAULT_FIX_ORDER = [...HARD_FIX_ORDER, 'assets', 'composition'];
+const QUEUE_FIX_STAGES = ['assets', 'composition'];
+const DEFAULT_LOOP_MAX_ITERATIONS = 6;
+
+export const PRE_PRODUCTION_FIX_STAGES = [...HARD_FIX_ORDER];
 
 function asText(value) {
   if (value && typeof value === 'object') {
@@ -258,22 +262,192 @@ function materializeStoryboard(shots) {
   return panelCount;
 }
 
-export function getProductionQualityFixStage(report, requestedStage) {
+export function getProductionQualityFixStage(report, requestedStage, options = {}) {
+  const fixableStages = options.fixableStages || DEFAULT_FIX_ORDER;
+
   if (requestedStage) {
     const requestedIndex = HARD_FIX_ORDER.indexOf(requestedStage);
+    const prerequisiteLimit = requestedIndex >= 0 ? requestedIndex : HARD_FIX_ORDER.length;
     if (requestedIndex > 0) {
       const earlierBlock = report?.stages?.find(stage =>
         HARD_FIX_ORDER.includes(stage.key)
-        && HARD_FIX_ORDER.indexOf(stage.key) < requestedIndex
+        && HARD_FIX_ORDER.indexOf(stage.key) < prerequisiteLimit
+        && stage.status === 'block'
+      );
+      if (earlierBlock) return earlierBlock.key;
+    } else if (prerequisiteLimit === HARD_FIX_ORDER.length) {
+      const earlierBlock = report?.stages?.find(stage =>
+        HARD_FIX_ORDER.includes(stage.key)
         && stage.status === 'block'
       );
       if (earlierBlock) return earlierBlock.key;
     }
     return requestedStage;
   }
-  const block = report?.stages?.find(stage => HARD_FIX_ORDER.includes(stage.key) && stage.status === 'block');
+  const block = report?.stages?.find(stage => fixableStages.includes(stage.key) && stage.status === 'block');
   if (block) return block.key;
-  return report?.nextRecommendedStage || 'concept';
+  const warning = report?.stages?.find(stage => fixableStages.includes(stage.key) && stage.status === 'warn');
+  if (warning) return warning.key;
+  const recommended = report?.stages?.find(stage =>
+    stage.key === report?.nextRecommendedStage && fixableStages.includes(stage.key)
+  );
+  return recommended?.key || fixableStages[0] || 'concept';
+}
+
+export function getProductionQualityLoopStatus(report, options = {}) {
+  const stages = options.stages || HARD_FIX_ORDER;
+  const fixWarnings = options.fixWarnings ?? true;
+
+  if (!report?.stages?.length) {
+    return {
+      ready: false,
+      nextStage: stages[0] || 'concept',
+      nextStageReport: null,
+      pendingStages: [stages[0] || 'concept'],
+      blockingStages: [stages[0] || 'concept'],
+      warningStages: [],
+    };
+  }
+
+  const scopedStages = report.stages.filter(stage => stages.includes(stage.key));
+  const blockingStages = scopedStages.filter(stage => stage.status === 'block');
+  const warningStages = scopedStages.filter(stage => stage.status === 'warn');
+  const pendingStageReports = [
+    ...blockingStages,
+    ...(fixWarnings ? warningStages : []),
+  ];
+  const nextStageReport = pendingStageReports[0] || null;
+
+  return {
+    ready: pendingStageReports.length === 0,
+    nextStage: nextStageReport?.key || '',
+    nextStageReport,
+    pendingStages: pendingStageReports.map(stage => stage.key),
+    blockingStages: blockingStages.map(stage => stage.key),
+    warningStages: warningStages.map(stage => stage.key),
+  };
+}
+
+function buildLoopMessage(result) {
+  if (result.ready) {
+    return result.history.length > 0
+      ? `质量门循环完成，已自动修复 ${result.history.length} 轮`
+      : '前置质量门已通过';
+  }
+  const next = result.status?.nextStageReport;
+  return next
+    ? `质量门循环达到上限，仍需人工处理：${next.label || next.key} - ${next.issues?.[0] || '需要复审'}`
+    : '质量门循环达到上限，仍需人工复审';
+}
+
+export async function runProductionQualityLoop(options = {}) {
+  const {
+    maxIterations = DEFAULT_LOOP_MAX_ITERATIONS,
+    stages = HARD_FIX_ORDER,
+    fixWarnings = true,
+    onProgress,
+  } = options;
+
+  if (!getCurrentProject()) throw new Error('请先选择项目');
+
+  let report = evaluateProductionQuality(getCurrentProject());
+  const history = [];
+
+  for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    const status = getProductionQualityLoopStatus(report, { stages, fixWarnings });
+    if (status.ready) {
+      const result = {
+        ready: true,
+        stoppedReason: 'ready',
+        iterations: history.length,
+        history,
+        report,
+        status,
+      };
+      result.message = buildLoopMessage(result);
+      onProgress?.({ status: 'ready', iteration, maxIterations, report, loop: result });
+      return result;
+    }
+
+    const requestedStage = status.nextStage;
+    const beforeStage = report.stages.find(stage => stage.key === requestedStage);
+    onProgress?.({
+      status: 'fixing',
+      iteration,
+      maxIterations,
+      stage: requestedStage,
+      report,
+      pendingStages: status.pendingStages,
+    });
+
+    const fixResult = await runProductionQualityAutoFix(requestedStage);
+    report = fixResult.reportAfter || evaluateProductionQuality(getCurrentProject());
+    const afterStage = report.stages.find(stage => stage.key === fixResult.stage || stage.key === requestedStage);
+
+    history.push({
+      iteration,
+      requestedStage,
+      stage: fixResult.stage,
+      beforeStatus: beforeStage?.status || '',
+      afterStatus: afterStage?.status || '',
+      beforeScore: beforeStage?.score ?? null,
+      afterScore: afterStage?.score ?? null,
+      message: fixResult.message || '',
+    });
+
+    onProgress?.({
+      status: 'reviewing',
+      iteration,
+      maxIterations,
+      stage: fixResult.stage,
+      report,
+      fixResult,
+      history: [...history],
+    });
+  }
+
+  const status = getProductionQualityLoopStatus(report, { stages, fixWarnings });
+  const result = {
+    ready: status.ready,
+    stoppedReason: status.ready ? 'ready' : 'max_iterations',
+    iterations: history.length,
+    history,
+    report,
+    status,
+  };
+  result.message = buildLoopMessage(result);
+  onProgress?.({ status: result.ready ? 'ready' : 'blocked', maxIterations, report, loop: result });
+  return result;
+}
+
+export async function runProductionQualityAutoPilot(options = {}) {
+  const loop = await runProductionQualityLoop(options);
+  let report = loop.report;
+  let queueResult = null;
+
+  if (loop.ready && options.submitQueue !== false) {
+    const nextQueueStage = report?.stages?.find(stage =>
+      QUEUE_FIX_STAGES.includes(stage.key) && stage.status !== 'pass'
+    );
+    if (nextQueueStage) {
+      options.onProgress?.({
+        status: 'queueing',
+        stage: nextQueueStage.key,
+        report,
+        loop,
+      });
+      queueResult = await runProductionQualityAutoFix(nextQueueStage.key);
+      report = queueResult.reportAfter || report;
+    }
+  }
+
+  return {
+    ...loop,
+    report,
+    queueResult,
+    queuedTasks: queueResult?.changed || 0,
+    message: queueResult ? `${loop.message}；${queueResult.message}` : loop.message,
+  };
 }
 
 export async function runProductionQualityAutoFix(requestedStage) {
@@ -337,6 +511,7 @@ export async function runProductionQualityAutoFix(requestedStage) {
   }
 
   if (stage === 'assets' || stage === 'composition') {
+    const { batchGenerateFromProject, batchGenerateFromStoryboard } = await import('../automation.js');
     const queuedAssets = batchGenerateFromProject();
     const queuedPanels = batchGenerateFromStoryboard();
     return {

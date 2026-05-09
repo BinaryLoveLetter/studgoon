@@ -4,7 +4,11 @@ import {
   formatProductionQualityGate,
   getProductionQualityGateConfig,
 } from '../js/pipeline/ProductionQualityGate.js';
-import { getProductionQualityFixStage } from '../js/pipeline/QualityAutoFix.js';
+import {
+  PRE_PRODUCTION_FIX_STAGES,
+  getProductionQualityFixStage,
+  getProductionQualityLoopStatus,
+} from '../js/pipeline/QualityAutoFix.js';
 
 function makeReadyProject() {
   return {
@@ -201,6 +205,36 @@ describe('ProductionQualityGate', () => {
 
     expect(getProductionQualityFixStage(report)).toBe('concept');
     expect(getProductionQualityFixStage(report, 'storyboard')).toBe('concept');
+  });
+
+  it('plans the quality loop from the first failing pre-production stage', () => {
+    const report = evaluateProductionQuality({ id: 'empty', name: 'Empty' });
+    const status = getProductionQualityLoopStatus(report);
+
+    expect(status.ready).toBe(false);
+    expect(status.nextStage).toBe('concept');
+    expect(status.blockingStages).toContain('concept');
+  });
+
+  it('treats asset generation as queue work after pre-production passes', () => {
+    const project = makeReadyProject();
+    for (const ch of project.characters) {
+      for (const asset of ch.assets) {
+        asset.status = 'pending';
+        asset.imageUrl = '';
+      }
+    }
+
+    const report = evaluateProductionQuality(project);
+    const status = getProductionQualityLoopStatus(report, {
+      stages: PRE_PRODUCTION_FIX_STAGES,
+      fixWarnings: true,
+    });
+
+    expect(report.ready).toBe(false);
+    expect(report.nextRecommendedStage).toBe('assets');
+    expect(status.ready).toBe(true);
+    expect(status.pendingStages).toEqual([]);
   });
 
   it('exposes stage configuration for UI integration', () => {

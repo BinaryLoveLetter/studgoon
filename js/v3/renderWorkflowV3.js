@@ -28,7 +28,7 @@ import { ReviewAgent, ReadThroughAgent, FinalizeAgent } from './ReviewReadFinali
 import { EpisodeWriterAgent } from './EpisodeWriterAgent.js';
 import { StoryboardAgent } from './StoryboardAgent.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
-import { runProductionQualityAutoFix } from '../pipeline/QualityAutoFix.js';
+import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -272,6 +272,33 @@ function V3WorkflowApp() {
     } catch (err) {
       setError(err.message || '质量门修复失败');
       showToast(err.message || '质量门修复失败', false);
+    } finally {
+      setLoading(false);
+      setLoadingMsg('');
+    }
+  }, []);
+
+  const handleQualityRepairAll = useCallback(async () => {
+    setLoading(true);
+    setLoadingMsg('质量门自动闭环');
+    setError(null);
+    try {
+      const result = await runProductionQualityAutoPilot({
+        onProgress: event => {
+          if (event.status === 'fixing') {
+            setLoadingMsg(`质量门循环 ${event.iteration}/${event.maxIterations}：${event.stage}`);
+          } else if (event.status === 'reviewing') {
+            setLoadingMsg(`质量门复评：${event.fixResult?.message || event.stage}`);
+          } else if (event.status === 'queueing') {
+            setLoadingMsg(`提交生成队列：${event.stage}`);
+          }
+        },
+      });
+      showToast(result.message || '质量门自动闭环完成', result.ready);
+      setQualityRefreshKey(prev => prev + 1);
+    } catch (err) {
+      setError(err.message || '质量门自动闭环失败');
+      showToast(err.message || '质量门自动闭环失败', false);
     } finally {
       setLoading(false);
       setLoadingMsg('');
@@ -2068,6 +2095,7 @@ function V3WorkflowApp() {
           project=${getCurrentProject()}
           refreshKey=${qualityRefreshKey}
           onFix=${handleQualityFix}
+          onRepairAll=${handleQualityRepairAll}
           onRefresh=${() => setQualityRefreshKey(prev => prev + 1)}
         />
       </div>

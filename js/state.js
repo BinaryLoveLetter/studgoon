@@ -475,6 +475,7 @@ export function addAsset(charId, assetData) {
     referenceImageUrl: assetData.referenceImageUrl || '',
     loraId: assetData.loraId || '',
     seedLock: assetData.seedLock ?? false,
+    source: assetData.source || '',
   };
   char.assets.push(newAsset);
   state.currentAssetId = newAsset.id;
