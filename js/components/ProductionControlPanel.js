@@ -1,6 +1,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { getTaskQueue } from '../automation.js';
+import { evaluateProductionDelivery } from '../pipeline/ProductionDeliveryCheck.js';
 import { evaluateProductionQuality } from '../pipeline/ProductionQualityGate.js';
 
 const PRE_PRODUCTION_STAGES = ['concept', 'characters', 'script', 'storyboard'];
@@ -131,6 +132,9 @@ export function ProductionControlPanel({
   const liveQueueStatus = queueSnapshot || queueStatus || getTaskQueue().getStatus();
   const queueTotal = getQueueTotal(liveQueueStatus);
   const queueProgress = liveQueueStatus?.progress || 0;
+  const deliveryCheck = useMemo(() => evaluateProductionDelivery(project || {}, liveQueueStatus, {
+    qualityReport: quality,
+  }), [project, quality, liveQueueStatus, refreshKey]);
   const isRunning = !!runState?.running || !!liveQueueStatus?.isRunning;
   const consoleStateLabel = isRunning
     ? '运行中'
@@ -138,9 +142,13 @@ export function ProductionControlPanel({
       ? '需质检'
       : assetsStage?.status !== 'pass'
         ? '待素材'
-        : compositionStage?.status !== 'pass'
+        : deliveryCheck.delivered && deliveryCheck.ready
+          ? '已交付'
+          : compositionStage?.status !== 'pass'
           ? '待合成'
-          : '可导出';
+          : deliveryCheck.ready
+            ? '可导出'
+            : '待交付';
 
   const readinessRows = [
     {
@@ -170,6 +178,16 @@ export function ProductionControlPanel({
       detail: compositionStage?.issues?.[0] || compositionStage?.fixes?.[0] || '镜头画面、字幕和时长已具备合成条件',
       status: compositionStage?.status || 'idle',
       score: compositionStage?.score,
+    },
+    {
+      label: '成片交付',
+      detail: deliveryCheck.delivered && deliveryCheck.ready
+        ? `已导出 ${deliveryCheck.lastDelivery?.fileName || '成片'}`
+        : deliveryCheck.message,
+      status: deliveryCheck.ready ? (deliveryCheck.delivered ? 'pass' : 'warn') : 'block',
+      score: deliveryCheck.metrics.panels > 0
+        ? Math.round((deliveryCheck.metrics.renderedPanels / deliveryCheck.metrics.panels) * 100)
+        : 0,
     },
   ];
 

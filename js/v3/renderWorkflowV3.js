@@ -321,8 +321,12 @@ function V3WorkflowApp() {
         });
       });
 
-      if (result?.blocked) {
-        showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false);
+      if (result?.delivered) {
+        showToast(result.message || '全流程自动制片已完成，成片已开始下载');
+      } else if (result?.deliveryError) {
+        showToast(result.message || '自动合成失败', false);
+      } else if (result?.blocked || result?.ready === false) {
+        showToast(result.message || result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false);
       } else if (result?.composeReady) {
         showToast('全流程自动制片已完成，可进入合成');
       } else if (result?.queued === 0) {

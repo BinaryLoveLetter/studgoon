@@ -111,6 +111,7 @@ describe('Production Automation Flow', () => {
     const mod = await import('../js/automation.js');
 
     expect(mod.runProductionAutomationFlow).toBeTypeOf('function');
+    expect(mod.runProductionDelivery).toBeTypeOf('function');
     expect(mod.waitForTaskQueueIdle).toBeTypeOf('function');
   });
 });

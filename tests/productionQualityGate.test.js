@@ -9,6 +9,9 @@ import {
   getProductionQualityFixStage,
   getProductionQualityLoopStatus,
 } from '../js/pipeline/QualityAutoFix.js';
+import {
+  evaluateProductionDelivery,
+} from '../js/pipeline/ProductionDeliveryCheck.js';
 
 function makeReadyProject() {
   return {
@@ -242,5 +245,40 @@ describe('ProductionQualityGate', () => {
 
     expect(config.order).toContain('concept');
     expect(config.stages.storyboard.threshold).toBeGreaterThan(0);
+  });
+
+  it('passes delivery only when every panel is ready for composition', () => {
+    const delivery = evaluateProductionDelivery(makeReadyProject(), {
+      total: 0,
+      pending: 0,
+      running: 0,
+      completed: 0,
+      failed: 0,
+    });
+
+    expect(delivery.ready).toBe(true);
+    expect(delivery.metrics.panels).toBe(3);
+    expect(delivery.metrics.renderedPanels).toBe(3);
+    expect(delivery.metrics.subtitlePanels).toBe(3);
+    expect(delivery.metrics.durationPanels).toBe(3);
+  });
+
+  it('blocks delivery when the queue is still running or media is missing', () => {
+    const project = makeReadyProject();
+    project.lastDelivery = { createdAt: Date.now(), fileName: 'old.mp4' };
+    project.characters[1].assets[0].imageUrl = '';
+
+    const delivery = evaluateProductionDelivery(project, {
+      total: 2,
+      pending: 1,
+      running: 1,
+      completed: 0,
+      failed: 0,
+    });
+
+    expect(delivery.ready).toBe(false);
+    expect(delivery.delivered).toBe(false);
+    expect(delivery.issues.some(issue => issue.includes('任务未完成'))).toBe(true);
+    expect(delivery.issues.some(issue => issue.includes('缺少画面'))).toBe(true);
   });
 });

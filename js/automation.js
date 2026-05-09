@@ -2,6 +2,8 @@ import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharac
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
+import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
+import { evaluateProductionDelivery } from './pipeline/ProductionDeliveryCheck.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -223,7 +225,18 @@ class TaskQueue {
         startedAt: task.startedAt,
         completedAt: task.completedAt,
       }));
-    return { total, pending, running, completed, failed, progress, recentTasks };
+    return {
+      total,
+      pending,
+      running,
+      completed,
+      failed,
+      progress,
+      recentTasks,
+      isRunning: pending > 0 || running > 0,
+      isComplete: pending === 0 && running === 0,
+      hasFailed: failed > 0,
+    };
   }
 
   async _tryRunNext() {
@@ -588,6 +601,82 @@ function hasStoryboardRenderAsset(panel, proj) {
   });
 }
 
+function safeDeliveryFileName(name) {
+  return String(name || 'studgoon').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'studgoon';
+}
+
+function buildDeliveryMeta(project, output, extra = {}) {
+  const panels = (project?.storyboards || []).flatMap(sb => sb.panels || []);
+  return {
+    createdAt: Date.now(),
+    fileName: `${safeDeliveryFileName(project?.name)}_output.mp4`,
+    mimeType: output?.type || extra.mimeType || 'video/mp4',
+    size: output?.size || 0,
+    panels: panels.length,
+    duration: panels.reduce((sum, panel) => sum + (Number(panel.duration || 0) || 3), 0),
+    profile: extra.profile || 'creator',
+    jobId: extra.jobId || '',
+    status: extra.status || 'completed',
+  };
+}
+
+async function downloadDeliveryBlob(project, blob, deliveryMeta) {
+  if (!blob || typeof URL === 'undefined' || typeof document === 'undefined') return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = deliveryMeta.fileName || `${project?.name || 'studgoon'}_output.mp4`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+async function autoComposeDelivery(onProgress, options = {}) {
+  const project = getCurrentProject();
+  if (!project) throw new Error('请先选择项目');
+
+  onProgress?.('compose', '正在合成最终成片...', 96);
+  const { composeVideo, exportProjectAsVideoViaBackend, getComposeState } = await import('./compose.js');
+  const composeState = getComposeState();
+  const outputProfile = options.outputProfile || composeState.outputProfile || 'creator';
+
+  if (outputProfile === 'backend') {
+    const job = await exportProjectAsVideoViaBackend((message, pct) => {
+      const progress = Math.min(99, 96 + Math.round(((pct || 0) / 100) * 3));
+      onProgress?.('compose-progress', message, progress, { composeProgress: pct });
+    });
+
+    if (job?.status !== 'completed') {
+      throw new Error(job?.message || '云端渲染尚未完成');
+    }
+
+    const deliveryMeta = buildDeliveryMeta(project, null, {
+      profile: 'backend',
+      jobId: job.id || '',
+      status: job.status,
+    });
+    project.lastDelivery = deliveryMeta;
+    saveData(getData());
+    return { blob: null, deliveryMeta, renderJob: job };
+  }
+
+  const blob = await composeVideo(project.id, (message, pct) => {
+    const progress = Math.min(99, 96 + Math.round(((pct || 0) / 100) * 3));
+    onProgress?.('compose-progress', message, progress, { composeProgress: pct });
+  });
+
+  const deliveryMeta = buildDeliveryMeta(project, blob, { profile: outputProfile });
+  project.lastDelivery = deliveryMeta;
+  saveData(getData());
+
+  if (options.download !== false) {
+    await downloadDeliveryBlob(project, blob, deliveryMeta);
+  }
+
+  return { blob, deliveryMeta };
+}
+
 export async function oneClickPipeline(onProgress, options = {}) {
   const proj = getCurrentProject();
   if (!proj) { onProgress?.('error', '请先选择项目', 0); return null; }
@@ -670,12 +759,80 @@ export async function oneClickPipeline(onProgress, options = {}) {
   const totalTasks = results.characters + results.panels;
   results.queued = totalTasks;
   if (totalTasks === 0) {
-    onProgress?.('done', '没有待生成的任务', 100);
+    onProgress?.('step', '没有待生成的任务，正在检查交付条件', 78);
     return results;
   }
 
   onProgress?.('step', `已提交 ${totalTasks} 个任务到队列`, 75);
   return results;
+}
+
+export async function runProductionDelivery(onProgress, options = {}) {
+  const project = getCurrentProject();
+  if (!project) { onProgress?.('error', '请先选择项目', 0); return null; }
+
+  const finalQueueStatus = options.queueStatus || getTaskQueue().getStatus();
+  const finalQuality = options.qualityReport || evaluateProductionQuality(project);
+  const deliveryCheck = options.deliveryCheck || evaluateProductionDelivery(project, finalQueueStatus, {
+    qualityReport: finalQuality,
+    requirePanelMedia: options.requirePanelMedia,
+    requireSubtitles: options.requireSubtitles,
+    requireDurations: options.requireDurations,
+  });
+
+  if (!finalQuality.ready || !deliveryCheck.ready) {
+    return {
+      ready: false,
+      delivered: false,
+      composeReady: false,
+      finalQueueStatus,
+      finalQuality,
+      deliveryCheck,
+      message: deliveryCheck.message || '交付检查未通过',
+    };
+  }
+
+  if (options.autoCompose === false) {
+    return {
+      ready: true,
+      delivered: false,
+      composeReady: true,
+      finalQueueStatus,
+      finalQuality,
+      deliveryCheck,
+      message: '交付检查已通过，可进入合成',
+    };
+  }
+
+  try {
+    const { blob, deliveryMeta, renderJob } = await autoComposeDelivery(onProgress, options);
+    return {
+      ready: true,
+      delivered: true,
+      composeReady: true,
+      finalQueueStatus,
+      finalQuality,
+      deliveryCheck,
+      deliveryMeta,
+      videoBlob: blob,
+      renderJob,
+      message: options.download === false
+        ? '全流程自动制片已完成，成片 Blob 已生成'
+        : '全流程自动制片已完成，成片已开始下载',
+    };
+  } catch (err) {
+    const message = err?.message || '自动合成失败';
+    return {
+      ready: false,
+      delivered: false,
+      composeReady: true,
+      finalQueueStatus,
+      finalQuality,
+      deliveryCheck,
+      deliveryError: message,
+      message: `素材已就绪，但自动合成失败：${message}`,
+    };
+  }
 }
 
 export async function runProductionAutomationFlow(onProgress, options = {}) {
@@ -684,13 +841,38 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
 
   const finalQueueStatusNow = getTaskQueue().getStatus();
   if (startResult.blocked || startResult.queued === 0 || options.waitForQueue === false) {
-    return {
+    const finalQuality = startResult.quality || evaluateProductionQuality(getCurrentProject());
+    const deliveryResult = await runProductionDelivery(onProgress, {
+      ...options,
+      queueStatus: finalQueueStatusNow,
+      qualityReport: finalQuality,
+    });
+
+    const result = {
       ...startResult,
       waitedForQueue: false,
       finalQueueStatus: finalQueueStatusNow,
-      finalQuality: startResult.quality || null,
-      composeReady: !!startResult.quality?.ready && !startResult.blocked && startResult.queued === 0,
+      finalQuality,
+      deliveryCheck: deliveryResult?.deliveryCheck || null,
+      deliveryMeta: deliveryResult?.deliveryMeta || null,
+      deliveryError: deliveryResult?.deliveryError || '',
+      videoBlob: deliveryResult?.videoBlob || null,
+      delivered: !!deliveryResult?.delivered,
+      composeReady: !!deliveryResult?.composeReady && !startResult.blocked,
+      ready: !!deliveryResult?.ready && !startResult.blocked,
+      message: startResult.blocked
+        ? (startResult.qualityLoop?.message || '质量门仍未通过，需要人工复审')
+        : (deliveryResult?.message || '前置质检已通过，当前没有待生成任务'),
     };
+
+    onProgress?.(
+      result.ready ? 'done' : 'blocked',
+      result.message,
+      result.ready ? 100 : 98,
+      result,
+    );
+
+    return result;
   }
 
   onProgress?.(
@@ -709,25 +891,33 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
     },
   });
 
-  const { evaluateProductionQuality } = await import('./pipeline/ProductionQualityGate.js');
   const finalQuality = evaluateProductionQuality(getCurrentProject());
-  const composeReady = finalQuality.ready && finalQueueStatus.failed === 0;
+  const deliveryResult = await runProductionDelivery(onProgress, {
+    ...options,
+    queueStatus: finalQueueStatus,
+    qualityReport: finalQuality,
+  });
+  const composeReady = !!deliveryResult?.composeReady;
+  const delivered = !!deliveryResult?.delivered;
   const result = {
     ...startResult,
     waitedForQueue: true,
     finalQueueStatus,
     finalQuality,
+    deliveryCheck: deliveryResult?.deliveryCheck || null,
+    deliveryMeta: deliveryResult?.deliveryMeta || null,
+    deliveryError: deliveryResult?.deliveryError || '',
+    videoBlob: deliveryResult?.videoBlob || null,
+    delivered,
     composeReady,
-    ready: composeReady,
-    message: composeReady
-      ? '全流程自动制片已完成，可进入合成'
-      : '队列已完成，但仍有阻断项需要处理',
+    ready: !!deliveryResult?.ready,
+    message: deliveryResult?.message || '队列已完成，但仍有阻断项需要处理',
   };
 
   onProgress?.(
-    composeReady ? 'done' : 'blocked',
+    result.ready ? 'done' : 'blocked',
     result.message,
-    composeReady ? 100 : 98,
+    result.ready ? 100 : 98,
     result,
   );
 

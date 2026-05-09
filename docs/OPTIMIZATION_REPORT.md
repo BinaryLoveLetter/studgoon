@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-10：自动制片交付闭环
+
+- 新增 `ProductionDeliveryCheck`，在最终合成前强制检查素材队列、镜头画面、字幕/旁白文本和镜头时长，避免队列跑完后直接用占位图或缺字幕内容盲目出片。
+- 新增 `runProductionDelivery`，`runProductionAutomationFlow` 在质量门、素材队列和交付检查都通过后，会按合成设置自动调用本地 FFmpeg 或云端渲染并触发成片下载；仍可通过 `autoCompose: false` 保留“只到可合成”的模式。
+- 制片控制台新增“成片交付”检查点，并记录项目 `lastDelivery` 元数据，便于确认是否已经产出最终视频。
+- 验证：`node --check` 覆盖本轮改动 JS 文件；`npm.cmd test` 通过 4 个测试文件、59 个测试；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
+
 ## ✅ 2026-05-10：质量闭环自动化增强
 
 - 增加 `ProductionQualityLoop` / `ProductionQualityAutoPilot`，支持“生成 → 质量评估 → 自动修复 → 复评”的前置质量循环，避免一键流程在概念、角色、剧本、分镜未达标时盲目进入生图。

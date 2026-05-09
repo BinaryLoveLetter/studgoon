@@ -145,8 +145,12 @@ export function renderWorkflowView() {
               renderWorkflowView();
             });
             setAutoRunning(false, '', 0);
-            if (result?.blocked) {
-              import('../utils.js').then(({ showToast }) => showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false)).catch(() => {});
+            if (result?.delivered) {
+              import('../utils.js').then(({ showToast }) => showToast(result.message || '全流程自动制片已完成，成片已开始下载')).catch(() => {});
+            } else if (result?.deliveryError) {
+              import('../utils.js').then(({ showToast }) => showToast(result.message || '自动合成失败', false)).catch(() => {});
+            } else if (result?.blocked || result?.ready === false) {
+              import('../utils.js').then(({ showToast }) => showToast(result.message || result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false)).catch(() => {});
             } else if (result?.composeReady) {
               import('../utils.js').then(({ showToast }) => showToast('全流程自动制片已完成，可进入合成')).catch(() => {});
             } else if (result?.queued === 0) {
