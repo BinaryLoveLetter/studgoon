@@ -1,3 +1,5 @@
+import { showToast } from './utils.js';
+
 const INDEX_KEY = 'studgoon_projects_index';
 const GLOBAL_KEY = 'studgoon_global';
 const PROJECT_PREFIX = 'studgoon_project_';
@@ -240,7 +242,7 @@ function safeSetItem(key, value) {
     console.error(`Failed to save ${key}:`, e);
     if (e.name === 'QuotaExceededError' || e.code === 22 || e.message?.includes('quota')) {
       setTimeout(() => {
-        import('./utils.js').then(({ showToast }) => showToast('⚠ 存储空间不足！请导出数据备份后清理部分项目，否则新数据将无法保存。', false));
+        showToast('⚠ 存储空间不足！请导出数据备份后清理部分项目，否则新数据将无法保存。', false);
       }, 100);
     }
   }
@@ -378,7 +380,7 @@ function loadFromLocalStorage() {
   } catch (e) {
     console.error('Failed to load data:', e);
     setTimeout(() => {
-      import('./utils.js').then(({ showToast }) => showToast('⚠ 项目数据加载异常，已恢复为默认数据。如需恢复，请从备份导入。', false));
+      showToast('⚠ 项目数据加载异常，已恢复为默认数据。如需恢复，请从备份导入。', false);
     }, 500);
   }
 

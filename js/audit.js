@@ -1,11 +1,11 @@
+import { getData, getState } from './state.js';
+
 const AUDIT_LOG_KEY = 'studgoon_audit_log';
 const MAX_LOG_ENTRIES = 50;
 
 let auditMode = false;
 let lastCheckResult = null;
 
-let _stateCache = null;
-import('./state.js').then(mod => { _stateCache = mod; }).catch(() => {});
 
 export function isAuditMode() {
   return auditMode;
@@ -53,8 +53,6 @@ export function clearAuditLogs() {
 }
 
 export function runFullAudit() {
-  const { getData, getState, getCurrentProject } = _stateCache || {};
-  if (!getData || !getState) return { timestamp: Date.now(), errors: [{ type: 'STATE_NOT_READY', msg: '状态模块未加载' }], warnings: [], info: [], stats: {} };
   const data = getData();
   const state = getState();
   const results = {
