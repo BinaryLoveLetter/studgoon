@@ -4,6 +4,7 @@ import { getCurrentProject, getState, addCharacter, updateCharacter, addAsset } 
 import { saveData } from '../data.js';
 import { showToast } from '../utils.js';
 import { getApiStatus, getApiConfig, getProviderInfo, saveApiConfig } from '../api.js';
+import { getPipelineStatus, getTaskQueue, oneClickPipeline } from '../automation.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt } from '../llm.js';
@@ -27,6 +28,7 @@ import { OutlineAgent, SceneWorkshopAgent } from './OutlineSceneAgents.js';
 import { ReviewAgent, ReadThroughAgent, FinalizeAgent } from './ReviewReadFinalizeAgents.js';
 import { EpisodeWriterAgent } from './EpisodeWriterAgent.js';
 import { StoryboardAgent } from './StoryboardAgent.js';
+import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
 
@@ -102,6 +104,8 @@ function V3WorkflowApp() {
   const [lightReview, setLightReview] = useState(null);
   const [error, setError] = useState(null);
   const [qualityRefreshKey, setQualityRefreshKey] = useState(0);
+  const [productionRefreshKey, setProductionRefreshKey] = useState(0);
+  const [productionRun, setProductionRun] = useState({ running: false, step: '', progress: 0 });
 
   const pipelineRef = useRef(null);
   const autoSaveTimer = useRef(null);
@@ -302,6 +306,35 @@ function V3WorkflowApp() {
     } finally {
       setLoading(false);
       setLoadingMsg('');
+    }
+  }, []);
+
+  const handleProductionStart = useCallback(async () => {
+    setProductionRun({ running: true, step: '启动质量门循环...', progress: 1 });
+    setError(null);
+    try {
+      const result = await oneClickPipeline((status, message, progress) => {
+        setProductionRun({
+          running: status !== 'done' && status !== 'blocked' && status !== 'error',
+          step: message || '',
+          progress: progress || 0,
+        });
+      });
+
+      if (result?.blocked) {
+        showToast(result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false);
+      } else if (result?.queued === 0) {
+        showToast('前置质检已通过，当前没有待生成任务', 'info');
+      } else {
+        showToast('全流程自动制片已提交生成队列');
+      }
+      setProductionRun({ running: false, step: '', progress: 0 });
+      setQualityRefreshKey(prev => prev + 1);
+      setProductionRefreshKey(prev => prev + 1);
+    } catch (err) {
+      setProductionRun({ running: false, step: '', progress: 0 });
+      setError(err.message || '全流程自动制片失败');
+      showToast(err.message || '全流程自动制片失败', false);
     }
   }, []);
 
@@ -2097,6 +2130,31 @@ function V3WorkflowApp() {
           onFix=${handleQualityFix}
           onRepairAll=${handleQualityRepairAll}
           onRefresh=${() => setQualityRefreshKey(prev => prev + 1)}
+        />
+      </div>
+
+      <div class="mb-6">
+        <${ProductionControlPanel}
+          project=${getCurrentProject()}
+          queueStatus=${getPipelineStatus()}
+          runState=${productionRun}
+          refreshKey=${productionRefreshKey}
+          onStart=${handleProductionStart}
+          onRefresh=${() => {
+            setProductionRefreshKey(prev => prev + 1);
+            setQualityRefreshKey(prev => prev + 1);
+          }}
+          onRetryFailed=${() => {
+            const count = getTaskQueue().retryAllFailed();
+            showToast(count > 0 ? `已重试 ${count} 个失败任务` : '没有可重试的失败任务', count > 0);
+            setProductionRefreshKey(prev => prev + 1);
+          }}
+          onOpenCompose=${() => {
+            import('../state.js').then(({ setView }) => {
+              setView('compose');
+              import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
+            }).catch(() => {});
+          }}
         />
       </div>
 

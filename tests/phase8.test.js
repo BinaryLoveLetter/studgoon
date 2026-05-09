@@ -33,6 +33,7 @@ describe('Preact Components', () => {
       expect(mod.EmptyState).toBeTypeOf('function');
       expect(mod.TimelineBar).toBeTypeOf('function');
       expect(mod.ProductionQualityPanel).toBeTypeOf('function');
+      expect(mod.ProductionControlPanel).toBeTypeOf('function');
     });
   });
 });

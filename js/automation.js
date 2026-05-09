@@ -207,7 +207,23 @@ class TaskQueue {
     const completed = this.tasks.filter(t => t.status === 'completed').length;
     const failed = this.tasks.filter(t => t.status === 'failed').length;
     const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, pending, running, completed, failed, progress };
+    const recentTasks = [...this.tasks]
+      .sort((a, b) => (b.startedAt || b.createdAt || 0) - (a.startedAt || a.createdAt || 0))
+      .slice(0, 8)
+      .map(task => ({
+        id: task.id,
+        type: task.type,
+        status: task.status,
+        progress: task.progress,
+        retryCount: task.retryCount,
+        assetId: task.assetId || '',
+        charId: task.charId || '',
+        error: task.error || '',
+        createdAt: task.createdAt,
+        startedAt: task.startedAt,
+        completedAt: task.completedAt,
+      }));
+    return { total, pending, running, completed, failed, progress, recentTasks };
   }
 
   async _tryRunNext() {

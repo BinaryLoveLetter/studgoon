@@ -1,12 +1,12 @@
-import { getCurrentProject, getState, setAutoRunning } from '../state.js';
+import { getCurrentProject, getState, setAutoRunning, setView } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPositions } from '../llm.js';
-import { getPipelineStatus, oneClickPipeline } from '../automation.js';
+import { getPipelineStatus, getTaskQueue, oneClickPipeline } from '../automation.js';
 import { getApiConfig, getProviderInfo } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { $ } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
-import { PipelinePanel } from '../components/PipelinePanel.js';
+import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
@@ -128,8 +128,14 @@ export function renderWorkflowView() {
     const pipelineMount = $('#pipelineMount');
     if (pipelineMount) {
       const pipelineStatus = getPipelineStatus();
-      mountComponent(PipelinePanel, '#pipelineMount', {
-        status: pipelineStatus,
+      mountComponent(ProductionControlPanel, '#pipelineMount', {
+        project: getCurrentProject(),
+        queueStatus: pipelineStatus,
+        runState: {
+          running: getState().autoRunning,
+          step: getState().autoStep,
+          progress: getState().autoProgress,
+        },
         onStart: async () => {
           setAutoRunning(true, '启动质量门循环...', 1);
           renderWorkflowView();
@@ -154,6 +160,17 @@ export function renderWorkflowView() {
           }
         },
         onRefresh: () => renderWorkflowView(),
+        onRetryFailed: () => {
+          const count = getTaskQueue().retryAllFailed();
+          import('../utils.js').then(({ showToast }) => {
+            showToast(count > 0 ? `已重试 ${count} 个失败任务` : '没有可重试的失败任务', count > 0);
+          }).catch(() => {});
+          renderWorkflowView();
+        },
+        onOpenCompose: () => {
+          setView('compose');
+          import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
+        },
       });
     }
 
