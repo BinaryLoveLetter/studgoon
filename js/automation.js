@@ -1,4 +1,4 @@
-import { getData, getCurrentProject, updateAsset, addAsset, getState } from './state.js';
+import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharacterSeed } from './state.js';
 import { submitAndPoll, isMockMode } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
@@ -327,7 +327,6 @@ class TaskQueue {
     }
 
     if (result.seed && task.charId && task.seedLock) {
-      const { lockCharacterSeed } = await import('./state.js');
       const char = characters.find(c => c.id === task.charId);
       if (char && !char.lockedSeed) {
         lockCharacterSeed(task.charId, String(result.seed));

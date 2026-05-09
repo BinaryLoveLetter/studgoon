@@ -141,11 +141,12 @@ export default defineConfig({
           
           if (id.includes('/js/pipeline/') || id.includes('/js/agents/')) return 'app-pipeline';
           if (id.includes('/js/store/')) return 'app-store';
-          if (id.includes('/js/llm.js')) return 'app-ai-core';
-          if (id.includes('/js/compose.js') || id.includes('/js/automation.js')) return 'app-compose';
+          if (id.includes('/js/llm.js') ||
+              id.includes('/js/compose.js') ||
+              id.includes('/js/automation.js') ||
+              id.includes('/js/ai/')) return 'app-ai-media';
           if (id.includes('/js/comic/')) return 'app-comic';
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
-          if (id.includes('/js/ai/')) return 'app-ai-core';
           if (id.includes('/js/utils/eventEmitter') || 
               id.includes('/js/utils/errorHandler') || 
               id.includes('/js/utils/characterTemplate') ||

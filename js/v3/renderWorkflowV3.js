@@ -351,7 +351,6 @@ function V3WorkflowApp() {
     const config = getApiConfig();
     const hasKey = !!(config.runninghubApiKey || config.customApiKey);
     if (!hasKey) {
-      const { showToast } = await import('../utils.js');
       showToast('请先配置图像生成 API Key', false);
       return;
     }
@@ -413,7 +412,6 @@ function V3WorkflowApp() {
         updatedChars[charIdx] = { ...updatedChars[charIdx], _refImageLoading: false };
         return { ...prev, characters: updatedChars };
       });
-      const { showToast } = await import('../utils.js');
       showToast(err.message || '参考图生成失败', false);
     }
   }, []);

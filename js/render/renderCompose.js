@@ -1,6 +1,6 @@
 import { getCurrentProject, openModal, setView } from '../state.js';
-import { escapeHtml } from '../utils.js';
-import { getComposeState, saveComposeState, getTransitions, getOutputFormats } from '../compose.js';
+import { escapeHtml, showToast } from '../utils.js';
+import { getComposeState, saveComposeState, getTransitions, getOutputFormats, exportSrtFile, exportVttFile } from '../compose.js';
 import { saveData } from '../data.js';
 import { $ } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
@@ -333,7 +333,7 @@ function bindComposeEvents(cs) {
   const genStartEndBtn = document.getElementById('btnGenStartEndFrames');
   if (genStartEndBtn) {
     genStartEndBtn.addEventListener('click', () => {
-      import('../utils.js').then(({ showToast }) => showToast('📐 首尾帧生成功能需要配置视频生成 API')).catch(() => {});
+      showToast('📐 首尾帧生成功能需要配置视频生成 API');
     });
   }
 
@@ -362,7 +362,7 @@ function bindComposeEvents(cs) {
         outputProfile: outputProfileEl?.value || 'creator',
       };
       saveComposeState(newState);
-      import('../utils.js').then(({ showToast }) => showToast('✓ 合成设置已保存')).catch(() => {});
+      showToast('✓ 合成设置已保存');
     });
   }
 
@@ -417,10 +417,10 @@ function mountSubtitleExport(allPanels) {
   mountComponent(SubtitleExportPanel, '#subtitleExportMount', {
     panels: allPanels,
     onExportSrt: () => {
-      import('../compose.js').then(({ exportSrtFile }) => exportSrtFile(allPanels, durations)).catch(() => {});
+      exportSrtFile(allPanels, durations);
     },
     onExportVtt: () => {
-      import('../compose.js').then(({ exportVttFile }) => exportVttFile(allPanels, durations)).catch(() => {});
+      exportVttFile(allPanels, durations);
     },
   });
 }

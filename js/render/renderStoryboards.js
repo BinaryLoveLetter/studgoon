@@ -1,4 +1,5 @@
-import { getCurrentProject, getProjectComments, getProjectVersions } from '../state.js';
+import { getCurrentProject, getData, getProjectComments, getProjectVersions } from '../state.js';
+import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
 import { $, emptyState } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
@@ -361,8 +362,7 @@ function setupPanelDragSort() {
 
       const srcId = dragSrc.dataset.panelId;
       const targetId = target.dataset.panelId;
-
-      import('../state.js').then(({ getCurrentProject, setStoryboardPanels }) => {
+      {
         const proj = getCurrentProject();
         if (!proj) return;
         const sb = proj.storyboards.find(s => s.id === sbId);
@@ -376,13 +376,9 @@ function setupPanelDragSort() {
         sb.panels.splice(targetIdx, 0, moved);
         sb.panels.forEach((p, i) => p.order = i + 1);
 
-        import('../data.js').then(({ saveData }) => {
-          import('../state.js').then(({ getData }) => {
-            saveData(getData());
-            import('./renderCommon.js').then(({ renderAll }) => renderAll()).catch(() => {});
-          }).catch(() => {});
-        }).catch(() => {});
-      }).catch(() => {});
+        saveData(getData());
+        renderStoryboardView();
+      }
     }, { signal: storyboardAbortCtrl?.signal });
   });
 }

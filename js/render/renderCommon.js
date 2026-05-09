@@ -1,4 +1,5 @@
-import { getState, getData, getPlanInfo } from '../state.js';
+import { addProject, getCurrentProject, getState, getData, getPlanInfo, setView } from '../state.js';
+import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
 import { renderAssetView, renderCharacterList, renderSeriesSidebar } from './renderAssets.js';
 import { renderScriptView } from './renderScripts.js';
@@ -191,13 +192,9 @@ function setupWelcomeEvents() {
         if (templatePanel) templatePanel.classList.toggle('hidden');
         if (quickPanel) quickPanel.classList.add('hidden');
       } else if (action === 'blank-start') {
-        import('../state.js').then(({ addProject }) => {
-          addProject('我的短剧项目');
-      import('../data.js').then(({ saveData, getData }) => {
+        addProject('我的短剧项目');
         saveData(getData());
         renderAll();
-      }).catch(() => {});
-        });
       }
     });
   });
@@ -207,13 +204,9 @@ function setupWelcomeEvents() {
     btnQuickGen.addEventListener('click', () => {
       const prompt = document.getElementById('quickStartPrompt')?.value?.trim();
       if (!prompt) return;
-      import('../state.js').then(({ addProject }) => {
       addProject(prompt.slice(0, 20) + '...');
-      import('../data.js').then(({ saveData, getData }) => {
-        saveData(getData());
-        renderAll();
-      }).catch(() => {});
-    }).catch(() => {});
+      saveData(getData());
+      renderAll();
     });
   }
 
@@ -222,13 +215,9 @@ function setupWelcomeEvents() {
       const genre = card.dataset.genre;
       const style = card.dataset.style;
       const episodes = parseInt(card.dataset.episodes) || 5;
-      import('../state.js').then(({ addProject }) => {
       addProject(`${genre}短剧`);
-      import('../data.js').then(({ saveData, getData }) => {
-        saveData(getData());
-        renderAll();
-      }).catch(() => {});
-    }).catch(() => {});
+      saveData(getData());
+      renderAll();
     });
   });
 }
@@ -373,10 +362,8 @@ function setupStepNavigation(currentView) {
 
   if (prevBtn && info.prev) {
     prevBtn.onclick = () => {
-      import('../state.js').then(({ setView }) => {
-        setView(info.prev);
-        renderAll();
-      }).catch(() => {});
+      setView(info.prev);
+      renderAll();
     };
   }
 
@@ -384,18 +371,14 @@ function setupStepNavigation(currentView) {
     nextBtn.onclick = () => {
       if (info.num === 3) {
         import('../compose.js').then(({ composeVideo }) => {
-          import('../state.js').then(({ getCurrentProject }) => {
-            const proj = getCurrentProject();
-            if (proj) composeVideo(proj.id);
-          }).catch(() => {});
+          const proj = getCurrentProject();
+          if (proj) composeVideo(proj.id);
         }).catch(() => {});
         return;
       }
       if (info.next) {
-        import('../state.js').then(({ setView }) => {
-          setView(info.next);
-          renderAll();
-        }).catch(() => {});
+        setView(info.next);
+        renderAll();
       }
     };
   }
@@ -406,10 +389,8 @@ function setupStepNavigation(currentView) {
       const viewMap = { 1: 'assets', 2: 'workflow', 3: 'compose' };
       const targetView = viewMap[step];
       if (targetView) {
-        import('../state.js').then(({ setView }) => {
-          setView(targetView);
-          renderAll();
-        }).catch(() => {});
+        setView(targetView);
+        renderAll();
       }
     };
   });

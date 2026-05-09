@@ -1,4 +1,4 @@
-import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal } from '../state.js';
+import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal, addConsistencyAnchor } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
 import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';
@@ -259,7 +259,7 @@ export function renderModal() {
           const desc = document.getElementById('modalAnchorDesc')?.value?.trim();
           const type = document.getElementById('modalAnchorType')?.value || 'appearance';
           if (!desc) { showToast('请输入锚点描述', false); return; }
-          import('../state.js').then(({ getCurrentCharacter, addConsistencyAnchor }) => {
+          {
             const char = getCurrentCharacter();
             if (char) {
               addConsistencyAnchor(char.id, { description: desc, type, label: '锚点' });
@@ -267,7 +267,7 @@ export function renderModal() {
               renderAll();
               showToast('✓ 锚点已添加');
             }
-          }).catch(() => {});
+          }
         }, { signal });
       }
     }, 50);
