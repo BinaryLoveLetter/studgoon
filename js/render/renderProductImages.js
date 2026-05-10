@@ -683,10 +683,13 @@ export function renderProductImageView() {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
-        <section class="space-y-4">
+      <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
+        <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
           ${renderShowcaseExamplePanel(showcase)}
           ${renderRealSampleLibrary(showcase)}
+        </section>
+
+        <section data-product-column="builder" class="order-1 xl:order-2 space-y-4 min-w-0">
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
@@ -793,39 +796,6 @@ export function renderProductImageView() {
               <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存 Brief 并刷新 Prompt</button>
             </div>
           </div>
-        </section>
-
-        <section class="space-y-4">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
-              <div class="text-[11px] text-gray-500">展示分</div>
-              <div class="text-xl font-bold ${report.ready ? 'text-emerald-400' : 'text-accent'}">${report.score}</div>
-            </div>
-            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
-              <div class="text-[11px] text-gray-500">方案数</div>
-              <div class="text-xl font-bold text-gray-100">${shots.length}</div>
-            </div>
-            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
-              <div class="text-[11px] text-gray-500">已成图</div>
-              <div class="text-xl font-bold text-emerald-400">${completed}</div>
-            </div>
-            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
-              <div class="text-[11px] text-gray-500">知识库</div>
-              <div class="text-xl font-bold ${report.knowledgeReady ? 'text-emerald-400' : 'text-amber-400'}">${report.knowledgeReady ? '已命中' : '通用'}</div>
-            </div>
-          </div>
-
-          ${report.issues.length || report.warnings.length ? `
-            <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-300">
-              ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
-            </div>
-          ` : ''}
-
-          ${renderProductPromptQualityGate(promptQualityReport)}
-
-          ${renderProductOutputManager(showcase, outputReport)}
-
-          ${renderClientDeliveryPack(project, showcase, clientPack)}
 
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
@@ -845,7 +815,7 @@ export function renderProductImageView() {
                 <button id="btnProductDownloadServicePosterInline" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">下载 PNG</button>
               </div>
             </div>
-            <div class="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-4">
+            <div class="grid grid-cols-1 2xl:grid-cols-[320px_1fr] gap-4">
               <div class="space-y-3">
                 <label class="block">
                   <span class="text-[11px] text-gray-500">说明图标题</span>
@@ -897,7 +867,7 @@ export function renderProductImageView() {
             </div>
 
             ${shots.length ? `
-              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
                 ${shots.map(renderShotCard).join('')}
               </div>
             ` : `
@@ -909,6 +879,47 @@ export function renderProductImageView() {
             `}
           </div>
         </section>
+
+        <aside data-product-column="delivery" class="order-3 xl:order-3 space-y-4 min-w-0 xl:sticky xl:top-20">
+          <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-100">质检与交付</h2>
+                <p class="text-[11px] text-gray-500 mt-0.5">集中看分数、成图、重跑和客户包状态。</p>
+              </div>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${report.ready ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${report.ready ? '可展示' : '待补齐'}</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+                <div class="text-[11px] text-gray-500">展示分</div>
+                <div class="text-xl font-bold ${report.ready ? 'text-emerald-400' : 'text-accent'}">${report.score}</div>
+              </div>
+              <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+                <div class="text-[11px] text-gray-500">方案数</div>
+                <div class="text-xl font-bold text-gray-100">${shots.length}</div>
+              </div>
+              <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+                <div class="text-[11px] text-gray-500">已成图</div>
+                <div class="text-xl font-bold text-emerald-400">${completed}</div>
+              </div>
+              <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+                <div class="text-[11px] text-gray-500">知识库</div>
+                <div class="text-xl font-bold ${report.knowledgeReady ? 'text-emerald-400' : 'text-amber-400'}">${report.knowledgeReady ? '已命中' : '通用'}</div>
+              </div>
+            </div>
+            ${report.issues.length || report.warnings.length ? `
+              <div class="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-300">
+                ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
+              </div>
+            ` : ''}
+          </div>
+
+          ${renderProductPromptQualityGate(promptQualityReport)}
+
+          ${renderProductOutputManager(showcase, outputReport)}
+
+          ${renderClientDeliveryPack(project, showcase, clientPack)}
+        </aside>
       </div>
     </div>
   `;

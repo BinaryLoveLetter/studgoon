@@ -74,6 +74,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.getByText('商品图接单').click();
 
   await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
+  await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="delivery"]')).toBeVisible();
   await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
