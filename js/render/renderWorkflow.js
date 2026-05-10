@@ -190,6 +190,10 @@ export function renderWorkflowView() {
           }).catch(() => {});
           renderWorkflowView();
         },
+        onOpenComic: () => {
+          setView('comic');
+          import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
+        },
         onOpenCompose: () => {
           setView('compose');
           import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});

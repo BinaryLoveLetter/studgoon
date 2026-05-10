@@ -109,6 +109,7 @@ export function ProductionControlPanel({
   onStart,
   onRetryFailed,
   onRefresh,
+  onOpenComic,
   onOpenCompose,
 }) {
   const [expanded, setExpanded] = useState(true);
@@ -236,6 +237,11 @@ export function ProductionControlPanel({
             ${liveQueueStatus?.hasFailed && onRetryFailed ? html`
               <button type="button" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" onClick=${onRetryFailed}>
                 重试失败任务
+              </button>
+            ` : null}
+            ${onOpenComic ? html`
+              <button type="button" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition" onClick=${onOpenComic}>
+                打开漫剧
               </button>
             ` : null}
             ${onOpenCompose ? html`

@@ -110,4 +110,9 @@ test('production autopilot reaches a comic delivery contract without video api',
 
   await expect(page.getByRole('heading', { name: /制片控制台/ })).toBeVisible();
   await expect(page.getByText('图文已交付').first()).toBeVisible();
+
+  await page.getByRole('button', { name: /打开漫剧/ }).click();
+  await expect(page.getByRole('heading', { name: /漫剧编辑器/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /导出PNG/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /导出PDF/ })).toBeVisible();
 });

@@ -2172,6 +2172,12 @@ function V3WorkflowApp() {
             showToast(count > 0 ? `已重试 ${count} 个失败任务` : '没有可重试的失败任务', count > 0);
             setProductionRefreshKey(prev => prev + 1);
           }}
+          onOpenComic=${() => {
+            import('../state.js').then(({ setView }) => {
+              setView('comic');
+              import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
+            }).catch(() => {});
+          }}
           onOpenCompose=${() => {
             import('../state.js').then(({ setView }) => {
               setView('compose');
