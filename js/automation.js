@@ -55,6 +55,7 @@ class TaskQueue {
       size: task.size || '1024x1024',
       referenceImageUrl: task.referenceImageUrl || '',
       referenceImages: task.referenceImages || [],
+      meta: task.meta || {},
       loraId: task.loraId || '',
       seedLock: !!task.seedLock,
       lockedSeed: task.lockedSeed || null,

@@ -1,0 +1,117 @@
+export const DEFAULT_PRODUCT_VISUAL_STYLE_ID = 'commercial_photo_clean';
+
+export const PRODUCT_VISUAL_STYLE_PRESET_GROUPS = [
+  { id: 'photography', name: '摄影风格' },
+  { id: 'lighting', name: '光影氛围' },
+  { id: 'illustration', name: '插画风格' },
+  { id: 'line_art', name: '线稿 / 结构稿' },
+];
+
+export const PRODUCT_VISUAL_STYLE_PRESETS = [
+  {
+    id: 'commercial_photo_clean',
+    groupId: 'photography',
+    name: '真实商业摄影',
+    description: '适合大多数商品主图、海报和接单展示，保持产品比例真实。',
+    prompt: 'realistic commercial product photography, accurate product geometry, clean professional retouching, natural material texture, no illustration look',
+    example: 'Premium ecommerce photo of a matte black wireless earbud case, clean studio surface, realistic plastic texture, accurate shape, no text.',
+  },
+  {
+    id: 'studio_packshot_high_key',
+    groupId: 'photography',
+    name: '高调棚拍',
+    description: '明亮、干净、白底或浅色背景，适合电商主图和详情页首屏。',
+    prompt: 'high-key studio packshot photography, bright even softbox lighting, clean white or light gray background, crisp product edges, soft contact shadow',
+    example: 'White skincare bottle centered on a seamless light gray background, high-key studio light, crisp edges, soft shadow.',
+  },
+  {
+    id: 'editorial_lifestyle_photo',
+    groupId: 'photography',
+    name: '杂志生活方式',
+    description: '更像品牌杂志大片，适合小红书、作品集和高客单商品展示。',
+    prompt: 'editorial lifestyle product photography, tasteful props, magazine composition, believable real environment, premium but natural mood',
+    example: 'Ceramic coffee cup product on a breakfast table, editorial magazine composition, warm natural props, product clearly visible.',
+  },
+  {
+    id: 'macro_material_photo',
+    groupId: 'photography',
+    name: '材质微距摄影',
+    description: '突出包装、纹理、金属、玻璃、皮革、食品表面等细节。',
+    prompt: 'macro product photography, close-up material texture, shallow depth of field, precise highlights, tactile surface detail, premium craftsmanship',
+    example: 'Close-up of a perfume bottle cap and glass edge, macro lens, shallow depth of field, precise highlight on material texture.',
+  },
+  {
+    id: 'soft_window_light',
+    groupId: 'lighting',
+    name: '自然窗光',
+    description: '柔和、真实、有生活感，适合食品、咖啡、家居、护肤品种草图。',
+    prompt: 'soft natural window light, gentle shadows, airy realistic atmosphere, warm daylight color, calm lifestyle mood',
+    example: 'Glass cold brew coffee bottle beside a window, soft daylight, gentle shadow, airy lifestyle mood, no text.',
+  },
+  {
+    id: 'low_key_studio',
+    groupId: 'lighting',
+    name: '低调暗调光影',
+    description: '强对比、高级感，适合香水、首饰、数码、礼盒海报。',
+    prompt: 'low-key studio lighting, dark refined background, controlled rim light, deep shadows, premium dramatic contrast, luxury advertising mood',
+    example: 'Black perfume bottle on a dark reflective surface, rim light on bottle edges, deep shadow, luxury ad mood.',
+  },
+  {
+    id: 'cinematic_shadow',
+    groupId: 'lighting',
+    name: '电影感明暗',
+    description: '更有故事和空间层次，适合社媒封面、品牌海报和氛围图。',
+    prompt: 'cinematic chiaroscuro lighting, directional key light, layered shadows, atmospheric depth, refined color grading, dramatic product hero composition',
+    example: 'Wireless headphones on a desk with cinematic side light, layered shadows, refined color grading, product as hero.',
+  },
+  {
+    id: 'watercolor_illustration',
+    groupId: 'illustration',
+    name: '水彩插画',
+    description: '柔和手绘质感，适合礼品、文创、生活方式周边展示。',
+    prompt: 'delicate watercolor illustration style, soft paper texture, gentle pigment bleeding, hand-painted product rendering, clean premium composition',
+    example: 'Watercolor illustration of a tea gift box with soft paper texture, gentle warm palette, clean product-centered composition.',
+  },
+  {
+    id: 'flat_vector_illustration',
+    groupId: 'illustration',
+    name: '扁平矢量插画',
+    description: '干净、图形化，适合信息图、服务说明和轻量社媒视觉。',
+    prompt: 'clean flat vector illustration, simplified product shapes, crisp color blocks, minimal shadows, modern graphic design, no photorealism',
+    example: 'Flat vector illustration of a skincare bottle set, clean color blocks, simple geometric props, modern ecommerce graphic style.',
+  },
+  {
+    id: 'isometric_illustration',
+    groupId: 'illustration',
+    name: '等距商业插画',
+    description: '适合包装组合、服务流程、数码配件和工具类商品展示。',
+    prompt: 'isometric commercial illustration, clean geometric perspective, polished product shapes, controlled shadows, organized layout, modern tech-friendly style',
+    example: 'Isometric illustration of wireless earbuds, charging case and accessories, clean geometric perspective, organized layout.',
+  },
+  {
+    id: 'manga_line_art',
+    groupId: 'line_art',
+    name: '漫画线稿',
+    description: '黑白线条、清晰轮廓，适合做漫剧风格商品、贴纸、包装插图草案。',
+    prompt: 'clean black and white manga line art, crisp contour lines, controlled hatching, no grayscale fill, product silhouette clearly readable',
+    example: 'Manga line art of a perfume bottle, crisp contour lines, clean hatching, centered product silhouette, white background.',
+  },
+  {
+    id: 'product_concept_line_drawing',
+    groupId: 'line_art',
+    name: '产品结构线稿',
+    description: '偏设计稿/结构稿，可用于说明产品外形、包装结构和卖点草图。',
+    prompt: 'precise product concept line drawing, clean technical sketch, accurate proportions, thin consistent strokes, minimal annotation space, white background',
+    example: 'Technical line drawing of a foldable gift box package, accurate proportions, clean thin strokes, white background.',
+  },
+];
+
+const VISUAL_STYLE_BY_ID = new Map(PRODUCT_VISUAL_STYLE_PRESETS.map(preset => [preset.id, preset]));
+
+export function getProductVisualStylePreset(presetId) {
+  return VISUAL_STYLE_BY_ID.get(presetId) || PRODUCT_VISUAL_STYLE_PRESETS[0];
+}
+
+export function getProductVisualStylePresetGroup(groupId) {
+  return PRODUCT_VISUAL_STYLE_PRESET_GROUPS.find(group => group.id === groupId) || PRODUCT_VISUAL_STYLE_PRESET_GROUPS[0];
+}

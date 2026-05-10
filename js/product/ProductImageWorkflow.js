@@ -11,6 +11,10 @@ import {
   PRODUCT_PROMPT_TEMPLATES,
   getProductPromptTemplate,
 } from './ProductPromptTemplates.js';
+import {
+  DEFAULT_PRODUCT_VISUAL_STYLE_ID,
+  getProductVisualStylePreset,
+} from './ProductVisualStylePresets.js';
 
 export const PRODUCT_IMAGE_STYLES = [
   {
@@ -188,6 +192,7 @@ export function createDefaultProductShowcase() {
     servicePosterTheme: 'clean_studio',
     portfolioPresetId: 'starter_service_pack',
     promptTemplateId: PRODUCT_PROMPT_TEMPLATES[0].id,
+    visualStylePresetId: DEFAULT_PRODUCT_VISUAL_STYLE_ID,
     imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
     imageModelCustom: '',
     showcaseExampleId: '',
@@ -225,6 +230,7 @@ export function ensureProductShowcase(project) {
     'servicePosterTheme',
     'portfolioPresetId',
     'promptTemplateId',
+    'visualStylePresetId',
     'imageModel',
     'imageModelCustom',
     'showcaseExampleId',
@@ -260,6 +266,7 @@ export function applyProductDemoBrief(showcase) {
     servicePosterTheme: 'clean_studio',
     portfolioPresetId: 'starter_service_pack',
     promptTemplateId: 'white_main_clean',
+    visualStylePresetId: showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID,
     imageModel: existingImageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
     imageModelCustom: existingCustomModel,
     showcaseExampleId: 'skincare_repair_serum',
@@ -271,6 +278,7 @@ export function applyProductDemoBrief(showcase) {
 export function buildProductImagePrompt(showcase = {}, shot = {}) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
+  const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId || showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID);
   const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
   const platformGuide = getProductPlatformGuide(showcase.platformId);
   const points = splitList(showcase.sellingPoints);
@@ -286,6 +294,7 @@ export function buildProductImagePrompt(showcase = {}, shot = {}) {
     toText(showcase.colorPalette) ? `Color palette: ${showcase.colorPalette}` : '',
     `Shot: ${shotType.promptTemplate}`,
     `Style: ${style.tone}`,
+    `Visual style preset: ${visualStyle.name} — ${visualStyle.prompt}`,
     toText(shot.templatePrompt) ? `Template prompt: ${shot.templatePrompt}` : '',
     ...buildProductPromptKnowledgeBlocks(showcase, { ...shot, typeId: shotType.id }),
     toText(shot.extraPrompt) ? shot.extraPrompt : '',
@@ -313,6 +322,7 @@ export function createProductShot(showcase = {}, typeId, overrides = {}) {
     extraPrompt: overrides.extraPrompt || '',
     promptTemplateId: overrides.promptTemplateId || '',
     templatePrompt: overrides.templatePrompt || '',
+    visualStylePresetId: overrides.visualStylePresetId || showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID,
     categoryTemplateId,
     platformId,
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -354,6 +364,7 @@ export function createProductShotFromPromptTemplate(showcase = {}, templateId, o
     extraPrompt: overrides.extraPrompt || '',
     promptTemplateId: template.id,
     templatePrompt: template.prompt,
+    visualStylePresetId: overrides.visualStylePresetId || showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID,
   });
 }
 
@@ -388,6 +399,7 @@ export function refreshProductShotPrompts(showcase = {}) {
     shot.neg = buildProductNegativePrompt(showcase, shot);
     shot.categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
     shot.platformId = getProductPlatformGuide(showcase.platformId).id;
+    shot.visualStylePresetId = showcase.visualStylePresetId || shot.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID;
     shot.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
     shot.updatedAt = Date.now();
   }
@@ -413,6 +425,7 @@ export function createProductImageTasks(project, options = {}) {
     shot.neg = buildProductNegativePrompt(showcase, shot);
     shot.categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
     shot.platformId = getProductPlatformGuide(showcase.platformId).id;
+    shot.visualStylePresetId = showcase.visualStylePresetId || shot.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID;
     shot.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
     shot.status = 'pending';
     shot.updatedAt = Date.now();
@@ -434,6 +447,7 @@ export function createProductImageTasks(project, options = {}) {
       ...(shot.meta || {}),
       categoryTemplateId: getResolvedProductCategoryTemplate(showcase).id,
       platformId: getProductPlatformGuide(showcase.platformId).id,
+      visualStylePresetId: shot.visualStylePresetId || showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID,
       promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
       promptTemplateId: shot.promptTemplateId || '',
     },

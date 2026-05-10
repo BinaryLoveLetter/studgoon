@@ -17,6 +17,7 @@ import {
 } from '../js/product/ProductImageWorkflow.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
 import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
+import { DEFAULT_PRODUCT_VISUAL_STYLE_ID } from '../js/product/ProductVisualStylePresets.js';
 import {
   PRODUCT_SHOWCASE_EXAMPLES,
   applyProductShowcaseExample,
@@ -42,6 +43,7 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.imageModel).toBe(DEFAULT_PRODUCT_IMAGE_MODEL);
     expect(showcase.imageModelCustom).toBe('');
     expect(showcase.promptTemplateId).toBe(PRODUCT_PROMPT_TEMPLATES[0].id);
+    expect(showcase.visualStylePresetId).toBe(DEFAULT_PRODUCT_VISUAL_STYLE_ID);
   });
 
   it('builds commercial product prompts from the brief and shot plan', () => {
@@ -54,6 +56,8 @@ describe('ProductImageWorkflow', () => {
     expect(prompt).toContain('Category template: 护肤品 / 美妆');
     expect(prompt).toContain('Target platform: 小红书');
     expect(prompt).toContain('frosted glass');
+    expect(prompt).toContain('Visual style preset:');
+    expect(prompt).toContain('realistic commercial product photography');
     expect(prompt).toContain('Xiaohongshu lifestyle cover aesthetic');
     expect(prompt).toContain('professional commercial product photography');
     expect(prompt).not.toMatch(/短剧|角色|分镜/);
@@ -104,13 +108,30 @@ describe('ProductImageWorkflow', () => {
 
   it('creates product shots directly from reusable prompt templates', () => {
     const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    showcase.visualStylePresetId = 'manga_line_art';
     const shot = createProductShotFromPromptTemplate(showcase, 'douyin_hook_cover');
 
     expect(shot.title).toBe('抖音视觉钩子');
+    expect(shot.visualStylePresetId).toBe('manga_line_art');
     expect(shot.promptTemplateId).toBe('douyin_hook_cover');
     expect(shot.templatePrompt).toContain('bold short-video product cover visual');
+    expect(shot.prompt).toContain('clean black and white manga line art');
     expect(shot.prompt).toContain('Template prompt');
     expect(shot.size).toBe('1024x1024');
+  });
+
+  it('applies selectable visual style presets to prompts and task metadata', () => {
+    const project = makeProject();
+    const showcase = applyProductDemoBrief(ensureProductShowcase(project));
+    showcase.visualStylePresetId = 'product_concept_line_drawing';
+    showcase.shots = [createProductShot(showcase, 'hero_white')];
+
+    expect(showcase.shots[0].prompt).toContain('precise product concept line drawing');
+
+    const tasks = createProductImageTasks(project);
+
+    expect(tasks[0].prompt).toContain('precise product concept line drawing');
+    expect(tasks[0].meta.visualStylePresetId).toBe('product_concept_line_drawing');
   });
 
   it('refreshes shot prompts when the product brief changes', () => {
@@ -211,6 +232,7 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.categoryTemplateId).toBe('electronics');
     expect(showcase.platformId).toBe('jd');
     expect(showcase.promptTemplateId).toBe('marketplace_bundle');
+    expect(showcase.visualStylePresetId).toBe('studio_packshot_high_key');
     expect(showcase.serviceTitle).toContain('数码商品图');
     expect(showcase.shots).toHaveLength(6);
     expect(showcase.shots[0].prompt).toContain('降噪蓝牙耳机');

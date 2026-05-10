@@ -311,6 +311,7 @@ function saveProductBriefFromForm() {
   showcase.platformId = document.getElementById('productPlatformSelect')?.value || showcase.platformId || 'portfolio';
   showcase.portfolioPresetId = document.getElementById('productPortfolioPresetSelect')?.value || showcase.portfolioPresetId || 'starter_service_pack';
   showcase.promptTemplateId = document.getElementById('productPromptTemplateSelect')?.value || showcase.promptTemplateId || 'white_main_clean';
+  showcase.visualStylePresetId = document.getElementById('productVisualStylePresetSelect')?.value || showcase.visualStylePresetId || 'commercial_photo_clean';
   showcase.imageModel = document.getElementById('productImageModelSelect')?.value || showcase.imageModel || 'gpt_image_2';
   showcase.imageModelCustom = document.getElementById('productImageModelCustomInput')?.value?.trim() || '';
   if (showcase.imageModelCustom) {
@@ -413,7 +414,8 @@ function handleProductAddShot() {
   const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
   const typeId = document.getElementById('productShotTypeSelect')?.value || '';
   const styleId = document.getElementById('productShotStyleSelect')?.value || '';
-  const shot = createProductShot(showcase, typeId, { styleId });
+  const visualStylePresetId = document.getElementById('productShotVisualStylePresetSelect')?.value || showcase.visualStylePresetId || 'commercial_photo_clean';
+  const shot = createProductShot(showcase, typeId, { styleId, visualStylePresetId });
   showcase.shots.push(shot);
   showcase.selectedShotId = shot.id;
   showcase.updatedAt = Date.now();
@@ -811,6 +813,16 @@ function handleAppDelegatedChange(e) {
     if (!project) return;
     const showcase = ensureProductShowcase(project);
     showcase.promptTemplateId = e.target.value || showcase.promptTemplateId || 'white_main_clean';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
+  }
+  if (e.target?.id === 'productVisualStylePresetSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.visualStylePresetId = e.target.value || showcase.visualStylePresetId || 'commercial_photo_clean';
+    refreshProductShotPrompts(showcase);
     showcase.updatedAt = Date.now();
     forcePersist();
     render();

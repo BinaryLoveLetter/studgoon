@@ -18,12 +18,15 @@ function readProductContract(page) {
       imageModel: project?.productShowcase?.imageModel || '',
       imageModelCustom: project?.productShowcase?.imageModelCustom || '',
       promptTemplateId: project?.productShowcase?.promptTemplateId || '',
+      visualStylePresetId: project?.productShowcase?.visualStylePresetId || '',
       showcaseExampleId: project?.productShowcase?.showcaseExampleId || '',
       shots: shots.length,
+      visualStyleShots: shots.filter(shot => shot.visualStylePresetId === project?.productShowcase?.visualStylePresetId).length,
       templateShots: shots.filter(shot => shot.promptTemplateId).length,
       pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
       productTasks: productTasks.length,
       productTaskModels: [...new Set(productTasks.map(task => task.model))],
+      productTaskVisualStyles: [...new Set(productTasks.map(task => task.meta?.visualStylePresetId || ''))],
       hasProductShotIds: productTasks.every(task => !!task.productShotId),
     };
   });
@@ -65,6 +68,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
   await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
+  await expect(page.locator('#productVisualStylePresetSelect')).toBeVisible();
+  await expect(page.locator('#productVisualStylePresetSelect')).toContainText('漫画线稿');
+  await expect(page.getByText('示例：').first()).toBeVisible();
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
   await expect(page.getByRole('heading', { name: '接单案例库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
@@ -79,12 +85,16 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('electronics');
   await expect(page.locator('#productPlatformSelect')).toHaveValue('jd');
   await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('marketplace_bundle');
+  await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('studio_packshot_high_key');
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 数码商品图批量定制');
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
   await expect(page.getByText('服务说明图')).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
   await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
+  await page.locator('#productVisualStylePresetSelect').selectOption('manga_line_art');
+  await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('manga_line_art');
+  await expect(page.getByText(/Manga line art of a perfume bottle/)).toBeVisible();
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 商品图定制出图');
   await expect(page.getByText('AI 商品图定制出图').first()).toBeVisible();
   await page.locator('#productServicePosterThemeSelect').selectOption('premium_gold');
@@ -113,11 +123,14 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     imageModel: 'rhart_pro_t2i',
     imageModelCustom: '',
     promptTemplateId: 'douyin_hook_cover',
+    visualStylePresetId: 'manga_line_art',
     showcaseExampleId: 'skincare_repair_serum',
     shots: 7,
+    visualStyleShots: 7,
     templateShots: 1,
     productTasks: 7,
     productTaskModels: ['rhart_pro_t2i'],
+    productTaskVisualStyles: ['manga_line_art'],
     hasProductShotIds: true,
   });
 });

@@ -13,6 +13,11 @@ import {
   getProductPromptTemplate,
 } from '../product/ProductPromptTemplates.js';
 import {
+  PRODUCT_VISUAL_STYLE_PRESET_GROUPS,
+  PRODUCT_VISUAL_STYLE_PRESETS,
+  getProductVisualStylePreset,
+} from '../product/ProductVisualStylePresets.js';
+import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
   PRODUCT_PORTFOLIO_PRESETS,
@@ -54,6 +59,17 @@ function promptTemplateOptionList(selectedId) {
       .filter(template => template.groupId === group.id)
       .map(template =>
         `<option value="${escapeHtml(template.id)}" ${template.id === selectedId ? 'selected' : ''}>${escapeHtml(template.name)}</option>`
+      ).join('');
+    return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
+  }).join('');
+}
+
+function visualStyleOptionList(selectedId) {
+  return PRODUCT_VISUAL_STYLE_PRESET_GROUPS.map(group => {
+    const options = PRODUCT_VISUAL_STYLE_PRESETS
+      .filter(preset => preset.groupId === group.id)
+      .map(preset =>
+        `<option value="${escapeHtml(preset.id)}" ${preset.id === selectedId ? 'selected' : ''}>${escapeHtml(preset.name)}</option>`
       ).join('');
     return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
   }).join('');
@@ -319,6 +335,7 @@ function renderProductOutputManager(showcase, outputReport) {
 function renderShotCard(shot) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
+  const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId);
   const hasImage = !!shot.imageUrl;
   const quality = evaluateProductShotQuality(shot);
   const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
@@ -341,7 +358,7 @@ function renderShotCard(shot) {
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <h4 class="text-sm font-semibold text-gray-100 truncate">${escapeHtml(shot.title || shotType.title)}</h4>
-            <p class="text-[11px] text-gray-500 truncate">${escapeHtml(style.name)} · ${escapeHtml(shot.channel || shotType.channel)}</p>
+            <p class="text-[11px] text-gray-500 truncate">${escapeHtml(style.name)} · ${escapeHtml(visualStyle.name)} · ${escapeHtml(shot.channel || shotType.channel)}</p>
           </div>
         </div>
         <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
@@ -374,6 +391,7 @@ export function renderProductImageView() {
   const platformGuide = getProductPlatformGuide(showcase.platformId);
   const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
   const promptTemplate = getProductPromptTemplate(showcase.promptTemplateId);
+  const visualStylePreset = getProductVisualStylePreset(showcase.visualStylePresetId);
 
   container.innerHTML = `
     <div class="space-y-5">
@@ -424,6 +442,17 @@ export function renderProductImageView() {
               </div>
               <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
                 Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
+              </div>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">视觉风格预设</span>
+                <select id="productVisualStylePresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${visualStyleOptionList(visualStylePreset.id)}
+                </select>
+              </label>
+              <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
+                <div class="text-[11px] font-semibold text-gray-200">${escapeHtml(visualStylePreset.name)}</div>
+                <p class="mt-1 text-[11px] leading-relaxed text-gray-400">${escapeHtml(visualStylePreset.description)}</p>
+                <p class="mt-2 text-[11px] leading-relaxed text-accent/85 line-clamp-3">示例：${escapeHtml(visualStylePreset.example)}</p>
               </div>
               <label class="block">
                 <span class="text-[11px] text-gray-500">展示图套图预设</span>
@@ -570,6 +599,9 @@ export function renderProductImageView() {
                 </select>
                 <select id="productShotStyleSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
                   ${optionList(PRODUCT_IMAGE_STYLES, PRODUCT_IMAGE_STYLES[0].id)}
+                </select>
+                <select id="productShotVisualStylePresetSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
+                  ${visualStyleOptionList(visualStylePreset.id)}
                 </select>
                 <button id="btnProductAddShot" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">添加单张</button>
               </div>
