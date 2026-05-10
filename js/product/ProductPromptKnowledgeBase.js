@@ -272,7 +272,7 @@ export function buildProductNegativePrompt(showcase = {}, shot = {}) {
   const shotGuide = getProductShotPromptGuide(shot.typeId);
   const styleId = toText(shot.visualStylePresetId || showcase.visualStylePresetId);
   const isIllustration = ['watercolor_illustration', 'flat_vector_illustration', 'isometric_illustration'].includes(styleId);
-  const isLineArt = ['manga_line_art', 'product_concept_line_drawing'].includes(styleId);
+  const isLineArt = ['manga_line_art', 'product_concept_line_drawing', 'clean_instruction_line_art'].includes(styleId);
   const styleNegative = isLineArt
     ? 'photorealistic render, 3d render, color fill, gray wash, shading, painterly texture, realistic lighting, complex background'
     : isIllustration

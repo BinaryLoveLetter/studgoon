@@ -24,6 +24,7 @@ import {
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
+  buildProductPromptQualityReport,
   buildProductServicePoster,
   ensureProductShowcase,
   evaluateProductOutputs,
@@ -511,6 +512,70 @@ function renderProductOutputManager(showcase, outputReport) {
   `;
 }
 
+function renderProductPromptQualityGate(report) {
+  const level = report.score >= 88 ? 'strong' : report.score >= 76 ? 'ready' : report.score >= 60 ? 'warn' : 'bad';
+  const scoreClass = {
+    strong: 'text-emerald-400',
+    ready: 'text-sky-400',
+    warn: 'text-amber-400',
+    bad: 'text-rose-400',
+  }[level];
+  const weakReports = report.shotReports.filter(item => !item.ready).slice(0, 4);
+  return `
+    <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-100">Prompt Quality Gate</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">Batch generation now preflights product identity, visibility, material, lighting, platform fit and text safety.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnProductOptimizePrompts" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">Optimize prompts</button>
+          <button id="btnProductCopyPromptQualityReport" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">Copy audit</button>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">Prompt score</div>
+          <div class="${`text-xl font-bold ${scoreClass}`}">${report.score || 0}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">Ready shots</div>
+          <div class="text-xl font-bold text-emerald-400">${report.readyCount}/${report.total}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">Need patch</div>
+          <div class="text-xl font-bold ${report.weakCount ? 'text-amber-400' : 'text-emerald-400'}">${report.weakCount}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">Status</div>
+          <div class="text-sm font-bold ${report.ready ? 'text-emerald-400' : 'text-amber-400'}">${report.ready ? 'Ready' : 'Preflight'}</div>
+        </div>
+      </div>
+      <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
+        ${escapeHtml(report.summary)}
+      </div>
+      ${report.topIssues.length ? `
+        <div class="mt-3 flex flex-wrap gap-2">
+          ${report.topIssues.map(item => `<span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300">${escapeHtml(item.label)} × ${item.count}</span>`).join('')}
+        </div>
+      ` : ''}
+      ${weakReports.length ? `
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+          ${weakReports.map(item => `
+            <div class="rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2">
+              <div class="flex items-center justify-between gap-3">
+                <span class="truncate text-xs font-semibold text-gray-200">${escapeHtml(item.title)}</span>
+                <span class="shrink-0 text-[11px] text-amber-300">${item.score}</span>
+              </div>
+              <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml([...item.issues, ...item.warnings].slice(0, 2).join(' · ') || 'Prompt patch recommended')}</p>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderShotCard(shot) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
@@ -570,6 +635,7 @@ export function renderProductImageView() {
   const report = evaluateProductShowcase(project);
   const outputReport = evaluateProductOutputs(project);
   const clientPack = buildProductClientDeliveryPackage(project);
+  const promptQualityReport = buildProductPromptQualityReport(project);
   const apiConfig = getApiConfig();
   const apiStatus = getApiStatus();
   const shots = showcase.shots || [];
@@ -729,6 +795,8 @@ export function renderProductImageView() {
               ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
             </div>
           ` : ''}
+
+          ${renderProductPromptQualityGate(promptQualityReport)}
 
           ${renderProductOutputManager(showcase, outputReport)}
 

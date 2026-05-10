@@ -14,6 +14,7 @@ import {
   applyProductDemoBrief,
   buildProductDeliveryManifest,
   buildProductClientDeliveryPackage,
+  buildProductPromptQualityReport,
   buildDefaultProductShotPlan,
   createProductStyleComparisonShots,
   createProductShotFromPromptTemplate,
@@ -21,6 +22,7 @@ import {
   createProductShot,
   ensureProductShowcase,
   getProductOutputFileName,
+  optimizeProductShowcasePrompts,
   renderProductClientDeliveryMarkdown,
   refreshProductShotPrompts,
 } from './product/ProductImageWorkflow.js';
@@ -540,6 +542,44 @@ function handleProductGenerateAll() {
   queueProductShots(null, { regenerate: true });
 }
 
+function handleProductOptimizePrompts() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  if (!showcase.shots.length) {
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+    showcase.selectedShotId = showcase.shots[0]?.id || '';
+  }
+  const result = optimizeProductShowcasePrompts(showcase);
+  forcePersist();
+  showToast(`Prompt quality ${result.averageBefore} -> ${result.averageAfter}`);
+  render();
+}
+
+function handleProductCopyPromptQualityReport() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const report = buildProductPromptQualityReport(project);
+  const lines = [
+    `Prompt Quality Gate: ${report.score}`,
+    `Ready: ${report.readyCount}/${report.total}`,
+    `Need patch: ${report.weakCount}`,
+    '',
+    'Top issues:',
+    ...(report.topIssues.length
+      ? report.topIssues.map(item => `- ${item.label} x ${item.count}: ${item.issue}`)
+      : ['- none']),
+    '',
+    'Weak shots:',
+    ...report.shotReports
+      .filter(item => !item.ready)
+      .slice(0, 12)
+      .map(item => `- #${item.index} ${item.title}: ${item.score} (${[...item.issues, ...item.warnings].slice(0, 2).join('; ')})`),
+  ].join('\n');
+  copyText(lines).then(() => showToast('Prompt audit copied')).catch(() => showToast('澶嶅埗澶辫触', false));
+}
+
 function handleProductOneClickClientPack() {
   const project = getCurrentProject();
   if (!project) return;
@@ -950,6 +990,8 @@ const CLICK_HANDLERS = {
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductAddTemplateShot': handleProductAddTemplateShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
+  '#btnProductOptimizePrompts': handleProductOptimizePrompts,
+  '#btnProductCopyPromptQualityReport': handleProductCopyPromptQualityReport,
   '#btnProductOneClickClientPack': handleProductOneClickClientPack,
   '#btnProductUseLowCostModel': handleProductUseLowCostModel,
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,

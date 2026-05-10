@@ -7,6 +7,7 @@ import {
   buildProductClientDeliveryPackage,
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
+  buildProductPromptQualityReport,
   buildProductPortfolioSelection,
   buildProductRerunPlan,
   buildProductServicePoster,
@@ -18,16 +19,18 @@ import {
   createProductShotFromPromptTemplate,
   ensureProductShowcase,
   evaluateProductOutputs,
+  evaluateProductPromptQuality,
   evaluateProductShotQuality,
   evaluateProductShowcase,
   getProductRealSampleLibrary,
+  optimizeProductShowcasePrompts,
   renderProductClientDeliveryMarkdown,
   getProductOutputFileName,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
 import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
-import { DEFAULT_PRODUCT_VISUAL_STYLE_ID } from '../js/product/ProductVisualStylePresets.js';
+import { DEFAULT_PRODUCT_VISUAL_STYLE_ID, PRODUCT_VISUAL_STYLE_PRESETS } from '../js/product/ProductVisualStylePresets.js';
 import {
   PRODUCT_SAMPLE_PACKS,
   PRODUCT_SHOWCASE_EXAMPLES,
@@ -191,9 +194,46 @@ describe('ProductImageWorkflow', () => {
         categoryTemplateId: 'skincare',
         platformId: 'xiaohongshu',
         promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
+        promptQualityScore: expect.any(Number),
       },
     });
+    expect(tasks[0].meta.promptQualityScore).toBeGreaterThanOrEqual(80);
     expect(showcase.shots.every(shot => shot.status === 'pending')).toBe(true);
+  });
+
+  it('preflights and patches weak product prompts before batch generation', () => {
+    const project = makeProject();
+    const showcase = applyProductDemoBrief(ensureProductShowcase(project));
+    showcase.referenceImageUrl = 'data:image/png;base64,ref';
+    showcase.shots = [
+      createProductShot(showcase, 'hero_white', {
+        id: 'weak-shot',
+        prompt: 'nice bottle',
+        neg: '',
+      }),
+    ];
+
+    const before = evaluateProductPromptQuality(showcase, showcase.shots[0]);
+    const result = optimizeProductShowcasePrompts(showcase);
+    const after = evaluateProductPromptQuality(showcase, showcase.shots[0]);
+    const report = buildProductPromptQualityReport(project);
+
+    expect(before.ready).toBe(false);
+    expect(result.averageAfter).toBeGreaterThan(result.averageBefore);
+    expect(after.ready).toBe(true);
+    expect(showcase.shots[0].prompt).toContain('full product visible');
+    expect(showcase.shots[0].prompt).toContain('reference image');
+    expect(showcase.shots[0].neg).toContain('cropped product');
+    expect(report.ready).toBe(true);
+  });
+
+  it('exposes expanded product prompt templates and visual styles', () => {
+    expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'amazon_compliance_main')).toBe(true);
+    expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'jewelry_macro_detail')).toBe(true);
+    expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'food_texture_closeup')).toBe(true);
+    expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'instruction_line_detail')).toBe(true);
+    expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'hard_shadow_graphic_photo')).toBe(true);
+    expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'clean_instruction_line_art')).toBe(true);
   });
 
   it('scores the showcase as ready after enough completed outputs exist', () => {

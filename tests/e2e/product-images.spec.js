@@ -30,9 +30,13 @@ function readProductContract(page) {
       productTasks: productTasks.length,
       productTaskModels: [...new Set(productTasks.map(task => task.model))],
       productTaskVisualStyles: [...new Set(productTasks.map(task => task.meta?.visualStylePresetId || ''))],
+      productPromptScoreMin: Math.min(...productTasks.map(task => task.meta?.promptQualityScore || 0)),
+      productPromptScoreReady: Math.min(...productTasks.map(task => task.meta?.promptQualityScore || 0)) >= 80,
+      productPromptScoresReady: productTasks.every(task => (task.meta?.promptQualityScore || 0) >= 80),
       hasProductShotIds: productTasks.every(task => !!task.productShotId),
       hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
+      hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
     };
   });
 }
@@ -85,9 +89,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '真实样片库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('#btnProductOneClickClientPack')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
+  await expect(page.locator('#btnProductOptimizePrompts')).toBeVisible();
   await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
   await expect(page.locator('#productImageModelSelect')).toContainText('GPT Image 2');
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
@@ -124,6 +130,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#btnProductUseLowCostModel').click();
   await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
+  await page.locator('#btnProductOptimizePrompts').click();
   await page.locator('#productPromptTemplateSelect').selectOption('douyin_hook_cover');
   await page.locator('#btnProductAddTemplateShot').click();
 
@@ -158,8 +165,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     productTasks: 7,
     productTaskModels: ['imge-2'],
     productTaskVisualStyles: ['manga_line_art'],
+    productPromptScoreReady: true,
+    productPromptScoresReady: true,
     hasProductShotIds: true,
     hasClientPack: true,
     hasRealSampleLibrary: true,
+    hasPromptQualityGate: true,
   });
 });

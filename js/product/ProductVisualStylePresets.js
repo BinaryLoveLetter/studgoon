@@ -41,6 +41,22 @@ export const PRODUCT_VISUAL_STYLE_PRESETS = [
     example: 'Close-up of a perfume bottle cap and glass edge, macro lens, shallow depth of field, precise highlight on material texture.',
   },
   {
+    id: 'jewelry_sparkle_macro',
+    groupId: 'photography',
+    name: 'Jewelry sparkle macro',
+    description: 'Fine jewelry and accessories macro look with controlled sparkle, clean metal edges and premium scale cues.',
+    prompt: 'fine jewelry macro product photography, controlled sparkle highlights, crisp gemstone facets, polished metal edges, velvet or marble support, premium scale cues, clean luxury retouching, no fake brand engraving',
+    example: 'Macro photo of a silver ring on dark velvet, crisp gemstone facets, controlled sparkle, premium retouching.',
+  },
+  {
+    id: 'food_appetite_closeup',
+    groupId: 'photography',
+    name: 'Food appetite close-up',
+    description: 'Packaged food, coffee and drink close-up style with appetizing texture, clean packaging and believable freshness.',
+    prompt: 'appetizing food and beverage product photography, close packaging hero with edible texture cues, clean crumbs or ingredient accents, warm side light, realistic freshness, product label area kept clean, no fake nutrition text',
+    example: 'Packaged cookies beside a few clean crumbs and ingredients, warm side light, appetizing close-up, package remains hero.',
+  },
+  {
     id: 'soft_window_light',
     groupId: 'lighting',
     name: '自然窗光',
@@ -63,6 +79,14 @@ export const PRODUCT_VISUAL_STYLE_PRESETS = [
     description: '更有故事和空间层次，适合社媒封面、品牌海报和氛围图。',
     prompt: 'cinematic chiaroscuro lighting, directional key light, layered shadows, atmospheric depth, refined color grading, dramatic product hero composition, 35mm editorial advertising feel, no film still characters',
     example: 'Wireless headphones on a desk with cinematic side light, layered shadows, refined color grading, product as hero.',
+  },
+  {
+    id: 'hard_shadow_graphic_photo',
+    groupId: 'lighting',
+    name: 'Graphic hard shadow',
+    description: 'Bold sunlight or hard studio shadow for posters, social covers and high-impact marketplace visuals.',
+    prompt: 'graphic hard-shadow product photography, sharp directional light, clean geometric cast shadow, bold background color plane, high product-background separation, modern campaign composition, no text, no sticker graphics',
+    example: 'Sunscreen tube on a clean color plane with crisp hard shadow, modern social campaign composition.',
   },
   {
     id: 'watercolor_illustration',
@@ -103,6 +127,14 @@ export const PRODUCT_VISUAL_STYLE_PRESETS = [
     description: '偏设计稿/结构稿，可用于说明产品外形、包装结构和卖点草图。',
     prompt: 'precise product concept line drawing, clean technical sketch, accurate proportions, thin consistent strokes, orthographic product design feel, minimal annotation space, pure white background, no shading, no color',
     example: 'Technical line drawing of a foldable gift box package, accurate proportions, clean thin strokes, white background.',
+  },
+  {
+    id: 'clean_instruction_line_art',
+    groupId: 'line_art',
+    name: 'Instruction line art',
+    description: 'Clean manual-style line art for product structure, usage steps and detail-page explanation images.',
+    prompt: 'clean instruction manual line art, precise black outline, simple step-diagram composition, accurate product proportions, consistent stroke weight, white background, no labels, no color fill, no realistic shading',
+    example: 'Instruction-style line drawing of a refill bottle and cap structure, precise outline, clean white background.',
   },
 ];
 
