@@ -37,12 +37,21 @@ function normalizeQueueStatus(queueStatus = {}) {
   };
 }
 
-function buildMessage(ready, issues) {
-  if (ready) return '交付检查已通过，可自动合成成片';
+function resolveDeliveryMode(options = {}) {
+  return options.deliveryMode === 'video' ? 'video' : 'comic';
+}
+
+function buildMessage(ready, issues, deliveryMode) {
+  if (ready) {
+    return deliveryMode === 'video'
+      ? '交付检查已通过，可自动合成成片'
+      : '图文/漫剧交付检查已通过，可导出 PNG/PDF';
+  }
   return issues[0] || '交付检查未通过';
 }
 
 export function evaluateProductionDelivery(project, queueStatus = {}, options = {}) {
+  const deliveryMode = resolveDeliveryMode(options);
   const qualityReport = options.qualityReport || evaluateProductionQuality(project || {});
   const queue = normalizeQueueStatus(queueStatus);
   const panels = collectPanels(project);
@@ -89,12 +98,20 @@ export function evaluateProductionDelivery(project, queueStatus = {}, options = 
   }
 
   const ready = issues.length === 0;
+  const videoDelivery = project?.lastDelivery || null;
+  const comicDelivery = project?.lastComicDelivery || null;
+  const delivered = ready && (deliveryMode === 'video'
+    ? !!videoDelivery?.createdAt
+    : !!comicDelivery?.createdAt);
 
   return {
+    deliveryMode,
     ready,
     composeReady: ready,
-    delivered: ready && !!project?.lastDelivery?.createdAt,
-    message: buildMessage(ready, issues),
+    delivered,
+    videoDelivered: ready && !!videoDelivery?.createdAt,
+    comicDelivered: ready && !!comicDelivery?.createdAt,
+    message: buildMessage(ready, issues, deliveryMode),
     issues,
     warnings,
     qualityReport,
@@ -105,6 +122,8 @@ export function evaluateProductionDelivery(project, queueStatus = {}, options = 
       subtitlePanels: subtitlePanels.length,
       durationPanels: durationPanels.length,
     },
-    lastDelivery: project?.lastDelivery || null,
+    lastDelivery: deliveryMode === 'video' ? videoDelivery : comicDelivery,
+    lastVideoDelivery: videoDelivery,
+    lastComicDelivery: comicDelivery,
   };
 }

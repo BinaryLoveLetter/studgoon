@@ -137,6 +137,7 @@ export function ProductionControlPanel({
     qualityReport: quality,
   }), [project, quality, liveQueueStatus, refreshKey]);
   const comicDelivery = useMemo(() => evaluateProductionComicDelivery(project), [project, refreshKey]);
+  const outputReady = deliveryCheck.ready && comicDelivery.delivered;
   const isRunning = !!runState?.running || !!liveQueueStatus?.isRunning;
   const consoleStateLabel = isRunning
     ? '运行中'
@@ -144,8 +145,8 @@ export function ProductionControlPanel({
       ? '需质检'
       : assetsStage?.status !== 'pass'
         ? '待素材'
-        : deliveryCheck.delivered && deliveryCheck.ready
-          ? '已交付'
+        : outputReady
+          ? '图文已交付'
           : compositionStage?.status !== 'pass'
           ? '待合成'
           : deliveryCheck.ready
@@ -192,11 +193,11 @@ export function ProductionControlPanel({
         : 0,
     },
     {
-      label: '成片交付',
-      detail: deliveryCheck.delivered && deliveryCheck.ready
-        ? `已导出 ${deliveryCheck.lastDelivery?.fileName || '成片'}`
+      label: '图文交付',
+      detail: outputReady
+        ? `漫剧已生成 ${comicDelivery.metrics.pages} 页，可导出 PNG/PDF`
         : deliveryCheck.message,
-      status: deliveryCheck.ready ? (deliveryCheck.delivered ? 'pass' : 'warn') : 'block',
+      status: deliveryCheck.ready ? (outputReady ? 'pass' : 'warn') : 'block',
       score: deliveryCheck.metrics.panels > 0
         ? Math.round((deliveryCheck.metrics.renderedPanels / deliveryCheck.metrics.panels) * 100)
         : 0,
@@ -217,7 +218,9 @@ export function ProductionControlPanel({
             <p class="text-xs text-gray-500 leading-relaxed">
               ${runState?.step || (nextStage
                 ? `下一步：处理 ${STAGE_LABELS[nextStage.key] || nextStage.key}，${nextStage.issues?.[0] || '等待复评'}`
-                : '前置质量已通过，可进入素材生成、合成和导出。')}
+                : outputReady
+                  ? '图文/漫剧交付已完成；视频合成可在配置视频能力后作为增强项继续处理。'
+                  : '前置质量已通过，可进入素材生成、漫剧排版和图文导出。')}
             </p>
           </div>
 
@@ -237,7 +240,7 @@ export function ProductionControlPanel({
             ` : null}
             ${onOpenCompose ? html`
               <button type="button" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition" onClick=${onOpenCompose}>
-                打开合成
+                视频合成
               </button>
             ` : null}
             ${onRefresh ? html`

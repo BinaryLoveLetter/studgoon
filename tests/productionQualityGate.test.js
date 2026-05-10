@@ -262,10 +262,67 @@ describe('ProductionQualityGate', () => {
     });
 
     expect(delivery.ready).toBe(true);
+    expect(delivery.deliveryMode).toBe('comic');
+    expect(delivery.delivered).toBe(false);
     expect(delivery.metrics.panels).toBe(3);
     expect(delivery.metrics.renderedPanels).toBe(3);
     expect(delivery.metrics.subtitlePanels).toBe(3);
     expect(delivery.metrics.durationPanels).toBe(3);
+  });
+
+  it('treats completed comic delivery as shipped without video output', () => {
+    const project = makeReadyProject();
+    project.lastComicDelivery = {
+      createdAt: Date.now(),
+      pages: 1,
+      panels: 3,
+      renderedPanels: 3,
+      textPanels: 3,
+      status: 'completed',
+    };
+
+    const delivery = evaluateProductionDelivery(project, {
+      total: 0,
+      pending: 0,
+      running: 0,
+      completed: 0,
+      failed: 0,
+    });
+
+    expect(delivery.ready).toBe(true);
+    expect(delivery.deliveryMode).toBe('comic');
+    expect(delivery.delivered).toBe(true);
+    expect(delivery.comicDelivered).toBe(true);
+    expect(delivery.videoDelivered).toBe(false);
+    expect(delivery.message).toContain('PNG/PDF');
+  });
+
+  it('keeps video delivery gated by final video metadata when requested', () => {
+    const project = makeReadyProject();
+    project.lastComicDelivery = {
+      createdAt: Date.now(),
+      pages: 1,
+      panels: 3,
+      renderedPanels: 3,
+      textPanels: 3,
+      status: 'completed',
+    };
+
+    const delivery = evaluateProductionDelivery(project, {
+      total: 0,
+      pending: 0,
+      running: 0,
+      completed: 0,
+      failed: 0,
+    }, {
+      deliveryMode: 'video',
+    });
+
+    expect(delivery.ready).toBe(true);
+    expect(delivery.deliveryMode).toBe('video');
+    expect(delivery.delivered).toBe(false);
+    expect(delivery.comicDelivered).toBe(true);
+    expect(delivery.videoDelivered).toBe(false);
   });
 
   it('blocks delivery when the queue is still running or media is missing', () => {

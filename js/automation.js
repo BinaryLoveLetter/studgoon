@@ -13,6 +13,12 @@ const AUTO_RETRY_DELAY = 2000;
 
 const PRIORITY = { CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
 
+function resolveDeliveryMode(options = {}) {
+  if (options.deliveryMode === 'video') return 'video';
+  if (options.deliveryMode === 'comic') return 'comic';
+  return options.autoCompose === true ? 'video' : 'comic';
+}
+
 class TaskQueue {
   constructor() {
     this.tasks = [];
@@ -772,10 +778,12 @@ export async function runProductionDelivery(onProgress, options = {}) {
   const project = getCurrentProject();
   if (!project) { onProgress?.('error', '请先选择项目', 0); return null; }
 
+  const deliveryMode = resolveDeliveryMode(options);
   const finalQueueStatus = options.queueStatus || getTaskQueue().getStatus();
   const finalQuality = options.qualityReport || evaluateProductionQuality(project);
   const deliveryCheck = options.deliveryCheck || evaluateProductionDelivery(project, finalQueueStatus, {
     qualityReport: finalQuality,
+    deliveryMode,
     requirePanelMedia: options.requirePanelMedia,
     requireSubtitles: options.requireSubtitles,
     requireDurations: options.requireDurations,
@@ -786,6 +794,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       ready: false,
       delivered: false,
       composeReady: false,
+      deliveryMode,
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
@@ -800,16 +809,33 @@ export async function runProductionDelivery(onProgress, options = {}) {
   });
   saveData(getData());
 
+  if (deliveryMode === 'comic') {
+    return {
+      ready: true,
+      delivered: !!comicDelivery.delivered,
+      composeReady: true,
+      deliveryMode,
+      finalQueueStatus,
+      finalQuality,
+      deliveryCheck,
+      comicDelivery,
+      message: comicDelivery.message || '图文/漫剧交付已完成，可导出 PNG/PDF',
+      outputReady: true,
+    };
+  }
+
   if (options.autoCompose === false) {
     return {
       ready: true,
       delivered: false,
       composeReady: true,
+      deliveryMode,
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
       comicDelivery,
-      message: '交付检查已通过，漫剧页已自动排版，可进入合成',
+      message: '视频交付检查已通过，漫剧页已自动排版，可进入合成',
+      outputReady: true,
     };
   }
 
@@ -819,6 +845,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       ready: true,
       delivered: true,
       composeReady: true,
+      deliveryMode,
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
@@ -836,6 +863,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       ready: false,
       delivered: false,
       composeReady: true,
+      deliveryMode,
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
@@ -866,9 +894,11 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
       finalQuality,
       deliveryCheck: deliveryResult?.deliveryCheck || null,
       comicDelivery: deliveryResult?.comicDelivery || null,
+      deliveryMode: deliveryResult?.deliveryMode || 'comic',
       deliveryMeta: deliveryResult?.deliveryMeta || null,
       deliveryError: deliveryResult?.deliveryError || '',
       videoBlob: deliveryResult?.videoBlob || null,
+      outputReady: !!deliveryResult?.outputReady,
       delivered: !!deliveryResult?.delivered,
       composeReady: !!deliveryResult?.composeReady && !startResult.blocked,
       ready: !!deliveryResult?.ready && !startResult.blocked,
@@ -918,9 +948,11 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
     finalQuality,
     deliveryCheck: deliveryResult?.deliveryCheck || null,
     comicDelivery: deliveryResult?.comicDelivery || null,
+    deliveryMode: deliveryResult?.deliveryMode || 'comic',
     deliveryMeta: deliveryResult?.deliveryMeta || null,
     deliveryError: deliveryResult?.deliveryError || '',
     videoBlob: deliveryResult?.videoBlob || null,
+    outputReady: !!deliveryResult?.outputReady,
     delivered,
     composeReady,
     ready: !!deliveryResult?.ready,

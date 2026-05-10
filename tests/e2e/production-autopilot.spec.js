@@ -26,6 +26,7 @@ function readAutopilotContract(page) {
       panelMediaCount,
       comicPages: project?.comicPages?.length || 0,
       representedComicPanels: representedComicPanels.size,
+      deliveryMode: globalState.lastResult?.deliveryMode || '',
       composeReady: !!globalState.lastResult?.composeReady,
       delivered: !!globalState.lastResult?.delivered,
       ready: !!globalState.lastResult?.ready,
@@ -62,7 +63,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('production autopilot reaches a compose-ready delivery contract in mock mode', async ({ page }) => {
+test('production autopilot reaches a comic delivery contract without video api', async ({ page }) => {
   test.setTimeout(90_000);
 
   await page.goto('/');
@@ -85,8 +86,9 @@ test('production autopilot reaches a compose-ready delivery contract in mock mod
     intervals: [1_000],
   }).toMatchObject({
     autoRunning: false,
+    deliveryMode: 'comic',
     composeReady: true,
-    delivered: false,
+    delivered: true,
     ready: true,
     queueComplete: true,
     queueFailed: 0,
@@ -107,5 +109,5 @@ test('production autopilot reaches a compose-ready delivery contract in mock mod
   expect(contract.representedComicPanels).toBe(contract.panels);
 
   await expect(page.getByRole('heading', { name: /制片控制台/ })).toBeVisible();
-  await expect(page.getByText('可导出').first()).toBeVisible();
+  await expect(page.getByText('图文已交付').first()).toBeVisible();
 });
