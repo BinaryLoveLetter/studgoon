@@ -1,5 +1,15 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：imge-2 商品图基准评测脚本与真实样图复核
+
+- 新增 `scripts/runProductImageBenchmark.mjs`，用于复用 RunningHub 官方低价版 `imge-2` 做商品图基准评测；API Key 只从运行时环境变量读取，支持 `RUNNINGHUB_API_KEY`、`STUDGOON_IMAGE_RUNNINGHUB_API_KEY`、`IMAGE_RUNNINGHUB_API_KEY`，不写入代码、文档或报告。
+- 基准覆盖 10 个接单展示场景：护肤白底主图、硬光社媒海报、香水高级海报、食品包装质感、珠宝微距、数码白底主图、家居窗光、服饰套装、说明线稿、服务流程线稿。
+- 已使用真实 RunningHub `imge-2` 完成一轮 10 案例评测：9/10 返回成图，所有成功案例 Prompt 质检分 100；生成样图和报告保存在已 git 忽略的 `test-results/product-benchmark-imge-2/20260510-204209/`。
+- 人工复核结果：护肤、香水、食品、珠宝、数码、家居、服饰样图主体完整且无明显乱码文字；食品包装保持空白标签，适合继续作为商品图接单展示样例；说明线稿无文字污染，但更适合作为参考草图，正式说明图仍建议人工筛选或单独重跑。
+- `flat_vector_service` 案例本轮 API 轮询超时，已在脚本中标注为需要单独重跑；脚本新增 `--only`、`--poll-count` 和 `--dry-run`，后续可先无成本检查 Prompt，再针对超时案例单独复测。
+- 新增 `tests/productImageBenchmarkScript.test.js`，验证 benchmark dry-run 在无 API Key 环境下也能生成 `report.json`、`report.md`、`contact-sheet.html`，并确认报告不包含敏感 Key 字段。
+- 验证：`node --check scripts/runProductImageBenchmark.mjs`、`node scripts/runProductImageBenchmark.mjs --dry-run --limit=10`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build` 均通过；提交前真实 Key 字符串扫描无命中。
+
 ## ✅ 2026-05-11：图片 Prompt 质量门与商品图模板增强
 
 - 商品图工作台新增 Prompt Quality Gate：批量出图前自动检查主体一致性、主体完整可见、材质细节、构图、光影、商业用途、文字安全、平台适配和参考图一致性。
