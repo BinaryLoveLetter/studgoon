@@ -75,8 +75,8 @@ function getProductImageModelOptions(showcase, apiConfig) {
   const items = [
     {
       id: DEFAULT_PRODUCT_IMAGE_MODEL,
-      name: `${DEFAULT_PRODUCT_IMAGE_MODEL}（推荐默认）`,
-      desc: '商品图模板默认模型',
+      name: 'GPT Image 2（推荐默认）',
+      desc: '商品图质感和提示词理解更稳',
       group: '推荐',
     },
     ...providerModels.map(model => ({

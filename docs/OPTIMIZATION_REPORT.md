@@ -1,5 +1,11 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-10：GPT Image 2 商品图模型接入
+
+- 商品图默认推荐模型从旧的 `imge-2` 占位切换为真实 RunningHub 可请求的 `gpt_image_2`，下拉中显示为“GPT Image 2（推荐默认）”。
+- RunningHub 模型列表新增 GPT Image 2 官方文生图/图生图，以及低价文生图/图生图 4 个选项；旧 `imge-2` 保留为兼容别名，避免历史项目模型回退。
+- RunningHub v2 请求映射新增 `/openapi/v2/image2/text-to-image`、`/image-to-image` 及低价版本，商品图批量生成可直接走 GPT Image 2。
+
 ## ✅ 2026-05-10：RunningHub 真实出图连通验证
 
 - 使用用户临时提供的 RunningHub Key 做本地 live 冒烟验证：官方账户状态接口返回成功，`rhart-image-n-pro-official/text-to-image` 小样本任务提交成功、轮询到 `SUCCESS`，并返回 1 张图片 URL。

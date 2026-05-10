@@ -1,4 +1,4 @@
-export const DEFAULT_PRODUCT_IMAGE_MODEL = 'imge-2';
+export const DEFAULT_PRODUCT_IMAGE_MODEL = 'gpt_image_2';
 
 export const PRODUCT_PROMPT_TEMPLATE_GROUPS = [
   { id: 'ecommerce', name: '电商主图' },

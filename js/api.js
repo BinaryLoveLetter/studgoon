@@ -902,6 +902,9 @@ async function submitRunningHubTask(prompt, options = {}) {
 
   if (modelInfo && modelInfo.type === 'text-to-image') {
     const endpointMap = {
+      'imge-2': '/openapi/v2/image2/text-to-image',
+      gpt_image_2: '/openapi/v2/image2/text-to-image',
+      gpt_image_2_low: '/openapi/v2/image2/text-to-image-low-cost',
       youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
       rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
       rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
@@ -930,6 +933,8 @@ async function submitRunningHubTask(prompt, options = {}) {
 
   if (modelInfo && modelInfo.type === 'image-to-image') {
     const endpointMap = {
+      gpt_image_2_i2i: '/openapi/v2/image2/image-to-image',
+      gpt_image_2_low_i2i: '/openapi/v2/image2/image-to-image-low-cost',
       rhart_v1_i2i: '/openapi/v2/rhart-image-v1-official/image-to-image',
       rhart_v2_flash: '/openapi/v2/rhart-image-n-g31-flash/image-to-image',
       rhart_pro_edit: '/openapi/v2/rhart-image-n-pro-official/edit',

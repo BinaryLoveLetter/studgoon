@@ -68,7 +68,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
   await expect(page.getByRole('heading', { name: '接单案例库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
-  await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
+  await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
+  await expect(page.locator('#productImageModelSelect')).toContainText('GPT Image 2');
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
   await page.locator('#productImageModelSelect').selectOption('rhart_pro_t2i');
   await expect(page.locator('#productImageModelSelect')).toHaveValue('rhart_pro_t2i');
