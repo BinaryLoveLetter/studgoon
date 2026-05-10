@@ -49,10 +49,12 @@ Phase 6: 性能与体验优化 (持续) ─────────────�
 修复当前代码中的问题，为后续升级打好基础
 
 ### 任务清单
-- [ ] **P0-1**: 清理 automation.js 中重复的 `_createTaskObject` 逻辑（add/addBatch 中 ~20 行重复代码提取为工厂方法）
-- [ ] **P0-2**: 将 TaskQueue 从 localStorage 迁移到 IndexedDB（当前 localStorage 存任务列表，大量任务时会超限）
-- [ ] **P0-3**: 为 TaskQueue 添加事件发射器模式（替代当前的 onChange 回调），支持 `queue.on('progress', fn)` / `queue.on('complete', fn)` / `queue.on('error', fn)`
-- [ ] **P0-4**: 统一错误处理机制（创建 `ErrorHandler` 类，统一处理 LLM/API/存储错误，支持错误分类和用户友好提示）
+- [ ] **P0-1**: 清理 automation.js 中重复的 `_createTaskObject` 逻辑（状态：`js/utils/taskFactory.js` 已存在，但 `TaskQueue` 当前仍保留本地 `_createTask`，后续若重构队列再统一）
+- [ ] **P0-2**: 将 TaskQueue 从 localStorage 迁移到 IndexedDB（状态：项目数据层已接入 IndexedDB，任务队列 `studgoon_task_queue` 仍在 localStorage；非当前商品图阶段重点）
+- [ ] **P0-3**: 为 TaskQueue 添加事件发射器模式（状态：`js/utils/eventEmitter.js` 已存在并用于 Agent/V3，引擎 `TaskQueue` 当前仍以 `onChange` 对外广播）
+- [x] **P0-4**: 统一错误处理机制（`js/utils/errorHandler.js` 已存在，`js/app.js` 启动时已调用 `setupGlobalErrorHandler`）
+
+> 2026-05-11 状态校准：本节是早期 V2 架构路线图的 Phase 0，不等同于 `OPTIMIZATION_REPORT.md` 中已经完成的“P0 五项最终验收门”。当前开发重心已切到商品图接单工作流；旧队列迁移类任务保留为后续架构债，不再当作本阶段遗漏任务。
 
 ### 交付物
 - `js/utils/taskFactory.js` - 任务对象工厂
@@ -288,9 +290,11 @@ js/pipeline/
 │   ├── ScriptStage.js    # 剧本生成阶段
 │   ├── StoryboardStage.js # 分镜生成阶段
 │   ├── ImageStage.js     # 图片生成阶段
-│   └── VideoStage.js     # 视频合成阶段
+│   └── VideoStage.js     # 视频合成阶段（暂停：等待视频 API / 渲染能力）
 └── PipelineContext.js    # 共享上下文（状态管理）
 ```
+
+> 2026-05-11 视频边界：用户当前明确要求“视频先放一放”，所以自动制片以图文/漫剧交付和商品图工作流为优先。`VideoStage`、`POST /api/video/compose`、云端渲染和视频 API 接入保留为后续增强，不作为当前遗漏任务验收。
 
 ### 核心代码骨架
 ```javascript
@@ -381,7 +385,7 @@ export function createFullAutoPipeline(options) {
     new ScriptStage(),        // Step 3: 剧本生成（WriterAgent）
     new StoryboardStage(),    // Step 4: 分镜拆解（StoryboardAgent）
     new ImageStage(),         // Step 5: 图片生成（TaskQueue 批量）
-    new VideoStage(),         // Step 6: 视频合成（FFmpeg/Compose）
+    // new VideoStage(),      // Step 6: 视频合成，等待视频 API 后再启用
   ], options);
 }
 

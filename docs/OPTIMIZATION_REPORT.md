@@ -6,6 +6,8 @@
 - 新增 `js/product/ProductDelivery.js`，独立承接服务说明图模板、作品集筛选、服务报价、交付清单和客户 Markdown；`ProductImageWorkflow.js` 保留旧 API re-export，兼容 app、测试和历史调用。
 - 商品图工作台“成品管理”新增“批量出图指挥”区块，自动聚合缺图、风险图、可交付图和当前模型模式，并提供“生成缺图 / 重跑风险图 / 复制重跑清单”操作。
 - 新增 `tests/productQuality.test.js` 和 `tests/productDelivery.test.js`，商品图 E2E 同步验证批量指挥区块；验证：`node --check` 覆盖 app、渲染和商品图模块，`npm.cmd test -- tests/productQuality.test.js tests/productDelivery.test.js tests/productImageWorkflow.test.js tests/productPromptEngine.test.js` 通过 32 个测试，`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 通过。
+- 针对上一轮服务说明图/线稿复测项，当前本地环境未配置 `RUNNINGHUB_API_KEY`、`STUDGOON_IMAGE_RUNNINGHUB_API_KEY` 或 `IMAGE_RUNNINGHUB_API_KEY`，因此先执行 dry-run：`node scripts/runProductImageBenchmark.mjs --dry-run --only=instruction_line_detail,flat_vector_service --out=test-results/product-benchmark-imge-2-line-service-dryrun`；两例 Prompt 质检均为 100，报告保存在已 git 忽略的 `test-results/product-benchmark-imge-2-line-service-dryrun/20260510-233939/`，live 出图可在运行时 Key 就绪后直接重跑同一命令并去掉 `--dry-run`。
+- 同步整理 `docs/V2_UPGRADE_PLAN.md`：把早期 Phase 0 与已完成的“P0 五项最终验收门”区分开，标明队列迁移/事件化是后续架构债；视频链路继续按用户要求暂停，`VideoStage` 和云端视频合成等待视频 API 后再启用，不计入当前商品图阶段遗漏。
 
 ## ✅ 2026-05-11：商品图工作台三栏布局
 
