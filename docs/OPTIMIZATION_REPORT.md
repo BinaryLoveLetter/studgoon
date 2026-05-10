@@ -1,10 +1,22 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：图片模型历史记录修复与 GPT Image 2 实测
+
+- 暂停推进视频计划，集中修正图片模型历史记录：README、优化报告、前端生图配置和设置提示统一把商品图默认推荐指向 `gpt_image_2`，旧 `imge-2` 仅保留为历史项目兼容别名。
+- 修正 RunningHub GPT Image 2 官方端点：稳定版文生图/图生图走 `/openapi/v2/rhart-image-g-2-official/...`，低价版走 `/openapi/v2/rhart-image-g-2/...`；稳定版默认补齐必填 `quality: "medium"`。
+- 前端直连和后端图像代理都改为 RunningHub v2 官方图像端点；后端状态查询同步改为 `/openapi/v2/query`，避免启用后端代理后又回到旧 `.cn` ai-app 路径。
+- 真实 GPT Image 2 出图烟测通过：`rhart-image-g-2-official/text-to-image` 返回任务并轮询到 `SUCCESS`，产出 1 张商品图；测试图保存到被 git 忽略的 `test-results/runninghub-gpt-image-2-smoke.png`。
+- 未把真实 API Key 写入 `.env`、文档、代码、测试或提交内容；测试仅使用运行时环境变量。
+- 验证：`node --check` 覆盖本轮改动 JS 文件；`npm.cmd test` 通过 6 个测试文件、89 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）；真实 Key 字符串扫描无命中。
+
 ## ✅ 2026-05-10：GPT Image 2 商品图模型接入
 
 - 商品图默认推荐模型从旧的 `imge-2` 占位切换为真实 RunningHub 可请求的 `gpt_image_2`，下拉中显示为“GPT Image 2（推荐默认）”。
 - RunningHub 模型列表新增 GPT Image 2 官方文生图/图生图，以及低价文生图/图生图 4 个选项；旧 `imge-2` 保留为兼容别名，避免历史项目模型回退。
-- RunningHub v2 请求映射新增 `/openapi/v2/image2/text-to-image`、`/image-to-image` 及低价版本，商品图批量生成可直接走 GPT Image 2。
+- RunningHub v2 请求映射改为官方 GPT Image 2 路径：`/openapi/v2/rhart-image-g-2-official/text-to-image`、`/image-to-image`；官方稳定版默认带 `quality: "medium"`，低价版走 `/openapi/v2/rhart-image-g-2/...`，避免旧 `image2` 路径 200 但不返回 `taskId`。
+- 全局 RunningHub 默认模型同步改为 `gpt_image_2`，未显式选择模型或历史模型无法识别时，也会回退到 GPT Image 2 官方文生图，而不是旧的悠船 V6。
+- 后端图像代理同步升级到 RunningHub v2 官方图像端点和 `/openapi/v2/query` 状态查询，避免启用后端代理后又回到旧 `.cn` ai-app 路径。
+- 真实 GPT Image 2 出图烟测通过：`rhart-image-g-2-official/text-to-image` 返回任务并轮询到 `SUCCESS`，产出 1 张商品图；测试图保存到被 git 忽略的 `test-results/runninghub-gpt-image-2-smoke.png`。
 
 ## ✅ 2026-05-10：RunningHub 真实出图连通验证
 
@@ -23,17 +35,17 @@
 
 ## ✅ 2026-05-10：商品图 RunningHub 模型选择
 
-- 商品图工作台的“模板生图模型”从手填输入改为模型下拉，复用当前生图供应商模型列表：默认推荐 `imge-2`，同时显示 RunningHub 内置图片模型和已扫描模型。
+- 商品图工作台的“模板生图模型”从手填输入改为模型下拉，复用当前生图供应商模型列表；当前默认推荐 `gpt_image_2`，同时显示 RunningHub 内置图片模型和已扫描模型。
 - 保留“自定义模型 ID”兜底，RunningHub 后续新增模型时可直接手动填写；自定义值会优先用于商品图批量任务。
-- 填入商品样板不会再覆盖用户已选择的商品图模型，避免模型从 RunningHub 选项回退到默认 `imge-2`。
+- 填入商品样板不会再覆盖用户已选择的商品图模型，避免模型从 RunningHub 选项回退到默认模型。
 - E2E 覆盖从商品图页选择 RunningHub 模型、套用模板、批量提交任务，并确认任务队列使用所选模型。
 - 验证：`node --check` 覆盖本轮改动 JS 文件；`npm.cmd test` 通过 6 个测试文件、84 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
 
-## ✅ 2026-05-10：商品图模板提示词与 imge-2 默认出图
+## ✅ 2026-05-10：商品图模板提示词与 GPT Image 2 默认出图
 
 - 新增 `ProductPromptTemplates`，内置电商主图、套装组合、高级竖版广告、质感倒影、小红书生活方式、抖音视觉钩子、材质特写、卖点场景、新年礼盒、夏日清爽等 10 个可直接套用的商品图 Prompt 模板。
 - 商品图工作台新增“模板提示词”和“模板生图模型”控件，用户可直接选择模板并添加单张商品图方案；模板 Prompt 会写入最终商品图 Prompt 和任务元数据。
-- 商品图批量任务新增独立默认模型 `imge-2`，不再依赖短剧/漫剧全局图片模型；用户仍可在商品图工作台覆盖该模型。
+- 商品图批量任务新增独立默认模型，当前已升级为 `gpt_image_2`，不再依赖短剧/漫剧全局图片模型；用户仍可在商品图工作台覆盖该模型。
 - 修复模板选择在保存 Brief 后被重渲染回退的问题，模板下拉变更会即时写入项目状态，保证“套用模板添加单张”读取到用户当前选择。
 - 验证：`node --check` 覆盖本轮改动 JS/E2E 文件；`npm.cmd test` 通过 6 个测试文件、84 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
 

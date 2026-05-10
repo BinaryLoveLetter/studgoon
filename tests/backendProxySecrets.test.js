@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  proxyImageStatus,
+  proxyImageSubmit,
+} from '../backend/services/proxy.js';
+import {
   allowClientProxySecrets,
   getProxyEnvNames,
   resolveProxySecret,
@@ -169,5 +173,90 @@ describe('backend proxy secret isolation', () => {
       'http://127.0.0.1:8787/api/auth/login',
     ]);
     expect(localStorage.getItem('studgoon_auth_token')).toBe('session-token');
+  });
+
+  it('routes RunningHub GPT Image 2 through the official v2 text-to-image endpoint', async () => {
+    const originalFetch = global.fetch;
+    const originalKey = process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+    const calls = [];
+    process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = 'server-image-key';
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url, options });
+      return new Response(JSON.stringify({ taskId: 'rh_task_123' }), { status: 200 });
+    };
+
+    try {
+      await expect(proxyImageSubmit({
+        config: { provider: 'runninghub', imageModel: 'gpt_image_2' },
+        prompt: 'premium product photo',
+        options: { size: '1024x1536' },
+      })).resolves.toMatchObject({ taskId: 'rh_task_123', _v2Mode: true });
+    } finally {
+      global.fetch = originalFetch;
+      if (originalKey === undefined) delete process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+      else process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = originalKey;
+    }
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://www.runninghub.ai/openapi/v2/rhart-image-g-2-official/text-to-image');
+    expect(JSON.parse(calls[0].options.body)).toMatchObject({
+      prompt: 'premium product photo',
+      aspectRatio: '2:3',
+      resolution: '1k',
+      quality: 'medium',
+    });
+  });
+
+  it('routes RunningHub GPT Image 2 low-cost image edits and v2 status queries', async () => {
+    const originalFetch = global.fetch;
+    const originalKey = process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+    const calls = [];
+    process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = 'server-image-key';
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url, options });
+      if (String(url).endsWith('/openapi/v2/query')) {
+        return new Response(JSON.stringify({
+          taskId: 'rh_task_456',
+          status: 'SUCCESS',
+          results: [{ url: 'https://cdn.example.test/output.png' }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ taskId: 'rh_task_456' }), { status: 200 });
+    };
+
+    try {
+      await expect(proxyImageSubmit({
+        config: { provider: 'runninghub' },
+        prompt: 'keep product shape, change background',
+        options: {
+          model: 'gpt_image_2_low_i2i',
+          referenceImageUrl: 'https://cdn.example.test/source.png',
+          aspectRatio: '1:1',
+        },
+      })).resolves.toMatchObject({ taskId: 'rh_task_456', _v2Mode: true });
+
+      await expect(proxyImageStatus({
+        config: { provider: 'runninghub' },
+        taskId: 'rh_task_456',
+      })).resolves.toMatchObject({
+        taskId: 'rh_task_456',
+        status: 'completed',
+        images: [{ url: 'https://cdn.example.test/output.png' }],
+        _v2Mode: true,
+      });
+    } finally {
+      global.fetch = originalFetch;
+      if (originalKey === undefined) delete process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+      else process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = originalKey;
+    }
+
+    expect(calls[0].url).toBe('https://www.runninghub.ai/openapi/v2/rhart-image-g-2/image-to-image');
+    expect(JSON.parse(calls[0].options.body)).toMatchObject({
+      prompt: 'keep product shape, change background',
+      aspectRatio: '1:1',
+      imageUrls: ['https://cdn.example.test/source.png'],
+    });
+    expect(calls[1].url).toBe('https://www.runninghub.ai/openapi/v2/query');
+    expect(JSON.parse(calls[1].options.body)).toEqual({ taskId: 'rh_task_456' });
   });
 });

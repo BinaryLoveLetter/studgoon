@@ -295,12 +295,24 @@ API 供应商是图片/视频生成的后端服务。StudGoon 支持多种供应
 
 | 供应商 | API Base URL | 说明 |
 |--------|-------------|------|
-| RunningHub | `https://api.runninghub.cn` | 国内 ComfyUI 云端服务 |
+| RunningHub | `https://www.runninghub.ai` | 云端图片/视频工作流，商品图默认推荐 GPT Image 2 |
 | Stability AI | `https://api.stability.ai` | Stable Diffusion 官方 API |
 | OpenAI 兼容 | `https://api.openai.com` | DALL-E / GPT-Image 等 |
 | Replicate | `https://api.replicate.com` | 云端模型推理平台 |
 | ComfyUI 本地 | `http://127.0.0.1:8188` | 本地 ComfyUI 实例 |
 | 自建服务 | 你的服务器地址 | 部署了 ComfyUI/A1111 的自建服务 |
+
+**RunningHub 图片模型建议：**
+
+| 场景 | 推荐模型 | 说明 |
+|------|----------|------|
+| 商品图主图/海报/接单展示 | `gpt_image_2` | 当前默认推荐，质感、主体稳定性和 Prompt 理解更适合商品图 |
+| 商品参考图改图 | `gpt_image_2_i2i` | 上传商品参考图后用于图生图、产品图延展和风格统一 |
+| 批量草稿/低成本试方向 | `gpt_image_2_low` | 成本优先，适合先探索构图和风格 |
+| 高品质通用文生图 | `rhart_pro_t2i` | 已做 live 小样本验证，可作为 GPT Image 2 之外的备选 |
+| 角色/风格参考一致性 | `youchuan_v6` | 更适合角色 cref/sref 和风格参考，不作为商品图默认模型 |
+
+当前项目内置的 GPT Image 2 映射使用 RunningHub 官方 v2 路径 `rhart-image-g-2-official`，并默认传入 `quality: "medium"`；低成本草稿使用 `rhart-image-g-2`，旧 `imge-2` 仅作为历史项目兼容别名。
 
 **什么是 API Key？**
 API Key 是供应商提供的身份验证密钥，类似于密码。在供应商官网注册账号后，在控制台获取。

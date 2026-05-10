@@ -836,6 +836,25 @@ async function mockGetTaskStatus(taskId) {
   };
 }
 
+function parseRunningHubV2Submit(data) {
+  const taskId = data?.taskId || data?.task_id || data?.data?.taskId || data?.data?.task_id;
+  if (taskId) return { taskId, status: 'processing', _v2Mode: true };
+
+  const errorCode = data?.errorCode || data?.code || data?.data?.errorCode || data?.data?.code;
+  const errorMessage = data?.errorMessage || data?.msg || data?.message || data?.data?.errorMessage || data?.data?.msg;
+  if (errorCode || errorMessage) {
+    throw new Error(`RunningHub 提交失败${errorCode ? ` (${errorCode})` : ''}: ${errorMessage || '未返回 taskId'}`);
+  }
+  throw new Error('RunningHub 提交失败：未返回 taskId');
+}
+
+function applyRunningHubGptImage2Quality(body, modelId, options = {}) {
+  if (['imge-2', 'gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
+    body.quality = options.quality || 'medium';
+  }
+  return body;
+}
+
 async function submitRunningHubTask(prompt, options = {}) {
   const config = getApiConfig();
   if (!config.runninghubApiKey) throw new Error('请先配置 RunningHub API Key');
@@ -843,7 +862,7 @@ async function submitRunningHubTask(prompt, options = {}) {
   const rhBase = '/proxy/runninghub';
   const v2Headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.runninghubApiKey}` };
 
-  const modelId = options.model || config.imageModel || 'youchuan_v6';
+  const modelId = options.model || config.imageModel || 'gpt_image_2';
   const rhProvider = getProviderInfo('runninghub');
   const modelInfo = rhProvider?.models?.find(m => m.id === modelId);
 
@@ -898,13 +917,13 @@ async function submitRunningHubTask(prompt, options = {}) {
     '2048x512': '4:1',
     '512x2048': '1:4',
   };
-  const aspectRatio = sizeToRatio[options.size] || '1:1';
+  const aspectRatio = options.aspectRatio || sizeToRatio[options.size] || '1:1';
 
   if (modelInfo && modelInfo.type === 'text-to-image') {
     const endpointMap = {
-      'imge-2': '/openapi/v2/image2/text-to-image',
-      gpt_image_2: '/openapi/v2/image2/text-to-image',
-      gpt_image_2_low: '/openapi/v2/image2/text-to-image-low-cost',
+      'imge-2': '/openapi/v2/rhart-image-g-2-official/text-to-image',
+      gpt_image_2: '/openapi/v2/rhart-image-g-2-official/text-to-image',
+      gpt_image_2_low: '/openapi/v2/rhart-image-g-2/text-to-image',
       youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
       rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
       rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
@@ -912,7 +931,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     };
     const endpoint = endpointMap[modelId];
     if (endpoint) {
-      const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
+      const body = applyRunningHubGptImage2Quality({ prompt, aspectRatio, resolution: options.resolution || '1k' }, modelId, options);
       if (options.neg) body.negativePrompt = options.neg;
       if (modelId === 'youchuan_v6') {
         if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
@@ -927,26 +946,26 @@ async function submitRunningHubTask(prompt, options = {}) {
         throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
       }
       const data = await resp.json();
-      return { taskId: data.taskId, status: 'processing', _v2Mode: true };
+      return parseRunningHubV2Submit(data);
     }
   }
 
   if (modelInfo && modelInfo.type === 'image-to-image') {
     const endpointMap = {
-      gpt_image_2_i2i: '/openapi/v2/image2/image-to-image',
-      gpt_image_2_low_i2i: '/openapi/v2/image2/image-to-image-low-cost',
+      gpt_image_2_i2i: '/openapi/v2/rhart-image-g-2-official/image-to-image',
+      gpt_image_2_low_i2i: '/openapi/v2/rhart-image-g-2/image-to-image',
       rhart_v1_i2i: '/openapi/v2/rhart-image-v1-official/image-to-image',
       rhart_v2_flash: '/openapi/v2/rhart-image-n-g31-flash/image-to-image',
       rhart_pro_edit: '/openapi/v2/rhart-image-n-pro-official/edit',
     };
     const endpoint = endpointMap[modelId];
     if (endpoint && (options.referenceImageUrl || options.cref || options.imageUrl)) {
-      const body = {
+      const body = applyRunningHubGptImage2Quality({
         imageUrls: options.referenceImageUrl ? [options.referenceImageUrl] : (options.imageUrl ? [options.imageUrl] : []),
         prompt,
         aspectRatio,
         resolution: options.resolution || '1k',
-      };
+      }, modelId, options);
       if (options.neg) body.negativePrompt = options.neg;
       const url = `${rhBase}${endpoint}`;
       const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
@@ -956,25 +975,13 @@ async function submitRunningHubTask(prompt, options = {}) {
         throw new Error(`RunningHub 图生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
       }
       const data = await resp.json();
-      return { taskId: data.taskId, status: 'processing', _v2Mode: true };
+      return parseRunningHubV2Submit(data);
     }
   }
 
-  const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
+  const body = { prompt, aspectRatio, resolution: options.resolution || '1k', quality: options.quality || 'medium' };
   if (options.neg) body.negativePrompt = options.neg;
-  if (options.cref) {
-    body.cref = options.cref;
-    body.cw = options.cw || 100;
-  }
-  if (options.sref) {
-    body.sref = options.sref;
-    body.sw = options.sw || 100;
-  }
-  if (options.imageUrl) {
-    body.imageUrl = options.imageUrl;
-    body.iw = options.iw || 1;
-  }
-  const url = `${rhBase}/openapi/v2/youchuan/text-to-image-v6`;
+  const url = `${rhBase}/openapi/v2/rhart-image-g-2-official/text-to-image`;
   const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
   if (!resp.ok) {
     const text = await resp.text().catch(() => '');
@@ -982,7 +989,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
   }
   const data = await resp.json();
-  return { taskId: data.taskId, status: 'processing', _v2Mode: true };
+  return parseRunningHubV2Submit(data);
 }
 
 async function handleRunningHubResponse(resp) {

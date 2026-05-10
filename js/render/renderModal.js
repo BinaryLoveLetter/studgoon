@@ -551,7 +551,7 @@ export function renderModal() {
         </div>
 
         <div class="mt-3 p-2.5 rounded-lg bg-bg-700/50 border border-line/30">
-          <div class="text-[10px] text-gray-500">💡 2025 生图模型 Elo 排名：GPT Image 1.5 (1284) > Gemini 3 Pro (1268) > FLUX 1.1 Pro (1265) > Midjourney v7 > Ideogram 2.0 (1218) > DALL-E 3 (1205)</div>
+          <div class="text-[10px] text-gray-500">💡 商品图建议优先使用 GPT Image 2；批量草稿可用 GPT Image 2 低价版，角色/风格参考再切换悠船 V6。</div>
         </div>
 
         <div class="mt-3 flex gap-2">

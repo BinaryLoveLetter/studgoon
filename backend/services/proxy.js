@@ -10,6 +10,77 @@ function requireProxySecret(domain, provider, clientValue, label) {
   return resolved.value;
 }
 
+function getRunningHubAspectRatio(options = {}) {
+  const sizeToRatio = {
+    '1024x1024': '1:1',
+    '1024x1536': '2:3',
+    '1536x1024': '3:2',
+    '1344x768': '16:9',
+    '768x1024': '3:4',
+    '2048x512': '4:1',
+    '512x2048': '1:4',
+  };
+  return options.aspectRatio || sizeToRatio[options.size] || '1:1';
+}
+
+function getRunningHubImageEndpoint(modelId = '', options = {}) {
+  if (options.referenceImageUrl || options.imageUrl || options.cref) {
+    const i2i = {
+      gpt_image_2_i2i: '/openapi/v2/rhart-image-g-2-official/image-to-image',
+      gpt_image_2_low_i2i: '/openapi/v2/rhart-image-g-2/image-to-image',
+      rhart_v1_i2i: '/openapi/v2/rhart-image-v1-official/image-to-image',
+      rhart_v2_flash: '/openapi/v2/rhart-image-n-g31-flash/image-to-image',
+      rhart_pro_edit: '/openapi/v2/rhart-image-n-pro-official/edit',
+    };
+    if (i2i[modelId]) return i2i[modelId];
+  }
+
+  const t2i = {
+    'imge-2': '/openapi/v2/rhart-image-g-2-official/text-to-image',
+    gpt_image_2: '/openapi/v2/rhart-image-g-2-official/text-to-image',
+    gpt_image_2_low: '/openapi/v2/rhart-image-g-2/text-to-image',
+    youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
+    rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
+    rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
+    rhart_pro_ultra: '/openapi/v2/rhart-image-n-pro-official/text-to-image-ultra',
+  };
+  return t2i[modelId] || t2i.gpt_image_2;
+}
+
+function buildRunningHubImagePayload(prompt, modelId, options = {}) {
+  const aspectRatio = getRunningHubAspectRatio(options);
+  const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
+  if (options.neg) body.negativePrompt = options.neg;
+  if (['imge-2', 'gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
+    body.quality = options.quality || 'medium';
+  }
+
+  if (modelId === 'youchuan_v6') {
+    if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
+    if (options.sref) { body.sref = options.sref; body.sw = options.sw || 100; }
+    if (options.imageUrl) { body.imageUrl = options.imageUrl; body.iw = options.iw || 1; }
+    return body;
+  }
+
+  const referenceUrls = options.referenceImageUrl
+    ? [options.referenceImageUrl]
+    : (options.imageUrl ? [options.imageUrl] : []);
+  if (referenceUrls.length) body.imageUrls = referenceUrls;
+  return body;
+}
+
+function parseRunningHubV2Submit(data) {
+  const taskId = data?.taskId || data?.task_id || data?.data?.taskId || data?.data?.task_id;
+  if (taskId) return { taskId, status: 'processing', _v2Mode: true };
+
+  const errorCode = data?.errorCode || data?.code || data?.data?.errorCode || data?.data?.code;
+  const errorMessage = data?.errorMessage || data?.msg || data?.message || data?.data?.errorMessage || data?.data?.msg;
+  if (errorCode || errorMessage) {
+    throw new Error(`RunningHub 提交失败${errorCode ? ` (${errorCode})` : ''}: ${errorMessage || '未返回 taskId'}`);
+  }
+  throw new Error('RunningHub 提交失败：未返回 taskId');
+}
+
 async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
@@ -101,25 +172,33 @@ export async function proxyImageSubmit({ config, prompt, options = {} }) {
     return { taskId: `openai_${Date.now()}`, status: 'completed', images: data.data || [] };
   }
 
-  // Minimal generic forward for RunningHub/custom providers.
-  const apiUrl = provider === 'runninghub'
-    ? 'https://www.runninghub.cn/task/openapi/ai-app/run'
-    : `${String(customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
+  if (provider === 'runninghub') {
+    const modelId = options.model || config.imageModel || 'gpt_image_2';
+    const endpoint = getRunningHubImageEndpoint(modelId, options);
+    const url = `https://www.runninghub.ai${endpoint}`;
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(buildRunningHubImagePayload(prompt, modelId, options)),
+    }, options.timeout || 120000);
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      throw new Error(`RunningHub 图像代理失败 (${resp.status}): ${text.slice(0, 300)}`);
+    }
+    return parseRunningHubV2Submit(await resp.json());
+  }
+
+  const apiUrl = `${String(customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
   if (provider !== 'runninghub' && !customApiUrl) throw new Error('后端未配置图像 API URL');
-  const payload = provider === 'runninghub'
-    ? {
-        apiKey,
-        webappId: options.webappId || options.model || '',
-        nodeInfoList: [
-          { nodeId: '1', fieldName: 'prompt', fieldType: 'STRING', fieldValue: prompt, description: '提示词' },
-        ],
-      }
-    : {
-        prompt,
-        negative_prompt: options.neg || '',
-        width: Number(options.width) || 1024,
-        height: Number(options.height) || 1024,
-      };
+  const payload = {
+    prompt,
+    negative_prompt: options.neg || '',
+    width: Number(options.width) || 1024,
+    height: Number(options.height) || 1024,
+  };
   const resp = await fetchWithTimeout(apiUrl, {
     method: 'POST',
     headers: {
@@ -143,19 +222,24 @@ export async function proxyImageStatus({ config, taskId }) {
   const provider = config.detectedProviderId || config.provider;
   if (provider === 'runninghub') {
     const apiKey = requireProxySecret('IMAGE', provider, config.runninghubApiKey || '', '图像');
-    const url = `https://www.runninghub.cn/task/openapi/output/${encodeURIComponent(taskId)}`;
+    const url = 'https://www.runninghub.ai/openapi/v2/query';
     const resp = await fetchWithTimeout(url, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${apiKey}` },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ taskId }),
     });
     if (!resp.ok) throw new Error(`图像状态代理失败 (${resp.status})`);
     const data = await resp.json();
     const result = data.data || data;
+    const images = (result.results || result.outputs || [])
+      .filter(o => o.url || typeof o === 'string')
+      .map(o => ({ url: o.url || o }));
     return {
       taskId,
       status: result.status === 'SUCCESS' ? 'completed' : result.status === 'FAILED' ? 'failed' : 'processing',
-      outputs: result.outputs || [],
-      images: (result.outputs || []).map(o => ({ url: o.url || o })),
+      outputs: result.outputs || result.results || [],
+      images,
+      _v2Mode: true,
     };
   }
   return { taskId, status: 'completed', images: [] };
