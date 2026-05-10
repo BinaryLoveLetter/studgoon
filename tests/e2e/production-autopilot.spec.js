@@ -34,6 +34,9 @@ function readAutopilotContract(page) {
       queueFailed,
       comicReady: !!globalState.lastResult?.comicDelivery?.ready,
       deliveryReady: !!globalState.lastResult?.deliveryCheck?.ready,
+      readinessReady: !!globalState.lastResult?.readinessReport?.ready,
+      readinessScore: globalState.lastResult?.readinessReport?.score || 0,
+      readinessSections: (globalState.lastResult?.readinessReport?.sections || []).map(section => section.key),
       deliveryError: globalState.lastResult?.deliveryError || '',
       lastError: globalState.lastError || '',
     };
@@ -94,6 +97,7 @@ test('production autopilot reaches a comic delivery contract without video api',
     queueFailed: 0,
     comicReady: true,
     deliveryReady: true,
+    readinessReady: true,
     deliveryError: '',
     lastError: '',
   });
@@ -107,9 +111,18 @@ test('production autopilot reaches a comic delivery contract without video api',
   expect(contract.panelMediaCount).toBe(contract.panels);
   expect(contract.comicPages).toBeGreaterThanOrEqual(1);
   expect(contract.representedComicPanels).toBe(contract.panels);
+  expect(contract.readinessScore).toBeGreaterThanOrEqual(75);
+  expect(contract.readinessSections).toEqual([
+    'apiSample',
+    'characterConsistency',
+    'imageQuality',
+    'comicPageQuality',
+    'finalExport',
+  ]);
 
   await expect(page.getByRole('heading', { name: /制片控制台/ })).toBeVisible();
   await expect(page.getByText('图文已交付').first()).toBeVisible();
+  await expect(page.getByText('P0 最终验收').first()).toBeVisible();
 
   await page.getByRole('button', { name: /打开漫剧/ }).click();
   await expect(page.getByRole('heading', { name: /漫剧编辑器/ })).toBeVisible();

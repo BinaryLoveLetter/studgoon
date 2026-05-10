@@ -1,9 +1,11 @@
 import { html } from 'htm/preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { getApiStatus } from '../api.js';
 import { getTaskQueue } from '../automation.js';
 import { evaluateProductionComicDelivery } from '../pipeline/ProductionComicDelivery.js';
 import { evaluateProductionDelivery } from '../pipeline/ProductionDeliveryCheck.js';
 import { evaluateProductionQuality } from '../pipeline/ProductionQualityGate.js';
+import { evaluateProductionReadiness } from '../pipeline/ProductionReadinessReport.js';
 
 const PRE_PRODUCTION_STAGES = ['concept', 'characters', 'script', 'storyboard'];
 
@@ -42,6 +44,10 @@ function getPreProductionReady(report) {
 
 function getQueueTotal(status) {
   return (status?.pending || 0) + (status?.running || 0) + (status?.completed || 0) + (status?.failed || 0);
+}
+
+function getSection(report, key) {
+  return report?.sections?.find(section => section.key === key) || null;
 }
 
 function StatusPill({ status }) {
@@ -138,6 +144,15 @@ export function ProductionControlPanel({
     qualityReport: quality,
   }), [project, quality, liveQueueStatus, refreshKey]);
   const comicDelivery = useMemo(() => evaluateProductionComicDelivery(project), [project, refreshKey]);
+  const apiStatus = useMemo(() => getApiStatus(), [refreshKey]);
+  const readinessReport = useMemo(() => evaluateProductionReadiness(project || {}, {
+    apiStatus,
+    queueStatus: liveQueueStatus,
+    qualityReport: quality,
+    deliveryCheck,
+    comicDelivery,
+  }), [project, apiStatus, quality, deliveryCheck, comicDelivery, liveQueueStatus, refreshKey]);
+  const finalExportSection = getSection(readinessReport, 'finalExport');
   const outputReady = deliveryCheck.ready && comicDelivery.delivered;
   const isRunning = !!runState?.running || !!liveQueueStatus?.isRunning;
   const consoleStateLabel = isRunning
@@ -146,7 +161,7 @@ export function ProductionControlPanel({
       ? '需质检'
       : assetsStage?.status !== 'pass'
         ? '待素材'
-        : outputReady
+        : readinessReport.ready || outputReady
           ? '图文已交付'
           : compositionStage?.status !== 'pass'
           ? '待合成'
@@ -154,56 +169,12 @@ export function ProductionControlPanel({
             ? '可导出'
             : '待交付';
 
-  const readinessRows = [
-    {
-      label: '前置质量闭环',
-      detail: preProductionReady
-        ? '概念、角色、剧本、分镜已达到自动制片门槛'
-        : `${STAGE_LABELS[nextStage?.key] || '质量门'} 需要先处理`,
-      status: preProductionReady ? 'pass' : (nextStage?.status || 'block'),
-      score: quality.overallScore,
-    },
-    {
-      label: '素材生成队列',
-      detail: queueTotal > 0
-        ? `已进入队列 ${queueTotal} 个任务，完成 ${liveQueueStatus?.completed || 0} 个`
-        : preProductionReady ? '可提交角色图、场景图和分镜镜头图' : '等待前置质量闭环通过',
-      status: queueTotal > 0 ? (liveQueueStatus?.hasFailed ? 'warn' : 'pass') : (preProductionReady ? 'warn' : 'idle'),
-      score: queueProgress,
-    },
-    {
-      label: '素材可用性',
-      detail: assetsStage?.issues?.[0] || assetsStage?.fixes?.[0] || '素材状态正常',
-      status: assetsStage?.status || 'idle',
-      score: assetsStage?.score,
-    },
-    {
-      label: '合成准备',
-      detail: compositionStage?.issues?.[0] || compositionStage?.fixes?.[0] || '镜头画面、字幕和时长已具备合成条件',
-      status: compositionStage?.status || 'idle',
-      score: compositionStage?.score,
-    },
-    {
-      label: '漫剧排版',
-      detail: comicDelivery.delivered
-        ? `已生成 ${comicDelivery.metrics.pages} 页漫剧`
-        : comicDelivery.message,
-      status: comicDelivery.ready ? (comicDelivery.delivered ? 'pass' : 'warn') : 'block',
-      score: comicDelivery.metrics.panels > 0
-        ? Math.round((comicDelivery.metrics.comicPanels / comicDelivery.metrics.panels) * 100)
-        : 0,
-    },
-    {
-      label: '图文交付',
-      detail: outputReady
-        ? `漫剧已生成 ${comicDelivery.metrics.pages} 页，可导出 PNG/PDF`
-        : deliveryCheck.message,
-      status: deliveryCheck.ready ? (outputReady ? 'pass' : 'warn') : 'block',
-      score: deliveryCheck.metrics.panels > 0
-        ? Math.round((deliveryCheck.metrics.renderedPanels / deliveryCheck.metrics.panels) * 100)
-        : 0,
-    },
-  ];
+  const readinessRows = readinessReport.sections.map(section => ({
+    label: section.label,
+    detail: section.summary,
+    status: section.status,
+    score: section.score,
+  }));
 
   return html`
     <section class="glass rounded-xl border border-line overflow-hidden">
@@ -219,8 +190,8 @@ export function ProductionControlPanel({
             <p class="text-xs text-gray-500 leading-relaxed">
               ${runState?.step || (nextStage
                 ? `下一步：处理 ${STAGE_LABELS[nextStage.key] || nextStage.key}，${nextStage.issues?.[0] || '等待复评'}`
-                : outputReady
-                  ? '图文/漫剧交付已完成；视频合成可在配置视频能力后作为增强项继续处理。'
+                : readinessReport.ready || outputReady
+                  ? `${readinessReport.summary}；视频合成可在配置视频能力后作为增强项继续处理。`
                   : '前置质量已通过，可进入素材生成、漫剧排版和图文导出。')}
             </p>
           </div>
@@ -274,8 +245,8 @@ export function ProductionControlPanel({
             <div class="text-lg font-bold text-gray-100">${queueTotal}</div>
           </div>
           <div class="rounded-lg bg-bg-900/60 border border-line/50 p-2">
-            <div class="text-[10px] text-gray-500">队列进度</div>
-            <div class="text-lg font-bold text-accent">${queueProgress}%</div>
+            <div class="text-[10px] text-gray-500">最终验收</div>
+            <div class=${`text-lg font-bold ${readinessReport.ready ? 'text-emerald-400' : finalExportSection?.status === 'block' ? 'text-rose-400' : 'text-accent'}`}>${readinessReport.score}</div>
           </div>
         </div>
 
@@ -295,10 +266,11 @@ export function ProductionControlPanel({
       ${expanded ? html`
         <div class="border-t border-line/60 p-4 bg-bg-900/30 grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-4">
           <div>
-            <div class="text-[11px] font-semibold text-gray-400 mb-1">制片检查点</div>
+            <div class="text-[11px] font-semibold text-gray-400 mb-1">P0 最终验收</div>
             <div class="rounded-lg bg-bg-900/50 border border-line/50 px-3">
               ${readinessRows.map(row => html`<${ReadinessRow} ...${row} />`)}
             </div>
+            <div class="mt-2 text-[11px] text-gray-600">队列进度 ${queueProgress}% · ${deliveryCheck.deliveryMode === 'video' ? '视频交付' : '图文交付'}</div>
           </div>
 
           <div>

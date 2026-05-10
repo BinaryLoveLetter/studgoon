@@ -17,6 +17,10 @@ import {
   ensureProductionComicDelivery,
   evaluateProductionComicDelivery,
 } from '../js/pipeline/ProductionComicDelivery.js';
+import {
+  evaluateProductionReadiness,
+  formatProductionReadinessReport,
+} from '../js/pipeline/ProductionReadinessReport.js';
 
 function makeReadyProject() {
   return {
@@ -391,5 +395,99 @@ describe('ProductionQualityGate', () => {
     expect(project.lastComicDelivery.status).toBe('completed');
     expect(report.ready).toBe(true);
     expect(report.delivered).toBe(true);
+  });
+
+  it('passes final production readiness for a completed comic delivery contract', () => {
+    const project = makeReadyProject();
+    const comicDelivery = ensureProductionComicDelivery(project);
+    const qualityReport = evaluateProductionQuality(project);
+    const queueStatus = {
+      total: 0,
+      pending: 0,
+      running: 0,
+      completed: 0,
+      failed: 0,
+      isComplete: true,
+    };
+    const deliveryCheck = evaluateProductionDelivery(project, queueStatus, { qualityReport });
+    const report = evaluateProductionReadiness(project, {
+      apiStatus: {
+        mode: 'mock',
+        provider: 'runninghub',
+        providerName: 'RunningHub',
+        isReady: true,
+      },
+      queueStatus,
+      qualityReport,
+      deliveryCheck,
+      comicDelivery,
+    });
+
+    expect(report.ready).toBe(true);
+    expect(report.score).toBeGreaterThanOrEqual(75);
+    expect(report.sections.map(section => section.key)).toEqual([
+      'apiSample',
+      'characterConsistency',
+      'imageQuality',
+      'comicPageQuality',
+      'finalExport',
+    ]);
+    expect(report.sections.find(section => section.key === 'apiSample').status).toBe('warn');
+    expect(report.sections.find(section => section.key === 'finalExport').status).toBe('pass');
+    expect(formatProductionReadinessReport(report)).toContain('READY');
+  });
+
+  it('blocks production readiness when a strict real API sample is required but absent', () => {
+    const project = makeReadyProject();
+    const comicDelivery = ensureProductionComicDelivery(project);
+    const queueStatus = { total: 0, pending: 0, running: 0, completed: 0, failed: 0 };
+    const qualityReport = evaluateProductionQuality(project);
+    const deliveryCheck = evaluateProductionDelivery(project, queueStatus, { qualityReport });
+
+    const report = evaluateProductionReadiness(project, {
+      apiStatus: {
+        mode: 'live',
+        provider: 'siliconflow',
+        providerName: 'SiliconFlow',
+        isReady: true,
+        hasApiKey: true,
+        hasApiUrl: true,
+      },
+      queueStatus,
+      qualityReport,
+      deliveryCheck,
+      comicDelivery,
+      requireApiSample: true,
+    });
+
+    expect(report.ready).toBe(false);
+    expect(report.sections.find(section => section.key === 'apiSample').status).toBe('block');
+    expect(report.blockingIssues.some(item => item.section === 'apiSample')).toBe(true);
+  });
+
+  it('blocks readiness when character consistency anchors are missing', () => {
+    const project = makeReadyProject();
+    for (const character of project.characters) {
+      character.appearance = '';
+      character.referenceImages = [];
+      character.bible = null;
+      character.lockedSeed = null;
+      character.visualLocked = false;
+      for (const asset of character.assets) {
+        asset.referenceImageUrl = '';
+        asset.seedLock = false;
+      }
+    }
+    ensureProductionComicDelivery(project);
+
+    const report = evaluateProductionReadiness(project, {
+      apiStatus: { mode: 'mock', provider: 'runninghub', isReady: true },
+      queueStatus: { total: 0, pending: 0, running: 0, completed: 0, failed: 0 },
+    });
+    const characterSection = report.sections.find(section => section.key === 'characterConsistency');
+
+    expect(report.ready).toBe(false);
+    expect(characterSection.status).toBe('block');
+    expect(characterSection.issues.some(issue => issue.includes('外观锚点'))).toBe(true);
   });
 });

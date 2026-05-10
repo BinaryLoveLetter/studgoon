@@ -1,10 +1,11 @@
 import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharacterSeed } from './state.js';
-import { submitAndPoll, isMockMode } from './api.js';
+import { submitAndPoll, isMockMode, getApiStatus } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
 import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 import { evaluateProductionDelivery } from './pipeline/ProductionDeliveryCheck.js';
 import { ensureProductionComicDelivery } from './pipeline/ProductionComicDelivery.js';
+import { evaluateProductionReadiness } from './pipeline/ProductionReadinessReport.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -779,6 +780,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
   if (!project) { onProgress?.('error', '请先选择项目', 0); return null; }
 
   const deliveryMode = resolveDeliveryMode(options);
+  const apiStatus = options.apiStatus || getApiStatus();
   const finalQueueStatus = options.queueStatus || getTaskQueue().getStatus();
   const finalQuality = options.qualityReport || evaluateProductionQuality(project);
   const deliveryCheck = options.deliveryCheck || evaluateProductionDelivery(project, finalQueueStatus, {
@@ -790,6 +792,15 @@ export async function runProductionDelivery(onProgress, options = {}) {
   });
 
   if (!finalQuality.ready || !deliveryCheck.ready) {
+    const readinessReport = evaluateProductionReadiness(project, {
+      ...options,
+      apiStatus,
+      queueStatus: finalQueueStatus,
+      qualityReport: finalQuality,
+      deliveryCheck,
+      deliveryMode,
+    });
+
     return {
       ready: false,
       delivered: false,
@@ -798,6 +809,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
+      readinessReport,
       message: deliveryCheck.message || '交付检查未通过',
     };
   }
@@ -809,6 +821,23 @@ export async function runProductionDelivery(onProgress, options = {}) {
   });
   saveData(getData());
 
+  const finalDeliveryCheck = evaluateProductionDelivery(project, finalQueueStatus, {
+    qualityReport: finalQuality,
+    deliveryMode,
+    requirePanelMedia: options.requirePanelMedia,
+    requireSubtitles: options.requireSubtitles,
+    requireDurations: options.requireDurations,
+  });
+  const readinessReport = evaluateProductionReadiness(project, {
+    ...options,
+    apiStatus,
+    queueStatus: finalQueueStatus,
+    qualityReport: finalQuality,
+    deliveryCheck: finalDeliveryCheck,
+    comicDelivery,
+    deliveryMode,
+  });
+
   if (deliveryMode === 'comic') {
     return {
       ready: true,
@@ -817,8 +846,9 @@ export async function runProductionDelivery(onProgress, options = {}) {
       deliveryMode,
       finalQueueStatus,
       finalQuality,
-      deliveryCheck,
+      deliveryCheck: finalDeliveryCheck,
       comicDelivery,
+      readinessReport,
       message: comicDelivery.message || '图文/漫剧交付已完成，可导出 PNG/PDF',
       outputReady: true,
     };
@@ -832,8 +862,9 @@ export async function runProductionDelivery(onProgress, options = {}) {
       deliveryMode,
       finalQueueStatus,
       finalQuality,
-      deliveryCheck,
+      deliveryCheck: finalDeliveryCheck,
       comicDelivery,
+      readinessReport,
       message: '视频交付检查已通过，漫剧页已自动排版，可进入合成',
       outputReady: true,
     };
@@ -841,6 +872,23 @@ export async function runProductionDelivery(onProgress, options = {}) {
 
   try {
     const { blob, deliveryMeta, renderJob } = await autoComposeDelivery(onProgress, options);
+    const deliveredCheck = evaluateProductionDelivery(project, finalQueueStatus, {
+      qualityReport: finalQuality,
+      deliveryMode,
+      requirePanelMedia: options.requirePanelMedia,
+      requireSubtitles: options.requireSubtitles,
+      requireDurations: options.requireDurations,
+    });
+    const deliveredReadinessReport = evaluateProductionReadiness(project, {
+      ...options,
+      apiStatus,
+      queueStatus: finalQueueStatus,
+      qualityReport: finalQuality,
+      deliveryCheck: deliveredCheck,
+      comicDelivery,
+      deliveryMode,
+    });
+
     return {
       ready: true,
       delivered: true,
@@ -848,8 +896,9 @@ export async function runProductionDelivery(onProgress, options = {}) {
       deliveryMode,
       finalQueueStatus,
       finalQuality,
-      deliveryCheck,
+      deliveryCheck: deliveredCheck,
       comicDelivery,
+      readinessReport: deliveredReadinessReport,
       deliveryMeta,
       videoBlob: blob,
       renderJob,
@@ -866,8 +915,9 @@ export async function runProductionDelivery(onProgress, options = {}) {
       deliveryMode,
       finalQueueStatus,
       finalQuality,
-      deliveryCheck,
+      deliveryCheck: finalDeliveryCheck,
       comicDelivery,
+      readinessReport,
       deliveryError: message,
       message: `素材已就绪，但自动合成失败：${message}`,
     };
@@ -894,6 +944,7 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
       finalQuality,
       deliveryCheck: deliveryResult?.deliveryCheck || null,
       comicDelivery: deliveryResult?.comicDelivery || null,
+      readinessReport: deliveryResult?.readinessReport || null,
       deliveryMode: deliveryResult?.deliveryMode || 'comic',
       deliveryMeta: deliveryResult?.deliveryMeta || null,
       deliveryError: deliveryResult?.deliveryError || '',
@@ -948,6 +999,7 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
     finalQuality,
     deliveryCheck: deliveryResult?.deliveryCheck || null,
     comicDelivery: deliveryResult?.comicDelivery || null,
+    readinessReport: deliveryResult?.readinessReport || null,
     deliveryMode: deliveryResult?.deliveryMode || 'comic',
     deliveryMeta: deliveryResult?.deliveryMeta || null,
     deliveryError: deliveryResult?.deliveryError || '',
