@@ -294,6 +294,9 @@ export function getProductRealSampleAssetUrl(entry = {}, fileName = '') {
   return `/${relative}`;
 }
 
+const PRODUCT_TEXT_SAFETY_PROMPT_PATCH = 'blank label area if no brand artwork is supplied, no generated package copy, no generated text, no readable label changes, no watermark, no fake logo overlay';
+const PRODUCT_TEXT_SAFETY_NEGATIVE_PATCH = 'readable text, generated package copy, fake brand name, fake slogan, misspelled label, fake logo, watermark, sticker graphics';
+
 const PRODUCT_PROMPT_QUALITY_CHECKS = [
   {
     id: 'subject_identity',
@@ -353,10 +356,10 @@ const PRODUCT_PROMPT_QUALITY_CHECKS = [
     id: 'text_safety',
     label: 'Text safety',
     weight: 12,
-    test: ({ prompt, neg }) => /no text|no readable text|do not invent readable labels|no watermark|fake logo|misspelled label|readable text/i.test(`${prompt}, ${neg}`),
+    test: ({ prompt, neg }) => /no text|no readable text|do not invent readable labels|blank label area|no generated package copy|no watermark|fake logo|misspelled label|readable text|fake brand name/i.test(`${prompt}, ${neg}`),
     issue: 'Missing text, watermark and fake-logo controls.',
-    promptPatch: 'no generated text, no readable label changes, no watermark, no fake logo overlay',
-    negativePatch: 'readable text, misspelled label, fake logo, watermark, sticker graphics',
+    promptPatch: PRODUCT_TEXT_SAFETY_PROMPT_PATCH,
+    negativePatch: PRODUCT_TEXT_SAFETY_NEGATIVE_PATCH,
   },
   {
     id: 'platform_fit',
@@ -970,6 +973,8 @@ export function applyProductPromptOptimization(showcase = {}, shot = {}) {
   if (quality.negativePatch) {
     shot.neg = mergeCommaList([shot.neg, quality.negativePatch]);
   }
+  shot.prompt = mergeCommaList([shot.prompt, PRODUCT_TEXT_SAFETY_PROMPT_PATCH]);
+  shot.neg = mergeCommaList([shot.neg, PRODUCT_TEXT_SAFETY_NEGATIVE_PATCH]);
   const after = evaluateProductPromptQuality(showcase, shot);
   shot.promptQuality = {
     score: after.score,

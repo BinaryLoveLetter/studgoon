@@ -179,6 +179,8 @@ export const PRODUCT_PHOTOGRAPHY_TERMS = {
   restrictions: [
     'full product visible',
     'do not invent readable labels',
+    'blank label area when no brand artwork is supplied',
+    'no generated package copy',
     'no watermark',
     'no fake logo overlay',
     'brand marks only if supplied in the brief or reference image',
@@ -280,7 +282,7 @@ export function buildProductNegativePrompt(showcase = {}, shot = {}) {
       : 'cartoon, anime, vector icon, watercolor paint, line art sketch, 3d icon';
 
   return uniqueCommaList([
-    'low quality, blurry, deformed product, wrong packaging, broken label, extra objects, messy background, watermark, readable text, logo overlay, cropped product',
+    'low quality, blurry, deformed product, wrong packaging, broken label, extra objects, messy background, watermark, readable text, generated package copy, fake brand name, fake slogan, logo overlay, cropped product',
     category.negative,
     platform.negative,
     shotGuide?.negative || '',

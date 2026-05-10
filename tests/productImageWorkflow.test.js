@@ -224,6 +224,8 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.shots[0].prompt).toContain('full product visible');
     expect(showcase.shots[0].prompt).toContain('reference image');
     expect(showcase.shots[0].neg).toContain('cropped product');
+    expect(showcase.shots[0].prompt).toContain('blank label area');
+    expect(showcase.shots[0].neg).toContain('fake brand name');
     expect(report.ready).toBe(true);
   });
 

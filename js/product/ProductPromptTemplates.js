@@ -116,8 +116,8 @@ export const PRODUCT_PROMPT_TEMPLATES = [
     shotTypeId: 'macro_detail',
     styleId: 'detail_page',
     size: '1024x1024',
-    prompt: 'appetizing packaged food close-up, package remains visible, edible texture cue shown cleanly, warm side light, fresh ingredients in controlled amount, detail-page ready composition, no nutrition text generation',
-    neg: 'moldy food, messy crumbs everywhere, broken packaging, fake nutrition panel, unappetizing color, product unrecognizable',
+    prompt: 'appetizing packaged food close-up, package remains visible, edible texture cue shown cleanly, warm side light, fresh ingredients in controlled amount, detail-page ready composition, blank packaging label area, no brand name, no headline, no readable packaging copy, no nutrition text generation',
+    neg: 'moldy food, messy crumbs everywhere, broken packaging, fake nutrition panel, fake brand name, readable package title, readable label text, slogan, unappetizing color, product unrecognizable',
   },
   {
     id: 'instruction_line_detail',
