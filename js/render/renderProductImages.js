@@ -19,11 +19,18 @@ import {
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductServicePoster,
   ensureProductShowcase,
+  evaluateProductOutputs,
+  evaluateProductShotQuality,
   evaluateProductShowcase,
+  getProductOutputFileName,
   getProductImageShotType,
   getProductImageStyle,
   getProductPortfolioPreset,
 } from '../product/ProductImageWorkflow.js';
+import {
+  PRODUCT_SHOWCASE_EXAMPLES,
+  getProductShowcaseExample,
+} from '../product/ProductShowcaseExamples.js';
 import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $ } from './renderCommon.js';
@@ -215,10 +222,106 @@ function renderReference(showcase) {
   `;
 }
 
+function qualityBadgeClass(level) {
+  return {
+    strong: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+    ready: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+    warn: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+    bad: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+  }[level] || 'bg-bg-700 text-gray-400 border-line';
+}
+
+function renderShowcaseExamplePanel(showcase) {
+  const selected = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
+  return `
+    <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-100">接单案例库</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">选择常见商品案例，一键填充 Brief、服务说明和六图方案。</p>
+        </div>
+        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">6 类案例</span>
+      </div>
+      <div class="space-y-3">
+        <label class="block">
+          <span class="text-[11px] text-gray-500">案例模板</span>
+          <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+            ${PRODUCT_SHOWCASE_EXAMPLES.map(example =>
+              `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
+            ).join('')}
+          </select>
+        </label>
+        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
+          <div class="text-xs font-semibold text-gray-100">${escapeHtml(selected.productName)}</div>
+          <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)}</div>
+          <p class="mt-2 text-[11px] leading-relaxed text-gray-400 line-clamp-3">${escapeHtml(selected.sellingPoints)}</p>
+        </div>
+        <button id="btnProductApplyExample" class="w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用案例并生成六图</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderProductOutputManager(showcase, outputReport) {
+  const firstIssue = [...outputReport.issues, ...outputReport.warnings][0] || '成品状态正常，可按需下载或复制 Prompt。';
+  return `
+    <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-100">成品管理</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">集中检查已成图、失败任务、占位图和可交付 Prompt。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnProductDownloadAllOutputs" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition" ${outputReport.metrics.downloadable ? '' : 'disabled'}>下载全部成图</button>
+          <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部 Prompt</button>
+          <button id="btnProductRetryFailedShots" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${outputReport.metrics.failed ? '' : 'disabled'}>重试失败</button>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">成品分</div>
+          <div class="text-xl font-bold ${outputReport.ready ? 'text-emerald-400' : 'text-accent'}">${outputReport.score}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">可下载</div>
+          <div class="text-xl font-bold text-emerald-400">${outputReport.metrics.downloadable}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">失败</div>
+          <div class="text-xl font-bold ${outputReport.metrics.failed ? 'text-rose-400' : 'text-gray-100'}">${outputReport.metrics.failed}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">队列中</div>
+          <div class="text-xl font-bold ${outputReport.metrics.pending ? 'text-amber-400' : 'text-gray-100'}">${outputReport.metrics.pending}</div>
+        </div>
+        <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
+          <div class="text-[11px] text-gray-500">模板图</div>
+          <div class="text-xl font-bold text-gray-100">${outputReport.metrics.templateShots}</div>
+        </div>
+      </div>
+      <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
+        ${escapeHtml(firstIssue)}
+      </div>
+      ${outputReport.metrics.downloadable ? `
+        <div class="mt-3 space-y-1.5">
+          ${showcase.shots.filter(shot => shot.status === 'completed' && shot.imageUrl).slice(0, 4).map((shot, index) => `
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-bg-800/35 px-3 py-2 text-[11px] text-gray-400">
+              <span class="truncate">${escapeHtml(shot.title || getProductImageShotType(shot.typeId).title)}</span>
+              <span class="shrink-0 text-gray-500">${escapeHtml(getProductOutputFileName(showcase, shot, index))}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderShotCard(shot) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
   const hasImage = !!shot.imageUrl;
+  const quality = evaluateProductShotQuality(shot);
+  const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
   return `
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
@@ -232,6 +335,7 @@ function renderShotCard(shot) {
             </div>`}
         <span class="${`absolute top-2 left-2 px-2 py-0.5 rounded-full border text-[10px] ${shotStatusClass(shot.status)}`}">${escapeHtml(shotStatusLabel(shot.status))}</span>
         <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/55 text-[10px] text-gray-200">${escapeHtml(shot.size || shotType.size)}</span>
+        <span class="${`absolute bottom-2 left-2 px-2 py-0.5 rounded-full border text-[10px] ${qualityBadgeClass(quality.level)}`}">${quality.score} · ${escapeHtml(quality.label)}</span>
       </div>
       <div class="p-3">
         <div class="flex items-start justify-between gap-2">
@@ -241,6 +345,7 @@ function renderShotCard(shot) {
           </div>
         </div>
         <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
+        ${qualityNotes ? `<p class="mt-2 text-[11px] leading-relaxed text-amber-300/85 line-clamp-2">${escapeHtml(qualityNotes)}</p>` : ''}
         <div class="mt-3 flex flex-wrap gap-1.5">
           <button class="product-generate-shot px-2.5 py-1.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition" data-shot-id="${escapeHtml(shot.id)}">
             ${hasImage ? '重跑' : '生成'}
@@ -260,6 +365,7 @@ export function renderProductImageView() {
 
   const showcase = ensureProductShowcase(project);
   const report = evaluateProductShowcase(project);
+  const outputReport = evaluateProductOutputs(project);
   const apiConfig = getApiConfig();
   const apiStatus = getApiStatus();
   const shots = showcase.shots || [];
@@ -286,93 +392,96 @@ export function renderProductImageView() {
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
-        <section class="rounded-xl border border-line bg-bg-900/40 p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
-            <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
-          </div>
-          <div class="space-y-3">
-            <label class="block">
-              <span class="text-[11px] text-gray-500">商品名称</span>
-              <input id="productNameInput" value="${escapeHtml(showcase.productName || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：玻尿酸修护精华" />
-            </label>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">品类</span>
-              <input id="productCategoryInput" value="${escapeHtml(showcase.category || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="护肤品 / 咖啡 / 耳机 / 首饰" />
-            </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <section class="space-y-4">
+          ${renderShowcaseExamplePanel(showcase)}
+          <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
+              <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
+            </div>
+            <div class="space-y-3">
               <label class="block">
-                <span class="text-[11px] text-gray-500">品类模板</span>
-                <select id="productCategoryTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                  ${categoryOptionList(showcase)}
-                </select>
+                <span class="text-[11px] text-gray-500">商品名称</span>
+                <input id="productNameInput" value="${escapeHtml(showcase.productName || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：玻尿酸修护精华" />
               </label>
               <label class="block">
-                <span class="text-[11px] text-gray-500">投放平台</span>
-                <select id="productPlatformSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                  ${optionList(PRODUCT_PLATFORM_GUIDES, platformGuide.id)}
-                </select>
+                <span class="text-[11px] text-gray-500">品类</span>
+                <input id="productCategoryInput" value="${escapeHtml(showcase.category || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="护肤品 / 咖啡 / 耳机 / 首饰" />
               </label>
-            </div>
-            <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
-              Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
-            </div>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">展示图套图预设</span>
-              <select id="productPortfolioPresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                ${optionList(PRODUCT_PORTFOLIO_PRESETS, portfolioPreset.id)}
-              </select>
-              <span class="mt-1 block text-[11px] leading-relaxed text-gray-500">${escapeHtml(portfolioPreset.description)}</span>
-            </label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">品类模板</span>
+                  <select id="productCategoryTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                    ${categoryOptionList(showcase)}
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">投放平台</span>
+                  <select id="productPlatformSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                    ${optionList(PRODUCT_PLATFORM_GUIDES, platformGuide.id)}
+                  </select>
+                </label>
+              </div>
+              <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
+                Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
+              </div>
               <label class="block">
-                <span class="text-[11px] text-gray-500">模板生图模型</span>
-                <select id="productImageModelSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                  ${getProductImageModelOptions(showcase, apiConfig)}
+                <span class="text-[11px] text-gray-500">展示图套图预设</span>
+                <select id="productPortfolioPresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_PORTFOLIO_PRESETS, portfolioPreset.id)}
                 </select>
+                <span class="mt-1 block text-[11px] leading-relaxed text-gray-500">${escapeHtml(portfolioPreset.description)}</span>
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">模板生图模型</span>
+                  <select id="productImageModelSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                    ${getProductImageModelOptions(showcase, apiConfig)}
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">模板提示词</span>
+                  <select id="productPromptTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                    ${promptTemplateOptionList(promptTemplate.id)}
+                  </select>
+                </label>
+              </div>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">自定义模型 ID（可选）</span>
+                <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
+              </label>
+              <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
+                <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
+                <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
+                <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
+              </div>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">品牌调性</span>
+                <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
               </label>
               <label class="block">
-                <span class="text-[11px] text-gray-500">模板提示词</span>
-                <select id="productPromptTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                  ${promptTemplateOptionList(promptTemplate.id)}
-                </select>
+                <span class="text-[11px] text-gray-500">目标人群</span>
+                <input id="productAudienceInput" value="${escapeHtml(showcase.audience || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：都市白领女性" />
               </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">卖点</span>
+                <textarea id="productSellingPointsInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="用逗号分隔，如：保湿, 修护, 轻薄">${escapeHtml(showcase.sellingPoints || '')}</textarea>
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">包装/外观细节</span>
+                <textarea id="productPackageInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="瓶身、材质、颜色、包装结构">${escapeHtml(showcase.packageDetails || '')}</textarea>
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">色彩方向</span>
+                <input id="productColorPaletteInput" value="${escapeHtml(showcase.colorPalette || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="白色, 银色, 冰蓝" />
+              </label>
+              <div>
+                <span class="text-[11px] text-gray-500 block mb-1">参考图</span>
+                ${renderReference(showcase)}
+                ${showcase.referenceImageUrl ? `<button id="btnProductClearReference" class="mt-2 text-[11px] text-rose-400 hover:text-rose-300">移除参考图</button>` : ''}
+              </div>
+              <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存 Brief 并刷新 Prompt</button>
             </div>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">自定义模型 ID（可选）</span>
-              <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
-            </label>
-            <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
-              <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
-              <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
-              <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
-            </div>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">品牌调性</span>
-              <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
-            </label>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">目标人群</span>
-              <input id="productAudienceInput" value="${escapeHtml(showcase.audience || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：都市白领女性" />
-            </label>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">卖点</span>
-              <textarea id="productSellingPointsInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="用逗号分隔，如：保湿, 修护, 轻薄">${escapeHtml(showcase.sellingPoints || '')}</textarea>
-            </label>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">包装/外观细节</span>
-              <textarea id="productPackageInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="瓶身、材质、颜色、包装结构">${escapeHtml(showcase.packageDetails || '')}</textarea>
-            </label>
-            <label class="block">
-              <span class="text-[11px] text-gray-500">色彩方向</span>
-              <input id="productColorPaletteInput" value="${escapeHtml(showcase.colorPalette || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="白色, 银色, 冰蓝" />
-            </label>
-            <div>
-              <span class="text-[11px] text-gray-500 block mb-1">参考图</span>
-              ${renderReference(showcase)}
-              ${showcase.referenceImageUrl ? `<button id="btnProductClearReference" class="mt-2 text-[11px] text-rose-400 hover:text-rose-300">移除参考图</button>` : ''}
-            </div>
-            <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存 Brief 并刷新 Prompt</button>
           </div>
         </section>
 
@@ -401,6 +510,8 @@ export function renderProductImageView() {
               ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
             </div>
           ` : ''}
+
+          ${renderProductOutputManager(showcase, outputReport)}
 
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">

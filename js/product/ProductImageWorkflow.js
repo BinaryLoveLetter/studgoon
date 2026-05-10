@@ -190,6 +190,7 @@ export function createDefaultProductShowcase() {
     promptTemplateId: PRODUCT_PROMPT_TEMPLATES[0].id,
     imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
     imageModelCustom: '',
+    showcaseExampleId: '',
     shots: [],
     selectedShotId: '',
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -226,6 +227,7 @@ export function ensureProductShowcase(project) {
     'promptTemplateId',
     'imageModel',
     'imageModelCustom',
+    'showcaseExampleId',
   ]) {
     if (!toText(project.productShowcase[key])) {
       project.productShowcase[key] = defaults[key];
@@ -260,6 +262,7 @@ export function applyProductDemoBrief(showcase) {
     promptTemplateId: 'white_main_clean',
     imageModel: existingImageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
     imageModelCustom: existingCustomModel,
+    showcaseExampleId: 'skincare_repair_serum',
     updatedAt: Date.now(),
   });
   return showcase;
@@ -435,6 +438,160 @@ export function createProductImageTasks(project, options = {}) {
       promptTemplateId: shot.promptTemplateId || '',
     },
   }));
+}
+
+export function evaluateProductShotQuality(shot = {}) {
+  const promptLength = toText(shot.prompt).length;
+  const hasImage = !!toText(shot.imageUrl);
+  const status = toText(shot.status) || 'draft';
+  const hasMockImage = /^https:\/\/placehold\.co\//i.test(toText(shot.imageUrl))
+    || /^data:image\/svg\+xml/i.test(toText(shot.imageUrl))
+    || /mock|placeholder/i.test(toText(shot.imageUrl));
+  const hasSize = /^\d{3,5}x\d{3,5}$/.test(toText(shot.size));
+  const issues = [];
+  const warnings = [];
+  let score = 50;
+
+  if (status === 'completed' && hasImage) {
+    score += 28;
+  } else if (status === 'failed') {
+    score -= 35;
+    issues.push('生成失败');
+  } else if (status === 'pending' || status === 'running') {
+    score -= 10;
+    warnings.push('仍在生成队列中');
+  } else {
+    score -= 18;
+    issues.push('未成图');
+  }
+
+  if (!hasImage) {
+    score -= 12;
+    if (!issues.includes('未成图')) issues.push('未成图');
+  }
+  if (hasMockImage) {
+    score -= 12;
+    warnings.push('疑似 Mock 占位图');
+  }
+  if (promptLength >= 160) {
+    score += 12;
+  } else if (promptLength >= 80) {
+    score += 6;
+  } else {
+    score -= 14;
+    issues.push('Prompt 信息不足');
+  }
+  if (toText(shot.neg)) {
+    score += 6;
+  } else {
+    score -= 6;
+    warnings.push('缺少负面词');
+  }
+  if (hasSize) {
+    score += 4;
+  } else {
+    score -= 4;
+    warnings.push('尺寸未规范');
+  }
+  if (toText(shot.promptTemplateId)) score += 3;
+  if (toText(shot.categoryTemplateId)) score += 3;
+  if (toText(shot.platformId)) score += 2;
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  return {
+    score,
+    ready: score >= 70 && status === 'completed' && hasImage && !hasMockImage,
+    downloadable: status === 'completed' && hasImage,
+    hasMockImage,
+    issues,
+    warnings,
+    label: score >= 85 ? '优秀' : score >= 70 ? '可交付' : score >= 50 ? '需复核' : '需重做',
+    level: score >= 85 ? 'strong' : score >= 70 ? 'ready' : score >= 50 ? 'warn' : 'bad',
+  };
+}
+
+export function evaluateProductOutputs(project) {
+  const showcase = ensureProductShowcase(project);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const shotReports = shots.map(shot => ({
+    shotId: shot.id,
+    title: shot.title,
+    ...evaluateProductShotQuality(shot),
+  }));
+  const total = shots.length;
+  const completed = shots.filter(shot => shot.status === 'completed' && toText(shot.imageUrl)).length;
+  const failed = shots.filter(shot => shot.status === 'failed').length;
+  const pending = shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length;
+  const draft = shots.filter(shot => !['completed', 'failed', 'pending', 'running'].includes(toText(shot.status))).length;
+  const downloadable = shotReports.filter(report => report.downloadable).length;
+  const mockImages = shotReports.filter(report => report.hasMockImage).length;
+  const templateShots = shots.filter(shot => toText(shot.promptTemplateId)).length;
+  const readyShots = shotReports.filter(report => report.ready).length;
+  const averageShotScore = total
+    ? Math.round(shotReports.reduce((sum, report) => sum + report.score, 0) / total)
+    : 0;
+  const styleCoverage = new Set(shots.map(shot => shot.styleId).filter(Boolean)).size;
+  const portfolioReady = readyShots >= Math.min(4, Math.max(1, total))
+    && failed === 0
+    && pending === 0
+    && styleCoverage >= 3;
+  const score = Math.max(0, Math.min(100, Math.round(
+    averageShotScore * 0.55
+    + (total >= 6 ? 14 : total * 2)
+    + Math.min(12, styleCoverage * 3)
+    + Math.min(8, templateShots * 2)
+    + (portfolioReady ? 11 : 0)
+    - failed * 8
+    - pending * 3
+    - mockImages * 4
+  )));
+
+  return {
+    ready: portfolioReady,
+    score,
+    portfolioReady,
+    shotReports,
+    issues: [
+      total === 0 ? '尚未生成展示图方案' : '',
+      completed === 0 ? '尚无可下载成图' : '',
+      failed > 0 ? `${failed} 张成图失败，建议重试` : '',
+      mockImages > 0 ? `${mockImages} 张疑似占位图，真实接单前需重跑` : '',
+    ].filter(Boolean),
+    warnings: [
+      readyShots < 4 ? '接单案例建议至少保留 4 张可交付成图' : '',
+      styleCoverage < 3 ? '风格覆盖不足，建议包含主图、海报、场景和细节' : '',
+      templateShots === 0 ? '可套用模板提示词提高案例复用效率' : '',
+    ].filter(Boolean),
+    metrics: {
+      total,
+      completed,
+      failed,
+      pending,
+      draft,
+      downloadable,
+      templateShots,
+      mockImages,
+      readyShots,
+      styleCoverage,
+      averageShotScore,
+    },
+  };
+}
+
+export function getProductOutputFileName(showcase = {}, shot = {}, index = 0) {
+  const rawName = [
+    toText(showcase.productName) || '商品图',
+    toText(shot.title) || getProductImageShotType(shot.typeId).title,
+    toText(shot.size) || getProductImageShotType(shot.typeId).size,
+    String(index + 1).padStart(2, '0'),
+  ].join('_');
+  const safeName = rawName
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .slice(0, 120)
+    .replace(/[._-]+$/g, '');
+  return `${safeName || '商品图成品'}.png`;
 }
 
 export function evaluateProductShowcase(project) {

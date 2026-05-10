@@ -6,13 +6,21 @@ import {
   buildProductServicePoster,
   createDefaultProductShowcase,
   createProductImageTasks,
+  createProductShot,
   createProductShotFromPromptTemplate,
   ensureProductShowcase,
+  evaluateProductOutputs,
+  evaluateProductShotQuality,
   evaluateProductShowcase,
+  getProductOutputFileName,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
 import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
+import {
+  PRODUCT_SHOWCASE_EXAMPLES,
+  applyProductShowcaseExample,
+} from '../js/product/ProductShowcaseExamples.js';
 
 function makeProject() {
   return {
@@ -155,5 +163,56 @@ describe('ProductImageWorkflow', () => {
     expect(report.metrics.completed).toBe(4);
     expect(report.metrics.servicePosterItems).toBeGreaterThanOrEqual(4);
     expect(report.score).toBeGreaterThanOrEqual(70);
+  });
+
+  it('scores product outputs and flags mock images for finished asset management', () => {
+    const project = makeProject();
+    const showcase = applyProductDemoBrief(ensureProductShowcase(project));
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+    showcase.shots.forEach((shot, index) => {
+      shot.status = index < 4 ? 'completed' : 'failed';
+      shot.imageUrl = index < 4 ? `https://placehold.co/1024/abc/fff?text=${index}` : '';
+    });
+
+    const shotReport = evaluateProductShotQuality(showcase.shots[0]);
+    const outputReport = evaluateProductOutputs(project);
+
+    expect(shotReport.downloadable).toBe(true);
+    expect(shotReport.hasMockImage).toBe(true);
+    expect(outputReport.metrics.downloadable).toBe(4);
+    expect(outputReport.metrics.failed).toBe(2);
+    expect(outputReport.metrics.mockImages).toBe(4);
+    expect(outputReport.issues.join(' ')).toContain('疑似占位图');
+  });
+
+  it('builds safe product output filenames for bulk downloads', () => {
+    const showcase = {
+      ...createDefaultProductShowcase(),
+      productName: '香水/礼盒:测试*款',
+    };
+    const shot = createProductShot(showcase, 'premium_poster', {
+      title: '高级海报<>',
+      size: '1024x1536',
+      imageUrl: 'data:image/png;base64,abc',
+      status: 'completed',
+    });
+
+    expect(getProductOutputFileName(showcase, shot, 2)).toBe('香水-礼盒-测试-款_高级海报--_1024x1536_03.png');
+  });
+
+  it('applies product showcase examples and produces a six-shot portfolio plan', () => {
+    const showcase = createDefaultProductShowcase();
+    applyProductShowcaseExample(showcase, 'electronics_noise_canceling_earbuds');
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+
+    expect(PRODUCT_SHOWCASE_EXAMPLES.length).toBeGreaterThanOrEqual(6);
+    expect(showcase.showcaseExampleId).toBe('electronics_noise_canceling_earbuds');
+    expect(showcase.productName).toBe('降噪蓝牙耳机');
+    expect(showcase.categoryTemplateId).toBe('electronics');
+    expect(showcase.platformId).toBe('jd');
+    expect(showcase.promptTemplateId).toBe('marketplace_bundle');
+    expect(showcase.serviceTitle).toContain('数码商品图');
+    expect(showcase.shots).toHaveLength(6);
+    expect(showcase.shots[0].prompt).toContain('降噪蓝牙耳机');
   });
 });

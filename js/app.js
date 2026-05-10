@@ -15,8 +15,10 @@ import {
   createProductImageTasks,
   createProductShot,
   ensureProductShowcase,
+  getProductOutputFileName,
   refreshProductShotPrompts,
 } from './product/ProductImageWorkflow.js';
+import { applyProductShowcaseExample } from './product/ProductShowcaseExamples.js';
 import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
 
 // Handler imports
@@ -302,6 +304,7 @@ function saveProductBriefFromForm() {
   const project = getCurrentProject();
   if (!project) return null;
   const showcase = ensureProductShowcase(project);
+  showcase.showcaseExampleId = document.getElementById('productShowcaseExampleSelect')?.value || showcase.showcaseExampleId || '';
   showcase.productName = document.getElementById('productNameInput')?.value?.trim() || '';
   showcase.category = document.getElementById('productCategoryInput')?.value?.trim() || '';
   showcase.categoryTemplateId = document.getElementById('productCategoryTemplateSelect')?.value || '';
@@ -328,6 +331,31 @@ function saveProductBriefFromForm() {
   refreshProductShotPrompts(showcase);
   forcePersist();
   return showcase;
+}
+
+function clearProductTasksForShots(shotIds = []) {
+  const ids = new Set(shotIds.filter(Boolean));
+  if (!ids.size) return 0;
+  const queue = getTaskQueue();
+  const tasks = Array.isArray(queue.tasks) ? [...queue.tasks] : [];
+  let removed = 0;
+  for (const task of tasks) {
+    if (ids.has(task.productShotId)) {
+      queue.remove(task.id);
+      removed++;
+    }
+  }
+  return removed;
+}
+
+function downloadUrl(url, fileName) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 function handleProductSaveBrief() {
@@ -361,6 +389,21 @@ function handleProductBuildPlan() {
   showcase.updatedAt = Date.now();
   forcePersist();
   showToast('已生成商品图展示方案');
+  render();
+}
+
+function handleProductApplyExample() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const exampleId = document.getElementById('productShowcaseExampleSelect')?.value || showcase.showcaseExampleId || '';
+  applyProductShowcaseExample(showcase, exampleId);
+  showcase.showcaseExampleId = exampleId;
+  showcase.shots = buildDefaultProductShotPlan(showcase);
+  showcase.selectedShotId = showcase.shots[0]?.id || '';
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已套用接单案例并生成六图方案');
   render();
 }
 
@@ -425,6 +468,54 @@ function queueProductShots(shotIds = null, options = {}) {
 
 function handleProductGenerateAll() {
   queueProductShots(null, { regenerate: true });
+}
+
+function handleProductDownloadAllOutputs() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const outputs = showcase.shots.filter(shot => shot.status === 'completed' && shot.imageUrl);
+  if (!outputs.length) {
+    showToast('暂无可下载成图', false);
+    return;
+  }
+  outputs.forEach((shot, index) => {
+    setTimeout(() => downloadUrl(shot.imageUrl, getProductOutputFileName(showcase, shot, index)), index * 120);
+  });
+  showToast(`已开始下载 ${outputs.length} 张成图`);
+}
+
+function handleProductCopyAllPrompts() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const prompts = showcase.shots
+    .filter(shot => shot.prompt)
+    .map((shot, index) => [
+      `# ${index + 1}. ${shot.title || '商品图'}`,
+      `Size: ${shot.size || '1024x1024'}`,
+      `Prompt: ${shot.prompt}`,
+      shot.neg ? `Negative: ${shot.neg}` : '',
+    ].filter(Boolean).join('\n'))
+    .join('\n\n');
+  if (!prompts) {
+    showToast('暂无可复制 Prompt', false);
+    return;
+  }
+  copyText(prompts).then(() => showToast('全部商品图 Prompt 已复制')).catch(() => showToast('复制失败', false));
+}
+
+function handleProductRetryFailedShots() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const failedIds = showcase.shots.filter(shot => shot.status === 'failed').map(shot => shot.id);
+  if (!failedIds.length) {
+    showToast('没有失败成图可重试', false);
+    return;
+  }
+  clearProductTasksForShots(failedIds);
+  queueProductShots(failedIds, { regenerate: true });
 }
 
 function handleProductSaveServicePoster() {
@@ -678,10 +769,14 @@ const CLICK_HANDLERS = {
   // Product image workflow
   '#btnProductSaveBrief': handleProductSaveBrief,
   '#btnProductDemoBrief': handleProductDemoBrief,
+  '#btnProductApplyExample': handleProductApplyExample,
   '#btnProductBuildPlan': handleProductBuildPlan,
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductAddTemplateShot': handleProductAddTemplateShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
+  '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
+  '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,
+  '#btnProductRetryFailedShots': handleProductRetryFailedShots,
   '#btnProductSaveServicePoster': handleProductSaveServicePoster,
   '#btnProductDownloadServicePoster': handleProductDownloadServicePoster,
   '#btnProductDownloadServicePosterInline': handleProductDownloadServicePoster,
@@ -726,6 +821,15 @@ function handleAppDelegatedChange(e) {
     const showcase = ensureProductShowcase(project);
     showcase.imageModel = e.target.value || showcase.imageModel || 'imge-2';
     showcase.imageModelCustom = '';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
+  }
+  if (e.target?.id === 'productShowcaseExampleSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.showcaseExampleId = e.target.value || showcase.showcaseExampleId || '';
     showcase.updatedAt = Date.now();
     forcePersist();
     render();
