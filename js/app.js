@@ -16,6 +16,7 @@ import {
   ensureProductShowcase,
   refreshProductShotPrompts,
 } from './product/ProductImageWorkflow.js';
+import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
 
 // Handler imports
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport, readFileAsDataURL } from './handlers/handlersCommon.js';
@@ -304,11 +305,19 @@ function saveProductBriefFromForm() {
   showcase.category = document.getElementById('productCategoryInput')?.value?.trim() || '';
   showcase.categoryTemplateId = document.getElementById('productCategoryTemplateSelect')?.value || '';
   showcase.platformId = document.getElementById('productPlatformSelect')?.value || showcase.platformId || 'portfolio';
+  showcase.portfolioPresetId = document.getElementById('productPortfolioPresetSelect')?.value || showcase.portfolioPresetId || 'starter_service_pack';
   showcase.brandStyle = document.getElementById('productBrandStyleInput')?.value?.trim() || '';
   showcase.audience = document.getElementById('productAudienceInput')?.value?.trim() || '';
   showcase.sellingPoints = document.getElementById('productSellingPointsInput')?.value?.trim() || '';
   showcase.packageDetails = document.getElementById('productPackageInput')?.value?.trim() || '';
   showcase.colorPalette = document.getElementById('productColorPaletteInput')?.value?.trim() || '';
+  showcase.servicePosterTheme = document.getElementById('productServicePosterThemeSelect')?.value || showcase.servicePosterTheme || 'clean_studio';
+  showcase.serviceTitle = document.getElementById('productServiceTitleInput')?.value?.trim() || showcase.serviceTitle || '';
+  showcase.serviceSubtitle = document.getElementById('productServiceSubtitleInput')?.value?.trim() || showcase.serviceSubtitle || '';
+  showcase.serviceDeliverables = document.getElementById('productServiceDeliverablesInput')?.value?.trim() || showcase.serviceDeliverables || '';
+  showcase.serviceProcess = document.getElementById('productServiceProcessInput')?.value?.trim() || showcase.serviceProcess || '';
+  showcase.serviceProof = document.getElementById('productServiceProofInput')?.value?.trim() || showcase.serviceProof || '';
+  showcase.serviceCallToAction = document.getElementById('productServiceCtaInput')?.value?.trim() || showcase.serviceCallToAction || '';
   refreshProductShotPrompts(showcase);
   forcePersist();
   return showcase;
@@ -344,7 +353,7 @@ function handleProductBuildPlan() {
   showcase.selectedShotId = showcase.shots[0]?.id || '';
   showcase.updatedAt = Date.now();
   forcePersist();
-  showToast('已生成六张商品图展示方案');
+  showToast('已生成商品图展示方案');
   render();
 }
 
@@ -393,6 +402,20 @@ function queueProductShots(shotIds = null, options = {}) {
 
 function handleProductGenerateAll() {
   queueProductShots(null, { regenerate: true });
+}
+
+function handleProductSaveServicePoster() {
+  saveProductBriefFromForm();
+  showToast('服务说明图已保存');
+  render();
+}
+
+function handleProductDownloadServicePoster() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  downloadProductServicePoster(showcase, `${showcase.productName || '商品图接单'}_服务说明图.png`);
+  showToast('已导出服务说明图 PNG');
 }
 
 function handleProductGenerateShot(e, target) {
@@ -635,6 +658,9 @@ const CLICK_HANDLERS = {
   '#btnProductBuildPlan': handleProductBuildPlan,
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
+  '#btnProductSaveServicePoster': handleProductSaveServicePoster,
+  '#btnProductDownloadServicePoster': handleProductDownloadServicePoster,
+  '#btnProductDownloadServicePosterInline': handleProductDownloadServicePoster,
   '.product-generate-shot': handleProductGenerateShot,
   '.product-copy-prompt': handleProductCopyPrompt,
   '.product-delete-shot': handleProductDeleteShot,

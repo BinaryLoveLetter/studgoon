@@ -91,6 +91,48 @@ export const PRODUCT_IMAGE_SHOT_TYPES = [
   },
 ];
 
+export const PRODUCT_SERVICE_POSTER_THEMES = [
+  {
+    id: 'clean_studio',
+    name: '清爽工作室',
+    accent: '#38bdf8',
+    background: 'linear-gradient(135deg, #07111f 0%, #101827 46%, #14202f 100%)',
+  },
+  {
+    id: 'premium_gold',
+    name: '高级质感',
+    accent: '#f59e0b',
+    background: 'linear-gradient(135deg, #111827 0%, #1f2937 48%, #0f172a 100%)',
+  },
+  {
+    id: 'fresh_green',
+    name: '自然清新',
+    accent: '#22c55e',
+    background: 'linear-gradient(135deg, #06231b 0%, #12372d 50%, #0f172a 100%)',
+  },
+];
+
+export const PRODUCT_PORTFOLIO_PRESETS = [
+  {
+    id: 'starter_service_pack',
+    name: '接单展示基础包',
+    description: '适合先做朋友圈、小红书、接单主页展示，突出“我能做什么”。',
+    shotTypeIds: ['hero_white', 'premium_poster', 'lifestyle_scene', 'social_square', 'macro_detail', 'set_bundle'],
+  },
+  {
+    id: 'marketplace_pack',
+    name: '电商详情页套图',
+    description: '适合淘宝、京东、拼多多商品页，强调主图、卖点、细节和套装。',
+    shotTypeIds: ['hero_white', 'set_bundle', 'macro_detail', 'premium_poster', 'hero_white', 'lifestyle_scene'],
+  },
+  {
+    id: 'social_content_pack',
+    name: '社媒种草套图',
+    description: '适合小红书、抖音封面和社媒投流，强调场景、钩子和质感。',
+    shotTypeIds: ['social_square', 'lifestyle_scene', 'premium_poster', 'macro_detail', 'social_square', 'set_bundle'],
+  },
+];
+
 function createId(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -104,6 +146,10 @@ function splitList(value) {
     .split(/[,，、\n]/)
     .map(item => item.trim())
     .filter(Boolean);
+}
+
+function clampList(items, max) {
+  return items.slice(0, max);
 }
 
 export function getProductImageStyle(styleId) {
@@ -127,6 +173,15 @@ export function createDefaultProductShowcase() {
     colorPalette: '',
     referenceImageUrl: '',
     referenceImageName: '',
+    serviceTitle: 'AI 商品图定制出图',
+    serviceSubtitle: '主图、海报、详情页、社媒封面一站式生成',
+    serviceOffer: '我提供什么',
+    serviceDeliverables: '电商白底主图, 高级广告海报, 小红书种草图, 详情页卖点图, 材质特写, 套装组合图',
+    serviceProcess: '提供商品资料, 确认风格方向, 批量生成初稿, 精修筛选交付',
+    serviceProof: '适合淘宝/京东/小红书/抖音接单展示',
+    serviceCallToAction: '发送商品图和需求，快速生成展示方案',
+    servicePosterTheme: 'clean_studio',
+    portfolioPresetId: 'starter_service_pack',
     shots: [],
     selectedShotId: '',
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -149,6 +204,22 @@ export function ensureProductShowcase(project) {
   if (!('categoryTemplateId' in project.productShowcase)) {
     project.productShowcase.categoryTemplateId = '';
   }
+  const defaults = createDefaultProductShowcase();
+  for (const key of [
+    'serviceTitle',
+    'serviceSubtitle',
+    'serviceOffer',
+    'serviceDeliverables',
+    'serviceProcess',
+    'serviceProof',
+    'serviceCallToAction',
+    'servicePosterTheme',
+    'portfolioPresetId',
+  ]) {
+    if (!toText(project.productShowcase[key])) {
+      project.productShowcase[key] = defaults[key];
+    }
+  }
   project.productShowcase.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
   return project.productShowcase;
 }
@@ -164,6 +235,15 @@ export function applyProductDemoBrief(showcase) {
     sellingPoints: '高保湿, 修护屏障, 清爽不黏腻, 透明质酸配方',
     packageDetails: '透明磨砂玻璃瓶, 银色泵头, 浅蓝色标签, 30ml',
     colorPalette: '冰蓝, 银色, 透明玻璃, 白色',
+    serviceTitle: 'AI 商品图定制出图',
+    serviceSubtitle: '主图、海报、详情页、社媒封面一站式生成',
+    serviceOffer: '我做什么',
+    serviceDeliverables: '电商白底主图, 高级广告海报, 小红书种草图, 详情页卖点图, 材质特写, 套装组合图',
+    serviceProcess: '提供商品资料, 确认风格方向, 批量生成初稿, 精修筛选交付',
+    serviceProof: '适合淘宝/京东/小红书/抖音接单展示',
+    serviceCallToAction: '发送商品图和需求，快速生成展示方案',
+    servicePosterTheme: 'clean_studio',
+    portfolioPresetId: 'starter_service_pack',
     updatedAt: Date.now(),
   });
   return showcase;
@@ -222,7 +302,46 @@ export function createProductShot(showcase = {}, typeId, overrides = {}) {
 }
 
 export function buildDefaultProductShotPlan(showcase = {}) {
-  return PRODUCT_IMAGE_SHOT_TYPES.map(type => createProductShot(showcase, type.id));
+  const preset = getProductPortfolioPreset(showcase.portfolioPresetId);
+  const sequence = preset.shotTypeIds.length ? preset.shotTypeIds : PRODUCT_IMAGE_SHOT_TYPES.map(type => type.id);
+  return sequence.map((typeId, index) => createProductShot(showcase, typeId, {
+    id: createId('pshot'),
+    title: index >= PRODUCT_IMAGE_SHOT_TYPES.length
+      ? `${getProductImageShotType(typeId).title} ${index + 1}`
+      : undefined,
+  }));
+}
+
+export function getProductPortfolioPreset(presetId) {
+  return PRODUCT_PORTFOLIO_PRESETS.find(preset => preset.id === presetId) || PRODUCT_PORTFOLIO_PRESETS[0];
+}
+
+export function getProductServicePosterTheme(themeId) {
+  return PRODUCT_SERVICE_POSTER_THEMES.find(theme => theme.id === themeId) || PRODUCT_SERVICE_POSTER_THEMES[0];
+}
+
+export function buildProductServicePoster(showcase = {}) {
+  const defaults = createDefaultProductShowcase();
+  const deliverables = clampList(splitList(showcase.serviceDeliverables || defaults.serviceDeliverables), 6);
+  const process = clampList(splitList(showcase.serviceProcess || defaults.serviceProcess), 4);
+  const sellingPoints = clampList(splitList(showcase.sellingPoints), 4);
+  const theme = getProductServicePosterTheme(showcase.servicePosterTheme);
+  return {
+    title: toText(showcase.serviceTitle) || defaults.serviceTitle,
+    subtitle: toText(showcase.serviceSubtitle) || defaults.serviceSubtitle,
+    offer: toText(showcase.serviceOffer) || defaults.serviceOffer,
+    productLine: [
+      toText(showcase.category) || '商品图',
+      getProductPlatformGuide(showcase.platformId).name,
+      getResolvedProductCategoryTemplate(showcase).name,
+    ].filter(Boolean).join(' · '),
+    deliverables,
+    process,
+    sellingPoints,
+    proof: toText(showcase.serviceProof) || defaults.serviceProof,
+    callToAction: toText(showcase.serviceCallToAction) || defaults.serviceCallToAction,
+    theme,
+  };
 }
 
 export function refreshProductShotPrompts(showcase = {}) {
@@ -294,6 +413,8 @@ export function evaluateProductShowcase(project) {
   const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
   const briefReady = !!(toText(showcase.productName) && toText(showcase.category) && toText(showcase.sellingPoints));
   const knowledgeReady = categoryTemplate.id !== 'general' && !!toText(showcase.platformId);
+  const poster = buildProductServicePoster(showcase);
+  const servicePosterReady = poster.deliverables.length >= 4 && poster.process.length >= 3 && !!poster.title;
   const portfolioReady = completed >= Math.min(4, Math.max(1, shots.length)) && styleCoverage >= 3;
   const score = Math.min(100, Math.round(
     (briefReady ? 25 : 0)
@@ -302,6 +423,7 @@ export function evaluateProductShowcase(project) {
     + (shots.length ? (promptReady / shots.length) * 10 : 0)
     + Math.min(10, styleCoverage * 2)
     + (knowledgeReady ? 5 : 0)
+    + (servicePosterReady ? 5 : 0)
     - failed * 8
     - pending * 2
   ));
@@ -311,6 +433,7 @@ export function evaluateProductShowcase(project) {
     score,
     briefReady,
     knowledgeReady,
+    servicePosterReady,
     portfolioReady,
     issues: [
       !briefReady ? '商品信息未补齐' : '',
@@ -319,6 +442,7 @@ export function evaluateProductShowcase(project) {
     ].filter(Boolean),
     warnings: [
       !knowledgeReady ? '建议选择更具体的品类模板和投放平台，以提升 Prompt 稳定性' : '',
+      !servicePosterReady ? '建议补齐服务说明图的交付内容和流程' : '',
       completed < 4 ? '接单展示建议至少准备 4 张不同风格成图' : '',
       styleCoverage < 3 ? '风格覆盖不足，建议包含主图、广告、场景、详情页' : '',
     ].filter(Boolean),
@@ -329,6 +453,7 @@ export function evaluateProductShowcase(project) {
       failed,
       promptReady,
       styleCoverage,
+      servicePosterItems: poster.deliverables.length,
       categoryTemplateId: categoryTemplate.id,
       platformId: getProductPlatformGuide(showcase.platformId).id,
     },

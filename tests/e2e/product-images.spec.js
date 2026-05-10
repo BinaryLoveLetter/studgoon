@@ -11,6 +11,9 @@ function readProductContract(page) {
       productName: project?.productShowcase?.productName || '',
       categoryTemplateId: project?.productShowcase?.categoryTemplateId || '',
       platformId: project?.productShowcase?.platformId || '',
+      portfolioPresetId: project?.productShowcase?.portfolioPresetId || '',
+      serviceTitle: project?.productShowcase?.serviceTitle || '',
+      servicePosterTheme: project?.productShowcase?.servicePosterTheme || '',
       shots: shots.length,
       pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
       productTasks: queue.filter(task => task.source === 'product-showcase').length,
@@ -53,13 +56,19 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
   await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
+  await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
+  await expect(page.getByText('服务说明图')).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
   await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
+  await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 商品图定制出图');
+  await expect(page.getByText('AI 商品图定制出图').first()).toBeVisible();
+  await page.locator('#productServicePosterThemeSelect').selectOption('premium_gold');
+  await page.locator('#btnProductSaveServicePoster').click();
   await page.locator('#btnProductBuildPlan').click();
 
-  await expect(page.getByText('白底主图')).toBeVisible();
-  await expect(page.getByText('高级广告海报')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '白底主图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '高级广告海报' })).toBeVisible();
 
   await page.locator('#btnProductGenerateAll').click();
 
@@ -70,6 +79,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     productName: '玻尿酸修护精华',
     categoryTemplateId: 'skincare',
     platformId: 'xiaohongshu',
+    portfolioPresetId: 'starter_service_pack',
+    serviceTitle: 'AI 商品图定制出图',
+    servicePosterTheme: 'premium_gold',
     shots: 6,
     productTasks: 6,
     hasProductShotIds: true,

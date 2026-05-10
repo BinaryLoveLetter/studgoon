@@ -3,6 +3,7 @@ import {
   applyProductDemoBrief,
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
+  buildProductServicePoster,
   createDefaultProductShowcase,
   createProductImageTasks,
   ensureProductShowcase,
@@ -26,6 +27,8 @@ describe('ProductImageWorkflow', () => {
     expect(project.productShowcase).toBe(showcase);
     expect(showcase.shots).toEqual([]);
     expect(showcase.productName).toBe('');
+    expect(showcase.serviceTitle).toBe('AI 商品图定制出图');
+    expect(showcase.portfolioPresetId).toBe('starter_service_pack');
   });
 
   it('builds commercial product prompts from the brief and shot plan', () => {
@@ -41,6 +44,17 @@ describe('ProductImageWorkflow', () => {
     expect(prompt).toContain('Xiaohongshu lifestyle cover aesthetic');
     expect(prompt).toContain('professional commercial product photography');
     expect(prompt).not.toMatch(/短剧|角色|分镜/);
+  });
+
+  it('builds a readable service poster contract for client-facing showcase images', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const poster = buildProductServicePoster(showcase);
+
+    expect(poster.title).toBe('AI 商品图定制出图');
+    expect(poster.deliverables).toContain('电商白底主图');
+    expect(poster.process).toHaveLength(4);
+    expect(poster.productLine).toContain('护肤品');
+    expect(poster.callToAction).toContain('发送商品图');
   });
 
   it('enriches prompts and negative prompts from category and platform knowledge', () => {
@@ -121,7 +135,9 @@ describe('ProductImageWorkflow', () => {
     const report = evaluateProductShowcase(project);
 
     expect(report.ready).toBe(true);
+    expect(report.servicePosterReady).toBe(true);
     expect(report.metrics.completed).toBe(4);
+    expect(report.metrics.servicePosterItems).toBeGreaterThanOrEqual(4);
     expect(report.score).toBeGreaterThanOrEqual(70);
   });
 });

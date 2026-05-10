@@ -8,10 +8,14 @@ import {
 import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
+  PRODUCT_PORTFOLIO_PRESETS,
+  PRODUCT_SERVICE_POSTER_THEMES,
+  buildProductServicePoster,
   ensureProductShowcase,
   evaluateProductShowcase,
   getProductImageShotType,
   getProductImageStyle,
+  getProductPortfolioPreset,
 } from '../product/ProductImageWorkflow.js';
 import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
@@ -28,6 +32,69 @@ function categoryOptionList(showcase) {
   return PRODUCT_CATEGORY_TEMPLATES.map(item =>
     `<option value="${escapeHtml(item.id)}" ${item.id === selectedTemplate.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
   ).join('');
+}
+
+function renderPillList(items, emptyText) {
+  if (!items.length) return `<span class="text-[11px] text-gray-500">${escapeHtml(emptyText)}</span>`;
+  return items.map(item =>
+    `<span class="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90">${escapeHtml(item)}</span>`
+  ).join('');
+}
+
+function renderProductServicePoster(showcase) {
+  const poster = buildProductServicePoster(showcase);
+  const accent = poster.theme.accent;
+  return `
+    <div id="productServicePosterCard" class="overflow-hidden rounded-xl border border-line/60 shadow-2xl shadow-black/20" style="background:${escapeHtml(poster.theme.background)}">
+      <div class="relative aspect-[4/5] min-h-[520px] p-6 sm:p-8">
+        <div class="absolute inset-x-0 top-0 h-1" style="background:${escapeHtml(accent)}"></div>
+        <div class="flex h-full flex-col">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">${escapeHtml(poster.offer)}</div>
+              <h3 class="mt-3 max-w-[420px] text-3xl font-black leading-tight text-white">${escapeHtml(poster.title)}</h3>
+              <p class="mt-3 max-w-[430px] text-sm leading-relaxed text-white/68">${escapeHtml(poster.subtitle)}</p>
+            </div>
+            <div class="shrink-0 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80">接单展示</div>
+          </div>
+
+          <div class="mt-6 rounded-lg border border-white/12 bg-black/18 p-4">
+            <div class="text-[11px] text-white/45">服务范围</div>
+            <div class="mt-2 flex flex-wrap gap-2">${renderPillList(poster.deliverables, '尚未填写交付内容')}</div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-[1.1fr_0.9fr]">
+            <div class="rounded-lg border border-white/12 bg-white/[0.06] p-4">
+              <div class="text-[11px] text-white/45">合作流程</div>
+              <div class="mt-3 space-y-2">
+                ${poster.process.map((item, index) => `
+                  <div class="flex items-center gap-2 text-xs text-white/78">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-black" style="background:${escapeHtml(accent)}">${index + 1}</span>
+                    <span>${escapeHtml(item)}</span>
+                  </div>
+                `).join('') || '<div class="text-[11px] text-white/45">尚未填写流程</div>'}
+              </div>
+            </div>
+            <div class="rounded-lg border border-white/12 bg-white/[0.06] p-4">
+              <div class="text-[11px] text-white/45">适用品类</div>
+              <div class="mt-2 text-sm font-semibold leading-relaxed text-white">${escapeHtml(poster.productLine)}</div>
+              <div class="mt-3 text-[11px] leading-relaxed text-white/62">${escapeHtml(poster.proof)}</div>
+            </div>
+          </div>
+
+          <div class="mt-5 rounded-lg border border-white/12 bg-black/16 p-4">
+            <div class="text-[11px] text-white/45">核心卖点</div>
+            <div class="mt-2 flex flex-wrap gap-2">${renderPillList(poster.sellingPoints, '保存商品卖点后自动展示')}</div>
+          </div>
+
+          <div class="mt-auto flex items-end justify-between gap-4 pt-5">
+            <div class="text-[11px] leading-relaxed text-white/55">商品资料 / 参考图 / 风格方向越完整，成图越稳定</div>
+            <div class="rounded-lg px-4 py-2 text-right text-sm font-bold text-black" style="background:${escapeHtml(accent)}">${escapeHtml(poster.callToAction)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function shotStatusLabel(status) {
@@ -118,6 +185,7 @@ export function renderProductImageView() {
   const completed = report.metrics.completed;
   const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
   const platformGuide = getProductPlatformGuide(showcase.platformId);
+  const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
 
   container.innerHTML = `
     <div class="space-y-5">
@@ -130,6 +198,7 @@ export function renderProductImageView() {
         <div class="flex flex-wrap gap-2">
           <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入样板</button>
           <button id="btnProductBuildPlan" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">生成六图方案</button>
+          <button id="btnProductDownloadServicePoster" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载说明图</button>
           <button id="btnProductGenerateAll" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition">批量生成</button>
         </div>
       </div>
@@ -166,6 +235,13 @@ export function renderProductImageView() {
             <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
               Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
             </div>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">展示图套图预设</span>
+              <select id="productPortfolioPresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                ${optionList(PRODUCT_PORTFOLIO_PRESETS, portfolioPreset.id)}
+              </select>
+              <span class="mt-1 block text-[11px] leading-relaxed text-gray-500">${escapeHtml(portfolioPreset.description)}</span>
+            </label>
             <label class="block">
               <span class="text-[11px] text-gray-500">品牌调性</span>
               <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
@@ -220,6 +296,51 @@ export function renderProductImageView() {
               ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
             </div>
           ` : ''}
+
+          <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+            <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-100">服务说明图</h2>
+                <p class="text-[11px] text-gray-500 mt-0.5">用于说明你做什么、卖什么、能交付哪些商品图。</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <select id="productServicePosterThemeSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_SERVICE_POSTER_THEMES, showcase.servicePosterTheme || PRODUCT_SERVICE_POSTER_THEMES[0].id)}
+                </select>
+                <button id="btnProductSaveServicePoster" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">保存说明图</button>
+                <button id="btnProductDownloadServicePosterInline" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">下载 PNG</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-4">
+              <div class="space-y-3">
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">说明图标题</span>
+                  <input id="productServiceTitleInput" value="${escapeHtml(showcase.serviceTitle || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" />
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">副标题</span>
+                  <textarea id="productServiceSubtitleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent">${escapeHtml(showcase.serviceSubtitle || '')}</textarea>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">服务范围</span>
+                  <textarea id="productServiceDeliverablesInput" rows="3" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent">${escapeHtml(showcase.serviceDeliverables || '')}</textarea>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">合作流程</span>
+                  <textarea id="productServiceProcessInput" rows="3" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent">${escapeHtml(showcase.serviceProcess || '')}</textarea>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">证明/适用场景</span>
+                  <textarea id="productServiceProofInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent">${escapeHtml(showcase.serviceProof || '')}</textarea>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">行动引导</span>
+                  <input id="productServiceCtaInput" value="${escapeHtml(showcase.serviceCallToAction || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" />
+                </label>
+              </div>
+              ${renderProductServicePoster(showcase)}
+            </div>
+          </div>
 
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
