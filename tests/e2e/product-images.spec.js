@@ -7,6 +7,7 @@ function readProductContract(page) {
     const project = entry ? JSON.parse(localStorage.getItem(`studgoon_project_${entry.id}`) || 'null') : null;
     const queue = JSON.parse(localStorage.getItem('studgoon_task_queue') || '[]');
     const shots = project?.productShowcase?.shots || [];
+    const productTasks = queue.filter(task => task.source === 'product-showcase');
     return {
       productName: project?.productShowcase?.productName || '',
       categoryTemplateId: project?.productShowcase?.categoryTemplateId || '',
@@ -14,10 +15,14 @@ function readProductContract(page) {
       portfolioPresetId: project?.productShowcase?.portfolioPresetId || '',
       serviceTitle: project?.productShowcase?.serviceTitle || '',
       servicePosterTheme: project?.productShowcase?.servicePosterTheme || '',
+      imageModel: project?.productShowcase?.imageModel || '',
+      promptTemplateId: project?.productShowcase?.promptTemplateId || '',
       shots: shots.length,
+      templateShots: shots.filter(shot => shot.promptTemplateId).length,
       pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
-      productTasks: queue.filter(task => task.source === 'product-showcase').length,
-      hasProductShotIds: queue.filter(task => task.source === 'product-showcase').every(task => !!task.productShotId),
+      productTasks: productTasks.length,
+      productTaskModels: [...new Set(productTasks.map(task => task.model))],
+      hasProductShotIds: productTasks.every(task => !!task.productShotId),
     };
   });
 }
@@ -57,6 +62,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
+  await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
+  await expect(page.locator('#productImageModelInput')).toHaveValue('imge-2');
   await expect(page.getByText('服务说明图')).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
@@ -66,9 +73,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#productServicePosterThemeSelect').selectOption('premium_gold');
   await page.locator('#btnProductSaveServicePoster').click();
   await page.locator('#btnProductBuildPlan').click();
+  await page.locator('#productPromptTemplateSelect').selectOption('douyin_hook_cover');
+  await page.locator('#btnProductAddTemplateShot').click();
 
-  await expect(page.getByRole('heading', { name: '白底主图' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '高级广告海报' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '高级广告海报' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '抖音视觉钩子' })).toBeVisible();
 
   await page.locator('#btnProductGenerateAll').click();
 
@@ -82,8 +92,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     portfolioPresetId: 'starter_service_pack',
     serviceTitle: 'AI 商品图定制出图',
     servicePosterTheme: 'premium_gold',
-    shots: 6,
-    productTasks: 6,
+    imageModel: 'imge-2',
+    promptTemplateId: 'douyin_hook_cover',
+    shots: 7,
+    templateShots: 1,
+    productTasks: 7,
+    productTaskModels: ['imge-2'],
     hasProductShotIds: true,
   });
 });

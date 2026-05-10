@@ -6,11 +6,13 @@ import {
   buildProductServicePoster,
   createDefaultProductShowcase,
   createProductImageTasks,
+  createProductShotFromPromptTemplate,
   ensureProductShowcase,
   evaluateProductShowcase,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
+import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
 
 function makeProject() {
   return {
@@ -29,6 +31,8 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.productName).toBe('');
     expect(showcase.serviceTitle).toBe('AI 商品图定制出图');
     expect(showcase.portfolioPresetId).toBe('starter_service_pack');
+    expect(showcase.imageModel).toBe(DEFAULT_PRODUCT_IMAGE_MODEL);
+    expect(showcase.promptTemplateId).toBe(PRODUCT_PROMPT_TEMPLATES[0].id);
   });
 
   it('builds commercial product prompts from the brief and shot plan', () => {
@@ -89,6 +93,17 @@ describe('ProductImageWorkflow', () => {
     expect(shots.every(shot => shot.prompt.length > 80)).toBe(true);
   });
 
+  it('creates product shots directly from reusable prompt templates', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const shot = createProductShotFromPromptTemplate(showcase, 'douyin_hook_cover');
+
+    expect(shot.title).toBe('抖音视觉钩子');
+    expect(shot.promptTemplateId).toBe('douyin_hook_cover');
+    expect(shot.templatePrompt).toContain('bold short-video product cover visual');
+    expect(shot.prompt).toContain('Template prompt');
+    expect(shot.size).toBe('1024x1024');
+  });
+
   it('refreshes shot prompts when the product brief changes', () => {
     const showcase = applyProductDemoBrief(createDefaultProductShowcase());
     showcase.shots = buildDefaultProductShotPlan(showcase);
@@ -105,14 +120,14 @@ describe('ProductImageWorkflow', () => {
     showcase.referenceImageUrl = 'data:image/png;base64,abc';
     showcase.shots = buildDefaultProductShotPlan(showcase);
 
-    const tasks = createProductImageTasks(project, { model: 'flux-product' });
+    const tasks = createProductImageTasks(project);
 
     expect(tasks).toHaveLength(6);
     expect(tasks[0]).toMatchObject({
       source: 'product-showcase',
       productShotId: showcase.shots[0].id,
       projId: project.id,
-      model: 'flux-product',
+      model: DEFAULT_PRODUCT_IMAGE_MODEL,
       referenceImageUrl: 'data:image/png;base64,abc',
       meta: {
         categoryTemplateId: 'skincare',

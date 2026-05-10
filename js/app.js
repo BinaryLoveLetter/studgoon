@@ -11,6 +11,7 @@ import { getApiConfig } from './api.js';
 import {
   applyProductDemoBrief,
   buildDefaultProductShotPlan,
+  createProductShotFromPromptTemplate,
   createProductImageTasks,
   createProductShot,
   ensureProductShowcase,
@@ -306,6 +307,8 @@ function saveProductBriefFromForm() {
   showcase.categoryTemplateId = document.getElementById('productCategoryTemplateSelect')?.value || '';
   showcase.platformId = document.getElementById('productPlatformSelect')?.value || showcase.platformId || 'portfolio';
   showcase.portfolioPresetId = document.getElementById('productPortfolioPresetSelect')?.value || showcase.portfolioPresetId || 'starter_service_pack';
+  showcase.promptTemplateId = document.getElementById('productPromptTemplateSelect')?.value || showcase.promptTemplateId || 'white_main_clean';
+  showcase.imageModel = document.getElementById('productImageModelInput')?.value?.trim() || showcase.imageModel || 'imge-2';
   showcase.brandStyle = document.getElementById('productBrandStyleInput')?.value?.trim() || '';
   showcase.audience = document.getElementById('productAudienceInput')?.value?.trim() || '';
   showcase.sellingPoints = document.getElementById('productSellingPointsInput')?.value?.trim() || '';
@@ -372,6 +375,22 @@ function handleProductAddShot() {
   render();
 }
 
+function handleProductAddTemplateShot() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const templateId = document.getElementById('productPromptTemplateSelect')?.value || '';
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const resolvedTemplateId = templateId || showcase.promptTemplateId || '';
+  const shot = createProductShotFromPromptTemplate(showcase, resolvedTemplateId);
+  showcase.promptTemplateId = resolvedTemplateId;
+  showcase.shots.push(shot);
+  showcase.selectedShotId = shot.id;
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已套用模板并添加商品图方案');
+  render();
+}
+
 function queueProductShots(shotIds = null, options = {}) {
   const project = getCurrentProject();
   if (!project) return 0;
@@ -387,7 +406,7 @@ function queueProductShots(shotIds = null, options = {}) {
   const tasks = createProductImageTasks(project, {
     shotIds,
     regenerate: options.regenerate,
-    model: apiConfig.imageModel || '',
+    model: showcase.imageModel || apiConfig.imageModel || 'imge-2',
   });
   if (!tasks.length) {
     showToast('没有需要生成的商品图任务', false);
@@ -657,6 +676,7 @@ const CLICK_HANDLERS = {
   '#btnProductDemoBrief': handleProductDemoBrief,
   '#btnProductBuildPlan': handleProductBuildPlan,
   '#btnProductAddShot': handleProductAddShot,
+  '#btnProductAddTemplateShot': handleProductAddTemplateShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
   '#btnProductSaveServicePoster': handleProductSaveServicePoster,
   '#btnProductDownloadServicePoster': handleProductDownloadServicePoster,
@@ -686,5 +706,14 @@ function handleDelegatedClick(e) {
 function handleAppDelegatedChange(e) {
   if (e.target?.id === 'productReferenceInput') {
     handleProductReferenceInput(e);
+  }
+  if (e.target?.id === 'productPromptTemplateSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.promptTemplateId = e.target.value || showcase.promptTemplateId || 'white_main_clean';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
   }
 }

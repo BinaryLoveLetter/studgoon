@@ -6,6 +6,12 @@ import {
   getResolvedProductCategoryTemplate,
 } from '../product/ProductPromptKnowledgeBase.js';
 import {
+  DEFAULT_PRODUCT_IMAGE_MODEL,
+  PRODUCT_PROMPT_TEMPLATE_GROUPS,
+  PRODUCT_PROMPT_TEMPLATES,
+  getProductPromptTemplate,
+} from '../product/ProductPromptTemplates.js';
+import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
   PRODUCT_PORTFOLIO_PRESETS,
@@ -32,6 +38,17 @@ function categoryOptionList(showcase) {
   return PRODUCT_CATEGORY_TEMPLATES.map(item =>
     `<option value="${escapeHtml(item.id)}" ${item.id === selectedTemplate.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
   ).join('');
+}
+
+function promptTemplateOptionList(selectedId) {
+  return PRODUCT_PROMPT_TEMPLATE_GROUPS.map(group => {
+    const options = PRODUCT_PROMPT_TEMPLATES
+      .filter(template => template.groupId === group.id)
+      .map(template =>
+        `<option value="${escapeHtml(template.id)}" ${template.id === selectedId ? 'selected' : ''}>${escapeHtml(template.name)}</option>`
+      ).join('');
+    return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
+  }).join('');
 }
 
 function renderPillList(items, emptyText) {
@@ -186,6 +203,7 @@ export function renderProductImageView() {
   const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
   const platformGuide = getProductPlatformGuide(showcase.platformId);
   const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
+  const promptTemplate = getProductPromptTemplate(showcase.promptTemplateId);
 
   container.innerHTML = `
     <div class="space-y-5">
@@ -242,6 +260,23 @@ export function renderProductImageView() {
               </select>
               <span class="mt-1 block text-[11px] leading-relaxed text-gray-500">${escapeHtml(portfolioPreset.description)}</span>
             </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="block">
+                <span class="text-[11px] text-gray-500">模板生图模型</span>
+                <input id="productImageModelInput" value="${escapeHtml(showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL)}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="imge-2" />
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">模板提示词</span>
+                <select id="productPromptTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${promptTemplateOptionList(promptTemplate.id)}
+                </select>
+              </label>
+            </div>
+            <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
+              <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
+              <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
+              <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
+            </div>
             <label class="block">
               <span class="text-[11px] text-gray-500">品牌调性</span>
               <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>

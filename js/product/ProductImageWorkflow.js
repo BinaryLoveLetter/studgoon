@@ -6,6 +6,11 @@ import {
   getProductPlatformGuide,
   getResolvedProductCategoryTemplate,
 } from './ProductPromptKnowledgeBase.js';
+import {
+  DEFAULT_PRODUCT_IMAGE_MODEL,
+  PRODUCT_PROMPT_TEMPLATES,
+  getProductPromptTemplate,
+} from './ProductPromptTemplates.js';
 
 export const PRODUCT_IMAGE_STYLES = [
   {
@@ -182,6 +187,8 @@ export function createDefaultProductShowcase() {
     serviceCallToAction: '发送商品图和需求，快速生成展示方案',
     servicePosterTheme: 'clean_studio',
     portfolioPresetId: 'starter_service_pack',
+    promptTemplateId: PRODUCT_PROMPT_TEMPLATES[0].id,
+    imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
     shots: [],
     selectedShotId: '',
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -215,6 +222,8 @@ export function ensureProductShowcase(project) {
     'serviceCallToAction',
     'servicePosterTheme',
     'portfolioPresetId',
+    'promptTemplateId',
+    'imageModel',
   ]) {
     if (!toText(project.productShowcase[key])) {
       project.productShowcase[key] = defaults[key];
@@ -244,6 +253,8 @@ export function applyProductDemoBrief(showcase) {
     serviceCallToAction: '发送商品图和需求，快速生成展示方案',
     servicePosterTheme: 'clean_studio',
     portfolioPresetId: 'starter_service_pack',
+    promptTemplateId: 'white_main_clean',
+    imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
     updatedAt: Date.now(),
   });
   return showcase;
@@ -267,6 +278,7 @@ export function buildProductImagePrompt(showcase = {}, shot = {}) {
     toText(showcase.colorPalette) ? `Color palette: ${showcase.colorPalette}` : '',
     `Shot: ${shotType.promptTemplate}`,
     `Style: ${style.tone}`,
+    toText(shot.templatePrompt) ? `Template prompt: ${shot.templatePrompt}` : '',
     ...buildProductPromptKnowledgeBlocks(showcase, { ...shot, typeId: shotType.id }),
     toText(shot.extraPrompt) ? shot.extraPrompt : '',
   ];
@@ -291,6 +303,8 @@ export function createProductShot(showcase = {}, typeId, overrides = {}) {
     imageUrl: overrides.imageUrl || '',
     taskId: overrides.taskId || '',
     extraPrompt: overrides.extraPrompt || '',
+    promptTemplateId: overrides.promptTemplateId || '',
+    templatePrompt: overrides.templatePrompt || '',
     categoryTemplateId,
     platformId,
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -318,6 +332,21 @@ export function getProductPortfolioPreset(presetId) {
 
 export function getProductServicePosterTheme(themeId) {
   return PRODUCT_SERVICE_POSTER_THEMES.find(theme => theme.id === themeId) || PRODUCT_SERVICE_POSTER_THEMES[0];
+}
+
+export function createProductShotFromPromptTemplate(showcase = {}, templateId, overrides = {}) {
+  const template = getProductPromptTemplate(templateId);
+  return createProductShot(showcase, template.shotTypeId, {
+    ...overrides,
+    title: overrides.title || template.name,
+    channel: overrides.channel || getProductImageShotType(template.shotTypeId).channel,
+    styleId: overrides.styleId || template.styleId,
+    size: overrides.size || template.size,
+    neg: overrides.neg || template.neg,
+    extraPrompt: overrides.extraPrompt || '',
+    promptTemplateId: template.id,
+    templatePrompt: template.prompt,
+  });
 }
 
 export function buildProductServicePoster(showcase = {}) {
@@ -362,7 +391,7 @@ export function createProductImageTasks(project, options = {}) {
   const showcase = ensureProductShowcase(project);
   const targetIds = new Set(options.shotIds || []);
   const regenerate = !!options.regenerate;
-  const model = options.model || '';
+  const model = options.model || showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL;
   const shots = showcase.shots.filter(shot => {
     if (targetIds.size && !targetIds.has(shot.id)) return false;
     if (regenerate) return true;
@@ -398,6 +427,7 @@ export function createProductImageTasks(project, options = {}) {
       categoryTemplateId: getResolvedProductCategoryTemplate(showcase).id,
       platformId: getProductPlatformGuide(showcase.platformId).id,
       promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
+      promptTemplateId: shot.promptTemplateId || '',
     },
   }));
 }
