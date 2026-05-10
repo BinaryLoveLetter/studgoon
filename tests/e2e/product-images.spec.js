@@ -16,6 +16,7 @@ function readProductContract(page) {
       serviceTitle: project?.productShowcase?.serviceTitle || '',
       servicePosterTheme: project?.productShowcase?.servicePosterTheme || '',
       imageModel: project?.productShowcase?.imageModel || '',
+      imageModelCustom: project?.productShowcase?.imageModelCustom || '',
       promptTemplateId: project?.productShowcase?.promptTemplateId || '',
       shots: shots.length,
       templateShots: shots.filter(shot => shot.promptTemplateId).length,
@@ -63,7 +64,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
   await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
-  await expect(page.locator('#productImageModelInput')).toHaveValue('imge-2');
+  await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
+  await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
+  await page.locator('#productImageModelSelect').selectOption('rhart_pro_t2i');
+  await expect(page.locator('#productImageModelSelect')).toHaveValue('rhart_pro_t2i');
   await expect(page.getByText('服务说明图')).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
@@ -92,12 +96,13 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     portfolioPresetId: 'starter_service_pack',
     serviceTitle: 'AI 商品图定制出图',
     servicePosterTheme: 'premium_gold',
-    imageModel: 'imge-2',
+    imageModel: 'rhart_pro_t2i',
+    imageModelCustom: '',
     promptTemplateId: 'douyin_hook_cover',
     shots: 7,
     templateShots: 1,
     productTasks: 7,
-    productTaskModels: ['imge-2'],
+    productTaskModels: ['rhart_pro_t2i'],
     hasProductShotIds: true,
   });
 });

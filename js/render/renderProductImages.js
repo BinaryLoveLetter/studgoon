@@ -1,4 +1,5 @@
-import { getApiStatus } from '../api.js';
+import { getApiConfig, getApiStatus } from '../api.js';
+import { getProviderInfo } from '../providers/image.js';
 import {
   PRODUCT_CATEGORY_TEMPLATES,
   PRODUCT_PLATFORM_GUIDES,
@@ -49,6 +50,68 @@ function promptTemplateOptionList(selectedId) {
       ).join('');
     return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
   }).join('');
+}
+
+function getProductImageModelOptions(showcase, apiConfig) {
+  const providerId = apiConfig.provider === 'custom'
+    ? apiConfig.detectedProviderId
+    : (apiConfig.provider || 'runninghub');
+  const provider = getProviderInfo(providerId);
+  const providerModels = (provider?.models || []).filter(model =>
+    !model.type || model.type === 'text-to-image' || model.type === 'image-to-image' || model.type === 'ai-app'
+  );
+  const scannedModels = (apiConfig.scannedModels || []).filter(model =>
+    model.type === 'image' || /image|图|文生图|图生图/i.test(`${model.type || ''} ${model.category || ''} ${model.categoryLabel || ''}`)
+  );
+
+  const selectedId = showcase.imageModel || apiConfig.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL;
+  const items = [
+    {
+      id: DEFAULT_PRODUCT_IMAGE_MODEL,
+      name: `${DEFAULT_PRODUCT_IMAGE_MODEL}（推荐默认）`,
+      desc: '商品图模板默认模型',
+      group: '推荐',
+    },
+    ...providerModels.map(model => ({
+      id: model.id,
+      name: model.name || model.id,
+      desc: model.desc || model.categoryLabel || '',
+      group: model.group || `${provider?.name || '当前供应商'}模型`,
+    })),
+    ...scannedModels.map(model => ({
+      id: model.id,
+      name: model.name || model.id,
+      desc: model.categoryLabel || model.category || '',
+      group: '已扫描模型',
+    })),
+  ];
+
+  const seen = new Set();
+  const unique = items.filter(item => {
+    if (!item.id || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  if (selectedId && !seen.has(selectedId)) {
+    unique.unshift({
+      id: selectedId,
+      name: `${selectedId}（自定义）`,
+      desc: '当前商品图项目自定义模型',
+      group: '自定义',
+    });
+  }
+
+  const groups = {};
+  for (const item of unique) {
+    const group = item.group || '其他';
+    if (!groups[group]) groups[group] = [];
+    groups[group].push(item);
+  }
+  return Object.entries(groups).map(([group, models]) =>
+    `<optgroup label="${escapeHtml(group)}">${models.map(model =>
+      `<option value="${escapeHtml(model.id)}" ${model.id === selectedId ? 'selected' : ''}>${escapeHtml(model.name)}${model.desc ? ` — ${escapeHtml(model.desc)}` : ''}</option>`
+    ).join('')}</optgroup>`
+  ).join('');
 }
 
 function renderPillList(items, emptyText) {
@@ -197,6 +260,7 @@ export function renderProductImageView() {
 
   const showcase = ensureProductShowcase(project);
   const report = evaluateProductShowcase(project);
+  const apiConfig = getApiConfig();
   const apiStatus = getApiStatus();
   const shots = showcase.shots || [];
   const completed = report.metrics.completed;
@@ -263,7 +327,9 @@ export function renderProductImageView() {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label class="block">
                 <span class="text-[11px] text-gray-500">模板生图模型</span>
-                <input id="productImageModelInput" value="${escapeHtml(showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL)}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="imge-2" />
+                <select id="productImageModelSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${getProductImageModelOptions(showcase, apiConfig)}
+                </select>
               </label>
               <label class="block">
                 <span class="text-[11px] text-gray-500">模板提示词</span>
@@ -272,6 +338,10 @@ export function renderProductImageView() {
                 </select>
               </label>
             </div>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">自定义模型 ID（可选）</span>
+              <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
+            </label>
             <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
               <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
               <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>

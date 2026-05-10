@@ -32,6 +32,7 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.serviceTitle).toBe('AI 商品图定制出图');
     expect(showcase.portfolioPresetId).toBe('starter_service_pack');
     expect(showcase.imageModel).toBe(DEFAULT_PRODUCT_IMAGE_MODEL);
+    expect(showcase.imageModelCustom).toBe('');
     expect(showcase.promptTemplateId).toBe(PRODUCT_PROMPT_TEMPLATES[0].id);
   });
 

@@ -189,6 +189,7 @@ export function createDefaultProductShowcase() {
     portfolioPresetId: 'starter_service_pack',
     promptTemplateId: PRODUCT_PROMPT_TEMPLATES[0].id,
     imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
+    imageModelCustom: '',
     shots: [],
     selectedShotId: '',
     promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
@@ -224,6 +225,7 @@ export function ensureProductShowcase(project) {
     'portfolioPresetId',
     'promptTemplateId',
     'imageModel',
+    'imageModelCustom',
   ]) {
     if (!toText(project.productShowcase[key])) {
       project.productShowcase[key] = defaults[key];
@@ -234,6 +236,8 @@ export function ensureProductShowcase(project) {
 }
 
 export function applyProductDemoBrief(showcase) {
+  const existingImageModel = toText(showcase?.imageModel);
+  const existingCustomModel = toText(showcase?.imageModelCustom);
   Object.assign(showcase, {
     productName: '玻尿酸修护精华',
     category: '护肤品',
@@ -254,7 +258,8 @@ export function applyProductDemoBrief(showcase) {
     servicePosterTheme: 'clean_studio',
     portfolioPresetId: 'starter_service_pack',
     promptTemplateId: 'white_main_clean',
-    imageModel: DEFAULT_PRODUCT_IMAGE_MODEL,
+    imageModel: existingImageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
+    imageModelCustom: existingCustomModel,
     updatedAt: Date.now(),
   });
   return showcase;

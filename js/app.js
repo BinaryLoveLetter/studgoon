@@ -308,7 +308,11 @@ function saveProductBriefFromForm() {
   showcase.platformId = document.getElementById('productPlatformSelect')?.value || showcase.platformId || 'portfolio';
   showcase.portfolioPresetId = document.getElementById('productPortfolioPresetSelect')?.value || showcase.portfolioPresetId || 'starter_service_pack';
   showcase.promptTemplateId = document.getElementById('productPromptTemplateSelect')?.value || showcase.promptTemplateId || 'white_main_clean';
-  showcase.imageModel = document.getElementById('productImageModelInput')?.value?.trim() || showcase.imageModel || 'imge-2';
+  showcase.imageModel = document.getElementById('productImageModelSelect')?.value || showcase.imageModel || 'imge-2';
+  showcase.imageModelCustom = document.getElementById('productImageModelCustomInput')?.value?.trim() || '';
+  if (showcase.imageModelCustom) {
+    showcase.imageModel = showcase.imageModelCustom;
+  }
   showcase.brandStyle = document.getElementById('productBrandStyleInput')?.value?.trim() || '';
   showcase.audience = document.getElementById('productAudienceInput')?.value?.trim() || '';
   showcase.sellingPoints = document.getElementById('productSellingPointsInput')?.value?.trim() || '';
@@ -406,7 +410,7 @@ function queueProductShots(shotIds = null, options = {}) {
   const tasks = createProductImageTasks(project, {
     shotIds,
     regenerate: options.regenerate,
-    model: showcase.imageModel || apiConfig.imageModel || 'imge-2',
+    model: showcase.imageModelCustom || showcase.imageModel || apiConfig.imageModel || 'imge-2',
   });
   if (!tasks.length) {
     showToast('没有需要生成的商品图任务', false);
@@ -712,6 +716,16 @@ function handleAppDelegatedChange(e) {
     if (!project) return;
     const showcase = ensureProductShowcase(project);
     showcase.promptTemplateId = e.target.value || showcase.promptTemplateId || 'white_main_clean';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
+  }
+  if (e.target?.id === 'productImageModelSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.imageModel = e.target.value || showcase.imageModel || 'imge-2';
+    showcase.imageModelCustom = '';
     showcase.updatedAt = Date.now();
     forcePersist();
     render();
