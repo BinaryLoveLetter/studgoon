@@ -3,6 +3,7 @@ import { LLM_PROVIDERS, detectLlmProvider, getAllLlmProviders, getLlmProviderInf
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 import { BEHAVIOR_CONSTITUTION, budgetContent } from './prompts/index.js';
 import { buildCritiquePrompt, buildRevisionPrompt, buildStyleConsistencyPrompt, parseCritiqueResult, parseStyleConsistencyResult, getCritiqueConfig } from './ai/selfCritique.js';
+import { getBackendBaseUrl, getBackendJsonHeaders, hasBackendProxy, pickProxyConfig } from './backendClient.js';
 
 export { getAllLlmProviders, getLlmProviderInfo, detectLlmProviderFromUrl };
 
@@ -61,7 +62,7 @@ export async function checkStyleConsistency(panels) {
   if (!panels || panels.length < 2) return { consistent: true, issues: [], fixes: [] };
 
   const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return { consistent: true, issues: [], fixes: [] };
   }
 
@@ -110,6 +111,7 @@ export function saveLlmConfig(config) {
 export function getLlmStatus() {
   const config = getLlmConfig();
   const providerInfo = LLM_PROVIDERS[config.provider] || config.detectedProvider || LLM_PROVIDERS.openai_compat;
+  const backendProxy = hasBackendProxy();
   return {
     provider: config.provider,
     providerName: providerInfo.name,
@@ -117,9 +119,10 @@ export function getLlmStatus() {
     apiUrl: config.apiUrl,
     apiKey: config.apiKey,
     corsProxy: config.corsProxy || '',
-    hasApiKey: !!config.apiKey,
+    hasApiKey: !!config.apiKey || backendProxy,
     hasApiUrl: !!config.apiUrl,
-    isReady: !!config.apiKey && !!config.apiUrl,
+    isReady: hasLlmRuntime(config),
+    backendProxy,
     model: config.model || providerInfo.defaultModel,
   };
 }
@@ -174,16 +177,8 @@ function extractEpRange(rangeStr) {
   return { start: parseInt(nums[0]), end: parseInt(nums[nums.length - 1]) };
 }
 
-function getBackendBaseUrl() {
-  const envUrl = import.meta.env.VITE_BACKEND_URL || '';
-  const local = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('studgoon_backend_config') || '{}');
-    } catch {
-      return {};
-    }
-  })();
-  return local.backendUrl || envUrl || '';
+function hasLlmRuntime(config = getLlmConfig()) {
+  return !!config.apiUrl && (!!config.apiKey || hasBackendProxy());
 }
 
 async function withRetry(fn, retries = 2, delay = 1500) {
@@ -250,25 +245,18 @@ export function getTaskModelConfig(taskType) {
 
 export async function chatCompletion(messages, options = {}) {
   const config = getLlmConfig();
-  if (!config.apiKey) throw new Error('请先配置 LLM API Key');
   if (!config.apiUrl) throw new Error('请先配置 LLM API URL');
+  if (!config.apiKey && !hasBackendProxy()) throw new Error('请先配置 LLM API Key');
 
   const backendBaseUrl = getBackendBaseUrl();
   if (backendBaseUrl) {
     const resp = await llmFetch(`${backendBaseUrl.replace(/\/+$/, '')}/api/llm/proxy/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getBackendJsonHeaders(),
       body: JSON.stringify({
         messages,
         options,
-        llmConfig: {
-          provider: config.provider,
-          apiUrl: config.apiUrl,
-          apiKey: config.apiKey,
-          model: config.model,
-          corsProxy: config.corsProxy,
-          detectedProviderId: config.detectedProviderId,
-        },
+        llmConfig: pickProxyConfig(config, ['provider', 'apiUrl', 'model', 'corsProxy', 'detectedProviderId']),
       }),
     }, options.timeout || 60000);
     if (!resp.ok) {
@@ -865,7 +853,7 @@ export function mockGenerateShotPrompts(assets, duration, config = {}) {
 
 export async function generateLogline(concept, config = {}) {
   const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockGenerateLogline(concept);
   }
   const { genre = '悬疑', duration = '60s', style = '暗黑电影感', mood = '紧张压抑', characterCount = 3, visualStyle = '赛博朋克' } = config;
@@ -928,7 +916,7 @@ ${genrePatterns.map((p, i) => `${i + 1}. ${p}`).join('\n')}
 
 export async function extractAssets(logline, concept, config = {}) {
   const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockExtractAssets(logline, concept);
   }
   const { genre = '悬疑', duration = '60s', style = '暗黑电影感', mood = '紧张压抑', characterCount = 3, visualStyle = '赛博朋克' } = config;
@@ -995,7 +983,7 @@ export async function extractPropsFromScript() { return []; }
 
 export async function generateShotPrompts(assets, duration, config = {}) {
   const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockGenerateShotPrompts(assets, duration);
   }
   const { genre = '悬疑', style = '暗黑电影感', mood = '紧张压抑', visualStyle = '赛博朋克' } = config;
@@ -1113,7 +1101,7 @@ prompt_en 必须按以下结构组织（200-400字）：
 
 export async function generateScriptFromLogline(logline, concept, config = {}) {
   const llmConfig = getLlmConfig();
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockGenScriptFromLogline(logline, concept);
   }
   const { genre = '悬疑', duration = '60s', style = '暗黑电影感', mood = '紧张压抑', characterCount = 3, visualStyle = '赛博朋克' } = config;
@@ -1630,7 +1618,7 @@ ${guide}
     },
   ];
 
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockStoryBible(concept, totalEpisodes, genre, characterCount);
   }
 
@@ -1872,7 +1860,7 @@ export async function generateArcPlan(bible, config = {}) {
     },
   ];
 
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockArcPlan(totalEpisodes, config.genre || '悬疑');
   }
 
@@ -2062,7 +2050,7 @@ ${charStatesSummary}
     },
   ];
 
-  if (!llmConfig.apiKey || !llmConfig.apiUrl) {
+  if (!hasLlmRuntime(llmConfig)) {
     return mockEpisode(episodeNumber, bible, currentArc);
   }
 

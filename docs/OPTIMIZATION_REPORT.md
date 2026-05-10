@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-10：后端代理密钥隔离
+
+- 前端代理请求改为只发送供应商、模型、API URL、音色等非敏感配置，LLM/图像/视频/TTS 的供应商 Key 不再随请求体传给后端。
+- 后端代理新增环境变量密钥解析，支持 `STUDGOON_LLM_<PROVIDER>_API_KEY`、`STUDGOON_IMAGE_<PROVIDER>_API_KEY`、`STUDGOON_VIDEO_<PROVIDER>_API_KEY`、`STUDGOON_TTS_<PROVIDER>_API_KEY` 等命名，并默认拒绝客户端透传密钥。
+- 前端调用后端代理时会附带已有 `studgoon_auth_token`，避免后端 `authGuard` 下代理接口直接 401。
+- 验证：新增密钥隔离测试，覆盖环境变量优先、默认禁止客户端 Key、代理配置白名单、后端认证头和 LLM 后端就绪判断；`npm.cmd test` 通过 5 个测试文件、68 个测试；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
+
 ## ✅ 2026-05-10：漫剧交付自动化
 
 - 新增 `ProductionComicDelivery`，可从分镜自动生成漫剧页，自动选择漫画布局、填入镜头画面，并把分镜描述/对白转换为字幕或旁白气泡。

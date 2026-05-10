@@ -3,6 +3,7 @@ import { getAllProviders, getProviderInfo, detectProviderFromUrl } from './provi
 import { getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl } from './providers/video.js';
 import { getAllTTSProviders, getTTSProviderInfo, detectTTSProviderFromUrl } from './providers/tts.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
+import { getBackendBaseUrl, getBackendJsonHeaders, hasBackendProxy, pickProxyConfig } from './backendClient.js';
 
 export { getAllProviders, getProviderInfo, detectProviderFromUrl };
 export { getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl };
@@ -512,22 +513,6 @@ function getEnvConfig() {
   };
 }
 
-function getBackendBaseUrl() {
-  const envConfig = getEnvConfig();
-  const local = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('studgoon_backend_config') || '{}');
-    } catch {
-      return {};
-    }
-  })();
-  return local.backendUrl || envConfig.backendUrl || '';
-}
-
-function hasBackendProxy() {
-  return !!getBackendBaseUrl();
-}
-
 export function getApiConfig() {
   const envConfig = getEnvConfig();
   const raw = localStorage.getItem(API_CONFIG_KEY);
@@ -570,7 +555,8 @@ export function isMockMode() {
 export function getApiStatus() {
   const config = getApiConfig();
   const isRunningHub = config.provider === 'runninghub' || config.provider === '';
-  const hasKey = isRunningHub ? !!config.runninghubApiKey : !!config.customApiKey;
+  const backendProxy = hasBackendProxy();
+  const hasKey = backendProxy || (isRunningHub ? !!config.runninghubApiKey : !!config.customApiKey);
   const hasUrl = isRunningHub ? true : !!config.customApiUrl;
   return {
     mode: config.apiMode || 'mock',
@@ -580,6 +566,7 @@ export function getApiStatus() {
     hasApiKey: hasKey,
     hasApiUrl: hasUrl,
     isReady: config.apiMode === 'mock' || (hasKey && hasUrl),
+    backendProxy,
     scannedModels: config.scannedModels || [],
     lastScanTime: config.lastScanTime,
   };
@@ -1237,18 +1224,11 @@ export async function submitTask(prompt, options = {}) {
     const backend = getBackendBaseUrl().replace(/\/+$/, '');
     const resp = await rateLimitedFetch(`${backend}/api/image/proxy/submit`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getBackendJsonHeaders(),
       body: JSON.stringify({
         prompt,
         options,
-        config: {
-          provider: config.provider,
-          detectedProviderId: config.detectedProviderId,
-          runninghubApiKey: config.runninghubApiKey,
-          customApiKey: config.customApiKey,
-          customApiUrl: config.customApiUrl,
-          corsProxy: config.corsProxy,
-        },
+        config: pickProxyConfig(config, ['provider', 'detectedProviderId', 'customApiUrl', 'corsProxy', 'imageModel']),
       }),
     }, REQUEST_TIMEOUT);
     if (!resp.ok) {
@@ -1286,16 +1266,9 @@ export async function getTaskStatus(taskId) {
     const backend = getBackendBaseUrl().replace(/\/+$/, '');
     const resp = await rateLimitedFetch(`${backend}/api/image/proxy/status/${encodeURIComponent(taskId)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getBackendJsonHeaders(),
       body: JSON.stringify({
-        config: {
-          provider: config.provider,
-          detectedProviderId: config.detectedProviderId,
-          runninghubApiKey: config.runninghubApiKey,
-          customApiKey: config.customApiKey,
-          customApiUrl: config.customApiUrl,
-          corsProxy: config.corsProxy,
-        },
+        config: pickProxyConfig(config, ['provider', 'detectedProviderId', 'customApiUrl', 'corsProxy', 'imageModel']),
       }),
     }, REQUEST_TIMEOUT);
     if (!resp.ok) {
@@ -1471,13 +1444,15 @@ export function saveVideoConfig(config) {
 export function getVideoStatus() {
   const config = getVideoConfig();
   const provider = config.provider ? VIDEO_PROVIDERS[config.provider] : null;
+  const backendProxy = hasBackendProxy();
   return {
-    configured: !!(config.provider && config.apiKey),
+    configured: !!config.provider && (!!config.apiKey || backendProxy),
     provider: config.provider,
     providerName: provider?.name || '未配置',
     providerIcon: provider?.icon || '❓',
     model: config.model || provider?.defaultModel || '',
     capabilities: provider?.capabilities || [],
+    backendProxy,
   };
 }
 
@@ -1758,18 +1733,23 @@ async function submitRunningHubVideoTask(prompt, options = {}) {
 export async function submitVideoTask(prompt, options = {}) {
   const config = getVideoConfig();
   if (!config.provider) throw new Error('请先配置视频 API 供应商');
-  if (!config.apiKey && config.provider !== 'runninghub_video') throw new Error('请先配置视频 API Key');
 
   if (hasBackendProxy()) {
     const backend = getBackendBaseUrl().replace(/\/+$/, '');
     const resp = await rateLimitedFetch(`${backend}/api/video/proxy/submit`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, options, config }),
+      headers: getBackendJsonHeaders(),
+      body: JSON.stringify({
+        prompt,
+        options,
+        config: pickProxyConfig(config, ['provider', 'apiUrl', 'customApiUrl', 'model', 'corsProxy']),
+      }),
     }, 30000);
     if (!resp.ok) throw new Error(`后端视频代理失败 (${resp.status})`);
     return resp.json();
   }
+
+  if (!config.apiKey && config.provider !== 'runninghub_video') throw new Error('请先配置视频 API Key');
 
   switch (config.provider) {
     case 'runway': return submitRunwayVideoTask(prompt, options);
@@ -1793,8 +1773,11 @@ export async function getVideoTaskStatus(taskId, providerId) {
     const backend = getBackendBaseUrl().replace(/\/+$/, '');
     const resp = await rateLimitedFetch(`${backend}/api/video/proxy/status/${encodeURIComponent(taskId)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: pid, config }),
+      headers: getBackendJsonHeaders(),
+      body: JSON.stringify({
+        provider: pid,
+        config: pickProxyConfig(config, ['provider', 'apiUrl', 'customApiUrl', 'model', 'corsProxy']),
+      }),
     }, 15000);
     if (!resp.ok) throw new Error(`后端视频状态代理失败 (${resp.status})`);
     return resp.json();
@@ -1957,13 +1940,15 @@ export function saveTTSConfig(config) {
 export function getTTSStatus() {
   const config = getTTSConfig();
   const provider = TTS_PROVIDERS[config.provider] || TTS_PROVIDERS.browser;
+  const backendProxy = hasBackendProxy();
   return {
-    configured: config.provider === 'browser' || !!config.apiKey,
+    configured: config.provider === 'browser' || !!config.apiKey || backendProxy,
     provider: config.provider,
     providerName: provider.name,
     providerIcon: provider.icon,
     voice: config.voice || provider.defaultVoice,
     capabilities: provider.capabilities,
+    backendProxy,
   };
 }
 
@@ -2160,12 +2145,16 @@ async function submitBrowserTTS(text, options = {}) {
 export async function submitTTSTask(text, options = {}) {
   const config = getTTSConfig();
 
-  if (hasBackendProxy()) {
+  if (hasBackendProxy() && config.provider !== 'browser') {
     const backend = getBackendBaseUrl().replace(/\/+$/, '');
     const resp = await rateLimitedFetch(`${backend}/api/tts/proxy`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, options, config }),
+      headers: getBackendJsonHeaders(),
+      body: JSON.stringify({
+        text,
+        options,
+        config: pickProxyConfig(config, ['provider', 'apiUrl', 'voice', 'voiceId', 'model', 'corsProxy']),
+      }),
     }, 60000);
     if (!resp.ok) throw new Error(`后端 TTS 代理失败 (${resp.status})`);
     const blob = await resp.blob();

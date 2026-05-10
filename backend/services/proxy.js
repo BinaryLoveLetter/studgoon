@@ -1,4 +1,14 @@
+import { resolveProxySecret, resolveProxyValue } from './proxySecrets.js';
+
 const REQUEST_TIMEOUT = 30000;
+
+function requireProxySecret(domain, provider, clientValue, label) {
+  const resolved = resolveProxySecret({ domain, provider, clientValue });
+  if (!resolved.value) {
+    throw new Error(`后端未配置${label}服务密钥`);
+  }
+  return resolved.value;
+}
 
 async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
   const controller = new AbortController();
@@ -11,15 +21,32 @@ async function fetchWithTimeout(url, options = {}, timeout = REQUEST_TIMEOUT) {
 }
 
 export async function proxyChat({ llmConfig, messages, options = {} }) {
-  const endpoint = `${String(llmConfig.apiUrl || '').replace(/\/+$/, '')}/v1/chat/completions`;
+  const provider = llmConfig.provider || llmConfig.detectedProviderId || 'openai_compat';
+  const apiKey = requireProxySecret('LLM', provider, llmConfig.apiKey || '', 'LLM');
+  const apiUrl = resolveProxyValue({
+    domain: 'LLM',
+    provider,
+    field: 'API_URL',
+    clientValue: llmConfig.apiUrl || '',
+  });
+  if (!apiUrl) throw new Error('后端未配置 LLM API URL');
+
+  const model = resolveProxyValue({
+    domain: 'LLM',
+    provider,
+    field: 'MODEL',
+    clientValue: options.model || llmConfig.model || '',
+    fallback: 'gpt-4o-mini',
+  });
+  const endpoint = `${String(apiUrl).replace(/\/+$/, '')}/v1/chat/completions`;
   const resp = await fetchWithTimeout(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${llmConfig.apiKey || ''}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: options.model || llmConfig.model || 'gpt-4o-mini',
+      model,
       messages,
       temperature: options.temperature ?? 0.7,
       max_tokens: options.maxTokens ?? 4096,
@@ -43,13 +70,24 @@ export async function proxyChat({ llmConfig, messages, options = {} }) {
 
 export async function proxyImageSubmit({ config, prompt, options = {} }) {
   const provider = config.detectedProviderId || config.provider;
+  const clientKey = provider === 'runninghub' ? config.runninghubApiKey : config.customApiKey;
+  const apiKey = requireProxySecret('IMAGE', provider, clientKey || '', '图像');
+  const customApiUrl = resolveProxyValue({
+    domain: 'IMAGE',
+    provider,
+    field: 'API_URL',
+    clientValue: config.customApiUrl || '',
+    fallback: provider === 'openai' ? 'https://api.openai.com' : '',
+  });
+
   if (provider === 'openai') {
-    const url = `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
+    if (!customApiUrl) throw new Error('后端未配置图像 API URL');
+    const url = `${String(customApiUrl).replace(/\/+$/, '')}/v1/images/generations`;
     const resp = await fetchWithTimeout(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.customApiKey || ''}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model: options.model || 'gpt-image-1',
@@ -66,8 +104,8 @@ export async function proxyImageSubmit({ config, prompt, options = {} }) {
   // Minimal generic forward for RunningHub/custom providers.
   const apiUrl = provider === 'runninghub'
     ? 'https://www.runninghub.cn/task/openapi/ai-app/run'
-    : `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
-  const apiKey = provider === 'runninghub' ? config.runninghubApiKey : config.customApiKey;
+    : `${String(customApiUrl || '').replace(/\/+$/, '')}/v1/images/generations`;
+  if (provider !== 'runninghub' && !customApiUrl) throw new Error('后端未配置图像 API URL');
   const payload = provider === 'runninghub'
     ? {
         apiKey,
@@ -104,10 +142,11 @@ export async function proxyImageSubmit({ config, prompt, options = {} }) {
 export async function proxyImageStatus({ config, taskId }) {
   const provider = config.detectedProviderId || config.provider;
   if (provider === 'runninghub') {
+    const apiKey = requireProxySecret('IMAGE', provider, config.runninghubApiKey || '', '图像');
     const url = `https://www.runninghub.cn/task/openapi/output/${encodeURIComponent(taskId)}`;
     const resp = await fetchWithTimeout(url, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${config.runninghubApiKey || ''}` },
+      headers: { Authorization: `Bearer ${apiKey}` },
     });
     if (!resp.ok) throw new Error(`图像状态代理失败 (${resp.status})`);
     const data = await resp.json();
@@ -124,7 +163,9 @@ export async function proxyImageStatus({ config, taskId }) {
 
 export async function proxyVideoSubmit({ prompt, options = {}, config = {} }) {
   const provider = config.provider || 'runninghub_video';
-  const apiKey = config.apiKey || config.runninghubApiKey || '';
+  const apiKey = provider === 'browser'
+    ? ''
+    : requireProxySecret('VIDEO', provider, config.apiKey || config.runninghubApiKey || '', '视频');
   if (!apiKey && provider !== 'browser') throw new Error('视频 API Key 未配置');
 
   if (provider === 'runninghub_video') {
@@ -147,7 +188,14 @@ export async function proxyVideoSubmit({ prompt, options = {}, config = {} }) {
     return { taskId: d.taskId || d.id || `vid_${Date.now()}`, status: 'processing' };
   }
 
-  const apiUrl = `${String(config.customApiUrl || '').replace(/\/+$/, '')}/v1/videos/generations`;
+  const apiUrlBase = resolveProxyValue({
+    domain: 'VIDEO',
+    provider,
+    field: 'API_URL',
+    clientValue: config.apiUrl || config.customApiUrl || '',
+  });
+  if (!apiUrlBase) throw new Error('后端未配置视频 API URL');
+  const apiUrl = `${String(apiUrlBase).replace(/\/+$/, '')}/v1/videos/generations`;
   const resp = await fetchWithTimeout(apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -160,8 +208,8 @@ export async function proxyVideoSubmit({ prompt, options = {}, config = {} }) {
 }
 
 export async function proxyVideoStatus({ config = {}, taskId, provider }) {
-  const apiKey = config.apiKey || config.runninghubApiKey || '';
   const pid = provider || config.provider || 'runninghub_video';
+  const apiKey = requireProxySecret('VIDEO', pid, config.apiKey || config.runninghubApiKey || '', '视频');
 
   if (pid === 'runninghub_video') {
     const url = `https://www.runninghub.cn/task/openapi/output/${encodeURIComponent(taskId)}`;
@@ -185,7 +233,9 @@ export async function proxyVideoStatus({ config = {}, taskId, provider }) {
 
 export async function proxyTTS({ text, options = {}, config = {} }) {
   const provider = config.provider || 'browser';
-  const apiKey = config.apiKey || '';
+  const apiKey = provider === 'browser'
+    ? ''
+    : requireProxySecret('TTS', provider, config.apiKey || '', 'TTS');
 
   if (provider === 'elevenlabs') {
     const voiceId = options.voiceId || config.voiceId || '21m00Tcm4TlvDq8ikWAM';

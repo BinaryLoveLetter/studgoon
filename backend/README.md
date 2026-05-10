@@ -8,6 +8,19 @@ Minimal SaaS backend scaffold for subscription-grade automation.
 npm run backend:dev
 ```
 
+## Provider Secrets
+
+Backend proxy routes read provider credentials from environment variables. The frontend only sends non-secret routing fields such as provider, model, API URL, and voice.
+
+Common variables:
+
+- `STUDGOON_LLM_DEEPSEEK_API_KEY`, `STUDGOON_LLM_DEEPSEEK_API_URL`
+- `STUDGOON_IMAGE_RUNNINGHUB_API_KEY`
+- `STUDGOON_VIDEO_RUNNINGHUB_VIDEO_API_KEY`
+- `STUDGOON_TTS_ELEVENLABS_API_KEY`
+
+Provider-specific variables are preferred, then generic domain variables such as `LLM_API_KEY`, `IMAGE_API_KEY`, `VIDEO_API_KEY`, or `TTS_API_KEY` are used as fallback. Client-supplied provider keys are rejected by default; for local compatibility only, set `STUDGOON_ALLOW_CLIENT_PROXY_SECRETS=true`.
+
 ## Implemented API Groups
 
 - `POST /api/auth/register`, `POST /api/auth/login`
