@@ -1,0 +1,225 @@
+import { getApiStatus } from '../api.js';
+import {
+  PRODUCT_IMAGE_SHOT_TYPES,
+  PRODUCT_IMAGE_STYLES,
+  ensureProductShowcase,
+  evaluateProductShowcase,
+  getProductImageShotType,
+  getProductImageStyle,
+} from '../product/ProductImageWorkflow.js';
+import { getCurrentProject } from '../state.js';
+import { escapeHtml } from '../utils.js';
+import { $ } from './renderCommon.js';
+
+function optionList(items, selectedId) {
+  return items.map(item =>
+    `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
+  ).join('');
+}
+
+function shotStatusLabel(status) {
+  return {
+    draft: '草稿',
+    pending: '等待',
+    running: '生成中',
+    completed: '完成',
+    failed: '失败',
+  }[status] || status || '草稿';
+}
+
+function shotStatusClass(status) {
+  return {
+    draft: 'bg-bg-700 text-gray-400 border-line',
+    pending: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+    running: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+    completed: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+    failed: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+  }[status] || 'bg-bg-700 text-gray-400 border-line';
+}
+
+function renderReference(showcase) {
+  if (showcase.referenceImageUrl) {
+    return `
+      <div class="relative aspect-square rounded-lg overflow-hidden border border-line/50 bg-bg-900">
+        <img src="${escapeHtml(showcase.referenceImageUrl)}" class="w-full h-full object-cover" alt="商品参考图" />
+        <div class="absolute bottom-0 left-0 right-0 px-2 py-1 bg-black/60 text-[10px] text-gray-300 truncate">${escapeHtml(showcase.referenceImageName || '参考图')}</div>
+      </div>
+    `;
+  }
+  return `
+    <label class="aspect-square rounded-lg border border-dashed border-line/60 bg-bg-900/60 flex flex-col items-center justify-center cursor-pointer hover:border-accent/50 transition">
+      <span class="text-xl mb-1">+</span>
+      <span class="text-[11px] text-gray-500">上传参考图</span>
+      <input id="productReferenceInput" type="file" accept="image/*" class="hidden" />
+    </label>
+  `;
+}
+
+function renderShotCard(shot) {
+  const shotType = getProductImageShotType(shot.typeId);
+  const style = getProductImageStyle(shot.styleId || shotType.styleId);
+  const hasImage = !!shot.imageUrl;
+  return `
+    <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
+      <div class="relative aspect-square bg-bg-800">
+        ${hasImage
+          ? `<img src="${escapeHtml(shot.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(shot.title)}" />`
+          : `<div class="absolute inset-0 flex items-center justify-center px-5 text-center">
+              <div>
+                <div class="text-2xl mb-2">📦</div>
+                <div class="text-xs text-gray-500">${escapeHtml(shotType.channel)}</div>
+              </div>
+            </div>`}
+        <span class="${`absolute top-2 left-2 px-2 py-0.5 rounded-full border text-[10px] ${shotStatusClass(shot.status)}`}">${escapeHtml(shotStatusLabel(shot.status))}</span>
+        <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/55 text-[10px] text-gray-200">${escapeHtml(shot.size || shotType.size)}</span>
+      </div>
+      <div class="p-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h4 class="text-sm font-semibold text-gray-100 truncate">${escapeHtml(shot.title || shotType.title)}</h4>
+            <p class="text-[11px] text-gray-500 truncate">${escapeHtml(style.name)} · ${escapeHtml(shot.channel || shotType.channel)}</p>
+          </div>
+        </div>
+        <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          <button class="product-generate-shot px-2.5 py-1.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition" data-shot-id="${escapeHtml(shot.id)}">
+            ${hasImage ? '重跑' : '生成'}
+          </button>
+          <button class="product-copy-prompt px-2.5 py-1.5 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-[11px] text-gray-300 transition" data-shot-id="${escapeHtml(shot.id)}">复制 Prompt</button>
+          <button class="product-delete-shot px-2.5 py-1.5 rounded-lg bg-bg-800 hover:bg-rose-500/10 border border-line hover:border-rose-500/30 text-[11px] text-gray-400 hover:text-rose-300 transition" data-shot-id="${escapeHtml(shot.id)}">删除</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+export function renderProductImageView() {
+  const project = getCurrentProject();
+  const container = $('#mainContent');
+  if (!container || !project) return;
+
+  const showcase = ensureProductShowcase(project);
+  const report = evaluateProductShowcase(project);
+  const apiStatus = getApiStatus();
+  const shots = showcase.shots || [];
+  const completed = report.metrics.completed;
+
+  container.innerHTML = `
+    <div class="space-y-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div class="text-xs font-bold text-accent uppercase tracking-widest mb-1">商品图接单展示</div>
+          <h1 class="text-2xl font-bold text-gray-100">AI 商品图批量出图工作台</h1>
+          <p class="text-sm text-gray-500 mt-1">先用商品 brief 生成展示方案，接入图片 API 后可直接批量出图。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入样板</button>
+          <button id="btnProductBuildPlan" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">生成六图方案</button>
+          <button id="btnProductGenerateAll" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition">批量生成</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-5">
+        <section class="rounded-xl border border-line bg-bg-900/40 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
+            <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
+          </div>
+          <div class="space-y-3">
+            <label class="block">
+              <span class="text-[11px] text-gray-500">商品名称</span>
+              <input id="productNameInput" value="${escapeHtml(showcase.productName || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：玻尿酸修护精华" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">品类</span>
+              <input id="productCategoryInput" value="${escapeHtml(showcase.category || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="护肤品 / 咖啡 / 耳机 / 首饰" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">品牌调性</span>
+              <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">目标人群</span>
+              <input id="productAudienceInput" value="${escapeHtml(showcase.audience || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：都市白领女性" />
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">卖点</span>
+              <textarea id="productSellingPointsInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="用逗号分隔，如：保湿, 修护, 轻薄">${escapeHtml(showcase.sellingPoints || '')}</textarea>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">包装/外观细节</span>
+              <textarea id="productPackageInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="瓶身、材质、颜色、包装结构">${escapeHtml(showcase.packageDetails || '')}</textarea>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">色彩方向</span>
+              <input id="productColorPaletteInput" value="${escapeHtml(showcase.colorPalette || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="白色, 银色, 冰蓝" />
+            </label>
+            <div>
+              <span class="text-[11px] text-gray-500 block mb-1">参考图</span>
+              ${renderReference(showcase)}
+              ${showcase.referenceImageUrl ? `<button id="btnProductClearReference" class="mt-2 text-[11px] text-rose-400 hover:text-rose-300">移除参考图</button>` : ''}
+            </div>
+            <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存 Brief 并刷新 Prompt</button>
+          </div>
+        </section>
+
+        <section class="space-y-4">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+              <div class="text-[11px] text-gray-500">展示分</div>
+              <div class="text-xl font-bold ${report.ready ? 'text-emerald-400' : 'text-accent'}">${report.score}</div>
+            </div>
+            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+              <div class="text-[11px] text-gray-500">方案数</div>
+              <div class="text-xl font-bold text-gray-100">${shots.length}</div>
+            </div>
+            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+              <div class="text-[11px] text-gray-500">已成图</div>
+              <div class="text-xl font-bold text-emerald-400">${completed}</div>
+            </div>
+            <div class="rounded-lg border border-line bg-bg-900/50 p-3">
+              <div class="text-[11px] text-gray-500">风格覆盖</div>
+              <div class="text-xl font-bold text-gray-100">${report.metrics.styleCoverage}</div>
+            </div>
+          </div>
+
+          ${report.issues.length || report.warnings.length ? `
+            <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-300">
+              ${[...report.issues, ...report.warnings].slice(0, 2).map(item => escapeHtml(item)).join(' · ')}
+            </div>
+          ` : ''}
+
+          <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+            <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-gray-100">展示方案</h2>
+                <p class="text-[11px] text-gray-500 mt-0.5">默认覆盖主图、广告、场景、社媒、细节和套装图。</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <select id="productShotTypeSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_IMAGE_SHOT_TYPES, PRODUCT_IMAGE_SHOT_TYPES[0].id)}
+                </select>
+                <select id="productShotStyleSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_IMAGE_STYLES, PRODUCT_IMAGE_STYLES[0].id)}
+                </select>
+                <button id="btnProductAddShot" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">添加单张</button>
+              </div>
+            </div>
+
+            ${shots.length ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                ${shots.map(renderShotCard).join('')}
+              </div>
+            ` : `
+              <div class="rounded-lg border border-dashed border-line/70 bg-bg-900/50 py-16 text-center">
+                <div class="text-3xl mb-2">📦</div>
+                <div class="text-sm font-semibold text-gray-200">还没有商品图方案</div>
+                <div class="text-xs text-gray-500 mt-1">先保存 Brief，再生成六图方案。</div>
+              </div>
+            `}
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+}

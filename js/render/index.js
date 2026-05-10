@@ -3,6 +3,7 @@ export { renderAssetView, renderCharacterList, renderMainAssetContent, renderPro
 export { renderScriptView } from './renderScripts.js';
 export { renderStoryboardView } from './renderStoryboards.js';
 export { renderTemplateView } from './renderTemplates.js';
+export { renderProductImageView } from './renderProductImages.js';
 export { renderSeriesView } from './renderSeries.js';
 export { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
 export { renderModal } from './renderModal.js';

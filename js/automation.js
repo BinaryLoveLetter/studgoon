@@ -6,6 +6,7 @@ import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 import { evaluateProductionDelivery } from './pipeline/ProductionDeliveryCheck.js';
 import { ensureProductionComicDelivery } from './pipeline/ProductionComicDelivery.js';
 import { evaluateProductionReadiness } from './pipeline/ProductionReadinessReport.js';
+import { ensureProductShowcase } from './product/ProductImageWorkflow.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -33,9 +34,40 @@ class TaskQueue {
   }
 
   _taskKey(task) {
+    if (task.productShotId) return `${task.type}:${task.projId}:product:${task.productShotId}`;
     return task.assetId
       ? `${task.type}:${task.projId}:${task.assetId}`
       : `${task.type}:${task.prompt?.slice(0, 64)}`;
+  }
+
+  _createTask(task) {
+    return {
+      id: task.id || `task_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      type: task.type || 'generate-image',
+      assetId: task.assetId,
+      charId: task.charId,
+      projId: task.projId,
+      productShotId: task.productShotId || '',
+      source: task.source || '',
+      prompt: task.prompt || '',
+      neg: task.neg || '',
+      model: task.model || '',
+      size: task.size || '1024x1024',
+      referenceImageUrl: task.referenceImageUrl || '',
+      referenceImages: task.referenceImages || [],
+      loraId: task.loraId || '',
+      seedLock: !!task.seedLock,
+      lockedSeed: task.lockedSeed || null,
+      priority: task.priority ?? PRIORITY.NORMAL,
+      status: 'pending',
+      progress: 0,
+      retryCount: 0,
+      error: '',
+      createdAt: Date.now(),
+      startedAt: null,
+      completedAt: null,
+      resultUrl: '',
+    };
   }
 
   _rebuildSeenKeys() {
@@ -85,31 +117,7 @@ class TaskQueue {
   }
 
   add(task) {
-    const newTask = {
-      id: task.id || `task_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      type: task.type || 'generate-image',
-      assetId: task.assetId,
-      charId: task.charId,
-      projId: task.projId,
-      prompt: task.prompt || '',
-      neg: task.neg || '',
-      model: task.model || '',
-      size: task.size || '1024x1024',
-      referenceImageUrl: task.referenceImageUrl || '',
-      referenceImages: task.referenceImages || [],
-      loraId: task.loraId || '',
-      seedLock: !!task.seedLock,
-      lockedSeed: task.lockedSeed || null,
-      priority: task.priority ?? PRIORITY.NORMAL,
-      status: 'pending',
-      progress: 0,
-      retryCount: 0,
-      error: '',
-      createdAt: Date.now(),
-      startedAt: null,
-      completedAt: null,
-      resultUrl: '',
-    };
+    const newTask = this._createTask(task);
 
     if (this._isDuplicate(newTask)) return;
     this._seenKeys.add(this._taskKey(newTask));
@@ -121,31 +129,7 @@ class TaskQueue {
 
   addBatch(tasks) {
     for (const task of tasks) {
-      const newTask = {
-        id: task.id || `task_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        type: task.type || 'generate-image',
-        assetId: task.assetId,
-        charId: task.charId,
-        projId: task.projId,
-        prompt: task.prompt || '',
-        neg: task.neg || '',
-        model: task.model || '',
-        size: task.size || '1024x1024',
-        referenceImageUrl: task.referenceImageUrl || '',
-        referenceImages: task.referenceImages || [],
-        loraId: task.loraId || '',
-        seedLock: !!task.seedLock,
-        lockedSeed: task.lockedSeed || null,
-        priority: task.priority ?? PRIORITY.NORMAL,
-        status: 'pending',
-        progress: 0,
-        retryCount: 0,
-        error: '',
-        createdAt: Date.now(),
-        startedAt: null,
-        completedAt: null,
-        resultUrl: '',
-      };
+      const newTask = this._createTask(task);
 
       if (this._isDuplicate(newTask)) continue;
       this._seenKeys.add(this._taskKey(newTask));
@@ -256,6 +240,12 @@ class TaskQueue {
     next.status = 'running';
     next.startedAt = Date.now();
     this._save();
+    if (next.productShotId) {
+      updateProductShotFromTask(next, {
+        status: 'running',
+        taskId: next.id,
+      });
+    }
 
     try {
       const mock = isMockMode();
@@ -271,6 +261,12 @@ class TaskQueue {
 
       if (next.assetId && next.charId) {
         updateAsset(next.charId, next.assetId, {
+          status: 'completed',
+          imageUrl: next.resultUrl,
+          taskId: next.id,
+        });
+      } else if (next.productShotId) {
+        updateProductShotFromTask(next, {
           status: 'completed',
           imageUrl: next.resultUrl,
           taskId: next.id,
@@ -293,6 +289,12 @@ class TaskQueue {
           updateAsset(next.charId, next.assetId, {
             status: 'failed',
             taskId: next.id,
+          });
+        } else if (next.productShotId) {
+          updateProductShotFromTask(next, {
+            status: 'failed',
+            taskId: next.id,
+            error: next.error,
           });
         }
       }
@@ -317,13 +319,14 @@ class TaskQueue {
   async _runLiveTask(task) {
     const proj = getCurrentProject();
     const characters = proj?.characters || [];
-    const enhancedPrompt = injectCharacterAppearance(task.prompt, characters);
+    const isProductTask = task.source === 'product-showcase' || !!task.productShotId;
+    const enhancedPrompt = isProductTask ? task.prompt : injectCharacterAppearance(task.prompt, characters);
 
     let refImageUrl = task.referenceImageUrl || '';
     if (!refImageUrl && task.referenceImages?.length > 0) {
       refImageUrl = task.referenceImages[0];
     }
-    if (!refImageUrl) {
+    if (!refImageUrl && !isProductTask) {
       const lockedChar = characters.find(c =>
         c.visualLocked && c.referenceImages && c.referenceImages.length > 0
       );
@@ -379,6 +382,22 @@ export { PRIORITY };
 export function getTaskQueue() {
   if (!_queue) _queue = new TaskQueue();
   return _queue;
+}
+
+function updateProductShotFromTask(task, updates) {
+  const data = getData();
+  const project = data.projects.find(item => item.id === task.projId) || getCurrentProject();
+  if (!project) return null;
+  const showcase = ensureProductShowcase(project);
+  const shot = showcase.shots.find(item => item.id === task.productShotId);
+  if (!shot) return null;
+  Object.assign(shot, {
+    ...updates,
+    updatedAt: Date.now(),
+  });
+  showcase.updatedAt = Date.now();
+  saveData(data);
+  return shot;
 }
 
 export async function waitForTaskQueueIdle(options = {}) {

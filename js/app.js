@@ -7,9 +7,18 @@ import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
 import { syncFromLegacyState } from './store/signals.js';
+import { getApiConfig } from './api.js';
+import {
+  applyProductDemoBrief,
+  buildDefaultProductShotPlan,
+  createProductImageTasks,
+  createProductShot,
+  ensureProductShowcase,
+  refreshProductShotPrompts,
+} from './product/ProductImageWorkflow.js';
 
 // Handler imports
-import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
+import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport, readFileAsDataURL } from './handlers/handlersCommon.js';
 import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter, handleGenerateTurnaround, handleGenerateViewAngle, handleGenerateWardrobe, handleCameoVisionScore } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
@@ -51,6 +60,7 @@ function bindGlobalEvents() {
   document.addEventListener('click', handleDelegatedClick);
   document.addEventListener('input', handleDelegatedInput);
   document.addEventListener('change', handleDelegatedChange);
+  document.addEventListener('change', handleAppDelegatedChange);
   setupTabKeyboardNav();
   setupModalFocusTrap();
 }
@@ -98,7 +108,7 @@ function bindShortcuts() {
     showToast('数据已保存', 'success');
   });
   registerShortcut('mod+n', () => openModal('new-project'));
-  const viewShortcuts = { '1': 'assets', '2': 'scripts', '3': 'storyboards', '4': 'templates', '5': 'workflow', '6': 'series' };
+  const viewShortcuts = { '1': 'assets', '2': 'scripts', '3': 'storyboards', '4': 'templates', '5': 'workflow', '6': 'series', '7': 'product-images' };
   for (const [key, view] of Object.entries(viewShortcuts)) {
     registerShortcut(key, (e) => {
       const tag = e.target?.tagName?.toLowerCase();
@@ -286,6 +296,153 @@ function handleBtnDeleteProject(e, target) {
   render();
 }
 
+function saveProductBriefFromForm() {
+  const project = getCurrentProject();
+  if (!project) return null;
+  const showcase = ensureProductShowcase(project);
+  showcase.productName = document.getElementById('productNameInput')?.value?.trim() || '';
+  showcase.category = document.getElementById('productCategoryInput')?.value?.trim() || '';
+  showcase.brandStyle = document.getElementById('productBrandStyleInput')?.value?.trim() || '';
+  showcase.audience = document.getElementById('productAudienceInput')?.value?.trim() || '';
+  showcase.sellingPoints = document.getElementById('productSellingPointsInput')?.value?.trim() || '';
+  showcase.packageDetails = document.getElementById('productPackageInput')?.value?.trim() || '';
+  showcase.colorPalette = document.getElementById('productColorPaletteInput')?.value?.trim() || '';
+  refreshProductShotPrompts(showcase);
+  forcePersist();
+  return showcase;
+}
+
+function handleProductSaveBrief() {
+  saveProductBriefFromForm();
+  showToast('商品 Brief 已保存');
+  render();
+}
+
+function handleProductDemoBrief() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  applyProductDemoBrief(showcase);
+  if (!showcase.shots.length) {
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+    showcase.selectedShotId = showcase.shots[0]?.id || '';
+  } else {
+    refreshProductShotPrompts(showcase);
+  }
+  forcePersist();
+  showToast('已填入商品图样板 Brief');
+  render();
+}
+
+function handleProductBuildPlan() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  showcase.shots = buildDefaultProductShotPlan(showcase);
+  showcase.selectedShotId = showcase.shots[0]?.id || '';
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已生成六张商品图展示方案');
+  render();
+}
+
+function handleProductAddShot() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const typeId = document.getElementById('productShotTypeSelect')?.value || '';
+  const styleId = document.getElementById('productShotStyleSelect')?.value || '';
+  const shot = createProductShot(showcase, typeId, { styleId });
+  showcase.shots.push(shot);
+  showcase.selectedShotId = shot.id;
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已添加商品图方案');
+  render();
+}
+
+function queueProductShots(shotIds = null, options = {}) {
+  const project = getCurrentProject();
+  if (!project) return 0;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  if (!showcase.productName || !showcase.category || !showcase.sellingPoints) {
+    showToast('请先补齐商品名称、品类和卖点', false);
+    return 0;
+  }
+  if (!showcase.shots.length) {
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+  }
+  const apiConfig = getApiConfig();
+  const tasks = createProductImageTasks(project, {
+    shotIds,
+    regenerate: options.regenerate,
+    model: apiConfig.imageModel || '',
+  });
+  if (!tasks.length) {
+    showToast('没有需要生成的商品图任务', false);
+    return 0;
+  }
+  getTaskQueue().addBatch(tasks);
+  forcePersist();
+  showToast(`已提交 ${tasks.length} 张商品图生成任务`);
+  render();
+  return tasks.length;
+}
+
+function handleProductGenerateAll() {
+  queueProductShots(null, { regenerate: true });
+}
+
+function handleProductGenerateShot(e, target) {
+  const shotId = target.dataset.shotId;
+  if (shotId) queueProductShots([shotId], { regenerate: true });
+}
+
+function handleProductCopyPrompt(e, target) {
+  const project = getCurrentProject();
+  const shotId = target.dataset.shotId;
+  const shot = ensureProductShowcase(project).shots.find(item => item.id === shotId);
+  if (!shot?.prompt) return;
+  copyText(shot.prompt).then(() => showToast('商品图 Prompt 已复制')).catch(() => showToast('复制失败', false));
+}
+
+function handleProductDeleteShot(e, target) {
+  const project = getCurrentProject();
+  const shotId = target.dataset.shotId;
+  const showcase = ensureProductShowcase(project);
+  showcase.shots = showcase.shots.filter(shot => shot.id !== shotId);
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('商品图方案已删除');
+  render();
+}
+
+function handleProductClearReference() {
+  const project = getCurrentProject();
+  const showcase = ensureProductShowcase(project);
+  showcase.referenceImageUrl = '';
+  showcase.referenceImageName = '';
+  refreshProductShotPrompts(showcase);
+  forcePersist();
+  showToast('参考图已移除');
+  render();
+}
+
+function handleProductReferenceInput(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const project = getCurrentProject();
+  const showcase = ensureProductShowcase(project);
+  readFileAsDataURL(file).then(url => {
+    showcase.referenceImageUrl = url;
+    showcase.referenceImageName = file.name;
+    refreshProductShotPrompts(showcase);
+    forcePersist();
+    showToast('商品参考图已保存');
+    render();
+  }).catch(() => showToast('参考图读取失败', false));
+}
+
 // --- Dispatch table for click delegation ---
 
 const CLICK_HANDLERS = {
@@ -469,6 +626,17 @@ const CLICK_HANDLERS = {
   // Project management
   '#btnNewProject': handleBtnNewProject,
   '#btnDeleteProject': handleBtnDeleteProject,
+
+  // Product image workflow
+  '#btnProductSaveBrief': handleProductSaveBrief,
+  '#btnProductDemoBrief': handleProductDemoBrief,
+  '#btnProductBuildPlan': handleProductBuildPlan,
+  '#btnProductAddShot': handleProductAddShot,
+  '#btnProductGenerateAll': handleProductGenerateAll,
+  '.product-generate-shot': handleProductGenerateShot,
+  '.product-copy-prompt': handleProductCopyPrompt,
+  '.product-delete-shot': handleProductDeleteShot,
+  '#btnProductClearReference': handleProductClearReference,
 };
 
 function handleDelegatedClick(e) {
@@ -484,5 +652,11 @@ function handleDelegatedClick(e) {
       }
       return;
     }
+  }
+}
+
+function handleAppDelegatedChange(e) {
+  if (e.target?.id === 'productReferenceInput') {
+    handleProductReferenceInput(e);
   }
 }

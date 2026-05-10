@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyProductDemoBrief,
+  buildDefaultProductShotPlan,
+  buildProductImagePrompt,
+  createDefaultProductShowcase,
+  createProductImageTasks,
+  ensureProductShowcase,
+  evaluateProductShowcase,
+  refreshProductShotPrompts,
+} from '../js/product/ProductImageWorkflow.js';
+
+function makeProject() {
+  return {
+    id: 'proj-product',
+    name: 'Product demo',
+  };
+}
+
+describe('ProductImageWorkflow', () => {
+  it('creates a default showcase on the project', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+
+    expect(project.productShowcase).toBe(showcase);
+    expect(showcase.shots).toEqual([]);
+    expect(showcase.productName).toBe('');
+  });
+
+  it('builds commercial product prompts from the brief and shot plan', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const shot = buildDefaultProductShotPlan(showcase)[0];
+    const prompt = buildProductImagePrompt(showcase, shot);
+
+    expect(prompt).toContain('玻尿酸修护精华');
+    expect(prompt).toContain('Packaging details');
+    expect(prompt).toContain('professional commercial product photography');
+    expect(prompt).not.toMatch(/短剧|角色|分镜/);
+  });
+
+  it('creates six portfolio shots with distinct commercial use cases', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const shots = buildDefaultProductShotPlan(showcase);
+
+    expect(shots).toHaveLength(6);
+    expect(shots.map(shot => shot.title)).toContain('白底主图');
+    expect(new Set(shots.map(shot => shot.styleId)).size).toBeGreaterThanOrEqual(4);
+    expect(shots.every(shot => shot.prompt.length > 80)).toBe(true);
+  });
+
+  it('refreshes shot prompts when the product brief changes', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+    showcase.productName = '冷萃咖啡瓶';
+    refreshProductShotPrompts(showcase);
+
+    expect(showcase.shots[0].prompt).toContain('冷萃咖啡瓶');
+  });
+
+  it('creates queue tasks for product shots without requiring character assets', () => {
+    const project = makeProject();
+    const showcase = applyProductDemoBrief(ensureProductShowcase(project));
+    showcase.referenceImageUrl = 'data:image/png;base64,abc';
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+
+    const tasks = createProductImageTasks(project, { model: 'flux-product' });
+
+    expect(tasks).toHaveLength(6);
+    expect(tasks[0]).toMatchObject({
+      source: 'product-showcase',
+      productShotId: showcase.shots[0].id,
+      projId: project.id,
+      model: 'flux-product',
+      referenceImageUrl: 'data:image/png;base64,abc',
+    });
+    expect(showcase.shots.every(shot => shot.status === 'pending')).toBe(true);
+  });
+
+  it('scores the showcase as ready after enough completed outputs exist', () => {
+    const project = makeProject();
+    const showcase = applyProductDemoBrief(ensureProductShowcase(project));
+    showcase.shots = buildDefaultProductShotPlan(showcase);
+    showcase.shots.forEach((shot, index) => {
+      shot.status = index < 4 ? 'completed' : 'draft';
+      shot.imageUrl = index < 4 ? `image-${index}.png` : '';
+    });
+
+    const report = evaluateProductShowcase(project);
+
+    expect(report.ready).toBe(true);
+    expect(report.metrics.completed).toBe(4);
+    expect(report.score).toBeGreaterThanOrEqual(70);
+  });
+});

@@ -5,6 +5,7 @@ import { renderAssetView, renderCharacterList, renderSeriesSidebar } from './ren
 import { renderScriptView } from './renderScripts.js';
 import { renderStoryboardView } from './renderStoryboards.js';
 import { renderTemplateView } from './renderTemplates.js';
+import { renderProductImageView } from './renderProductImages.js';
 import { renderSeriesView } from './renderSeries.js';
 import { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
 import { renderComposeView } from './renderCompose.js';
@@ -241,9 +242,13 @@ export function renderAll() {
   renderStepProgress(view);
 
   const sidebar = $('#sidebar');
-  if (sidebar) sidebar.style.display = '';
+  const hideSidebar = view === 'product-images';
+  if (sidebar) sidebar.style.display = hideSidebar ? 'none' : '';
 
-  if (view === 'series') {
+  if (hideSidebar) {
+    const charCount = $('#charCount');
+    if (charCount) charCount.textContent = '0';
+  } else if (view === 'series') {
     renderSeriesSidebar();
   } else {
     renderCharacterList();
@@ -262,7 +267,7 @@ export function renderAll() {
   if (!container) return;
 
   const stepInfo = getStepInfo(view);
-  const stepHeader = stepInfo ? `
+  const stepHeader = stepInfo && stepInfo.num > 0 ? `
     <div class="mb-6 flex items-center justify-between">
       <div>
         <div class="flex items-center gap-2 mb-1">
@@ -299,6 +304,7 @@ export function renderAll() {
     else if (view === 'storyboards') renderStoryboardView();
     else if (view === 'comic') renderComicView();
     else if (view === 'templates') renderTemplateView();
+    else if (view === 'product-images') renderProductImageView();
     else if (view === 'series') renderSeriesView();
     else if (view === 'workflow') renderWorkflowV3View();
     else if (view === 'compose') renderComposeView();
@@ -317,6 +323,7 @@ const STEP_MAP = {
   storyboards: { num: 2, icon: '🎬', title: '拆分镜', hint: '把剧本拆成逐镜头画面（AI创作子步骤）', next: 'comic', prev: 'scripts' },
   comic: { num: 2, icon: '🖼', title: '排漫剧', hint: '漫画式排版，添加字幕旁白（AI创作子步骤）', next: 'compose', prev: 'storyboards' },
   templates: { num: 0, icon: '📋', title: '提示词模板', hint: '提示词模板库' },
+  'product-images': { num: 0, icon: '📦', title: '商品图接单展示', hint: '商品 Brief、展示方案、批量出图' },
   series: { num: 0, icon: '📚', title: '长篇管理', hint: '多集长篇项目管理' },
 };
 

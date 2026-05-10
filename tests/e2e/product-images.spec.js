@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test';
+
+function readProductContract(page) {
+  return page.evaluate(() => {
+    const index = JSON.parse(localStorage.getItem('studgoon_projects_index') || '[]');
+    const entry = index.find(item => item.name === 'E2E 商品图展示');
+    const project = entry ? JSON.parse(localStorage.getItem(`studgoon_project_${entry.id}`) || 'null') : null;
+    const queue = JSON.parse(localStorage.getItem('studgoon_task_queue') || '[]');
+    const shots = project?.productShowcase?.shots || [];
+    return {
+      productName: project?.productShowcase?.productName || '',
+      shots: shots.length,
+      pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
+      productTasks: queue.filter(task => task.source === 'product-showcase').length,
+      hasProductShotIds: queue.filter(task => task.source === 'product-showcase').every(task => !!task.productShotId),
+    };
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    localStorage.setItem('studgoon_onboarding_done', 'true');
+    localStorage.setItem('studgoon_api_config', JSON.stringify({
+      provider: 'runninghub',
+      apiMode: 'mock',
+    }));
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      get: () => true,
+    });
+  });
+});
+
+test('product image workspace builds and queues a portfolio plan', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#mainContent')).toBeVisible();
+
+  await page.locator('#btnNewProject').click();
+  await page.locator('#modalProjectName').fill('E2E 商品图展示');
+  await page.locator('#modalProjectDesc').fill('用于接单展示的商品图样板。');
+  await page.locator('#modalAutoGenerate').uncheck();
+  await Promise.all([
+    page.waitForFunction(() => document.querySelector('#modalOverlay')?.classList.contains('hidden')),
+    page.locator('#modalConfirm').click(),
+  ]);
+
+  await page.getByTitle('更多功能').hover();
+  await page.getByText('商品图接单').click();
+
+  await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
+  await page.locator('#btnProductDemoBrief').click();
+  await page.locator('#btnProductBuildPlan').click();
+
+  await expect(page.getByText('白底主图')).toBeVisible();
+  await expect(page.getByText('高级广告海报')).toBeVisible();
+
+  await page.locator('#btnProductGenerateAll').click();
+
+  await expect.poll(() => readProductContract(page), {
+    timeout: 10_000,
+    intervals: [500],
+  }).toMatchObject({
+    productName: '玻尿酸修护精华',
+    shots: 6,
+    productTasks: 6,
+    hasProductShotIds: true,
+  });
+});
