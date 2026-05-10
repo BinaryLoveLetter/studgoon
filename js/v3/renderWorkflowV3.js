@@ -310,16 +310,25 @@ function V3WorkflowApp() {
   }, []);
 
   const handleProductionStart = useCallback(async () => {
+    const e2eState = typeof window !== 'undefined' ? window.__STUDGOON_AUTOPILOT_E2E__ : null;
+    if (e2eState) {
+      e2eState.autoRunning = true;
+      e2eState.lastResult = null;
+      e2eState.lastError = '';
+    }
     setProductionRun({ running: true, step: '启动质量门循环...', progress: 1 });
     setError(null);
     try {
       const result = await runProductionAutomationFlow((status, message, progress) => {
+        if (e2eState) {
+          e2eState.lastProgress = { status, message, progress };
+        }
         setProductionRun({
           running: status !== 'done' && status !== 'blocked' && status !== 'error',
           step: message || '',
           progress: progress || 0,
         });
-      });
+      }, e2eState?.runOptions || {});
 
       if (result?.delivered) {
         showToast(result.message || '全流程自动制片已完成，成片已开始下载');
@@ -335,10 +344,18 @@ function V3WorkflowApp() {
         showToast('全流程自动制片已提交生成队列');
       }
       setProductionRun({ running: false, step: '', progress: 0 });
+      if (e2eState) {
+        e2eState.autoRunning = false;
+        e2eState.lastResult = result;
+      }
       setQualityRefreshKey(prev => prev + 1);
       setProductionRefreshKey(prev => prev + 1);
     } catch (err) {
       setProductionRun({ running: false, step: '', progress: 0 });
+      if (e2eState) {
+        e2eState.autoRunning = false;
+        e2eState.lastError = err.message || '全流程自动制片失败';
+      }
       setError(err.message || '全流程自动制片失败');
       showToast(err.message || '全流程自动制片失败', false);
     }

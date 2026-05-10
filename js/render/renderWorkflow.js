@@ -137,14 +137,27 @@ export function renderWorkflowView() {
           progress: getState().autoProgress,
         },
         onStart: async () => {
+          const e2eState = typeof window !== 'undefined' ? window.__STUDGOON_AUTOPILOT_E2E__ : null;
+          if (e2eState) {
+            e2eState.autoRunning = true;
+            e2eState.lastResult = null;
+            e2eState.lastError = '';
+          }
           setAutoRunning(true, '启动质量门循环...', 1);
           renderWorkflowView();
           try {
             const result = await runProductionAutomationFlow((status, message, progress) => {
+              if (e2eState) {
+                e2eState.lastProgress = { status, message, progress };
+              }
               setAutoRunning(status !== 'done' && status !== 'blocked' && status !== 'error', message, progress);
               renderWorkflowView();
-            });
+            }, e2eState?.runOptions || {});
             setAutoRunning(false, '', 0);
+            if (e2eState) {
+              e2eState.autoRunning = false;
+              e2eState.lastResult = result;
+            }
             if (result?.delivered) {
               import('../utils.js').then(({ showToast }) => showToast(result.message || '全流程自动制片已完成，成片已开始下载')).catch(() => {});
             } else if (result?.deliveryError) {
@@ -161,6 +174,10 @@ export function renderWorkflowView() {
             renderWorkflowView();
           } catch (err) {
             setAutoRunning(false, '', 0);
+            if (e2eState) {
+              e2eState.autoRunning = false;
+              e2eState.lastError = err.message || '一键全流程失败';
+            }
             import('../utils.js').then(({ showToast }) => showToast(err.message || '一键全流程失败', false)).catch(() => {});
             renderWorkflowView();
           }
