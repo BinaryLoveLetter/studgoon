@@ -9,8 +9,12 @@ import { toggleHelpPanel } from './render/renderHelp.js';
 import { syncFromLegacyState } from './store/signals.js';
 import { getApiConfig } from './api.js';
 import {
+  applyProductSamplePack,
+  applyProductServicePosterTemplate,
   applyProductDemoBrief,
+  buildProductDeliveryManifest,
   buildDefaultProductShotPlan,
+  createProductStyleComparisonShots,
   createProductShotFromPromptTemplate,
   createProductImageTasks,
   createProductShot,
@@ -305,6 +309,7 @@ function saveProductBriefFromForm() {
   if (!project) return null;
   const showcase = ensureProductShowcase(project);
   showcase.showcaseExampleId = document.getElementById('productShowcaseExampleSelect')?.value || showcase.showcaseExampleId || '';
+  showcase.samplePackId = document.getElementById('productSamplePackSelect')?.value || showcase.samplePackId || 'skincare_client_demo';
   showcase.productName = document.getElementById('productNameInput')?.value?.trim() || '';
   showcase.category = document.getElementById('productCategoryInput')?.value?.trim() || '';
   showcase.categoryTemplateId = document.getElementById('productCategoryTemplateSelect')?.value || '';
@@ -323,6 +328,7 @@ function saveProductBriefFromForm() {
   showcase.packageDetails = document.getElementById('productPackageInput')?.value?.trim() || '';
   showcase.colorPalette = document.getElementById('productColorPaletteInput')?.value?.trim() || '';
   showcase.servicePosterTheme = document.getElementById('productServicePosterThemeSelect')?.value || showcase.servicePosterTheme || 'clean_studio';
+  showcase.servicePosterTemplateId = document.getElementById('productServicePosterTemplateSelect')?.value || showcase.servicePosterTemplateId || 'clean_service';
   showcase.serviceTitle = document.getElementById('productServiceTitleInput')?.value?.trim() || showcase.serviceTitle || '';
   showcase.serviceSubtitle = document.getElementById('productServiceSubtitleInput')?.value?.trim() || showcase.serviceSubtitle || '';
   showcase.serviceDeliverables = document.getElementById('productServiceDeliverablesInput')?.value?.trim() || showcase.serviceDeliverables || '';
@@ -357,6 +363,13 @@ function downloadUrl(url, fileName) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+function downloadTextFile(content, fileName, type = 'application/json') {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  downloadUrl(url, fileName);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 function handleProductSaveBrief() {
@@ -405,6 +418,30 @@ function handleProductApplyExample() {
   showcase.updatedAt = Date.now();
   forcePersist();
   showToast('已套用接单案例并生成六图方案');
+  render();
+}
+
+function handleProductApplySamplePack() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const packId = document.getElementById('productSamplePackSelect')?.value || showcase.samplePackId || 'skincare_client_demo';
+  applyProductSamplePack(showcase, packId);
+  forcePersist();
+  showToast(`已生成 ${showcase.shots.length} 张接单样片方案`);
+  render();
+}
+
+function handleProductAppendStyleCompare() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const comparisonShots = createProductStyleComparisonShots(showcase);
+  showcase.shots.push(...comparisonShots);
+  showcase.selectedShotId = comparisonShots[0]?.id || showcase.selectedShotId || '';
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast(`已追加 ${comparisonShots.length} 张风格对比方案`);
   render();
 }
 
@@ -487,6 +524,16 @@ function handleProductDownloadAllOutputs() {
   showToast(`已开始下载 ${outputs.length} 张成图`);
 }
 
+function handleProductDownloadManifest() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const manifest = buildProductDeliveryManifest(project);
+  const safeName = (showcase.productName || 'product-delivery').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(JSON.stringify(manifest, null, 2), `${safeName}_商品图交付清单.json`);
+  showToast('商品图交付清单已导出');
+}
+
 function handleProductCopyAllPrompts() {
   const project = getCurrentProject();
   if (!project) return;
@@ -523,6 +570,17 @@ function handleProductRetryFailedShots() {
 function handleProductSaveServicePoster() {
   saveProductBriefFromForm();
   showToast('服务说明图已保存');
+  render();
+}
+
+function handleProductApplyServicePosterTemplate() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const templateId = document.getElementById('productServicePosterTemplateSelect')?.value || showcase.servicePosterTemplateId || 'clean_service';
+  applyProductServicePosterTemplate(showcase, templateId);
+  forcePersist();
+  showToast('已套用服务说明图模板');
   render();
 }
 
@@ -772,14 +830,18 @@ const CLICK_HANDLERS = {
   '#btnProductSaveBrief': handleProductSaveBrief,
   '#btnProductDemoBrief': handleProductDemoBrief,
   '#btnProductApplyExample': handleProductApplyExample,
+  '#btnProductApplySamplePack': handleProductApplySamplePack,
   '#btnProductBuildPlan': handleProductBuildPlan,
+  '#btnProductAppendStyleCompare': handleProductAppendStyleCompare,
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductAddTemplateShot': handleProductAddTemplateShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
   '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
+  '#btnProductDownloadManifest': handleProductDownloadManifest,
   '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,
   '#btnProductRetryFailedShots': handleProductRetryFailedShots,
   '#btnProductSaveServicePoster': handleProductSaveServicePoster,
+  '#btnProductApplyServicePosterTemplate': handleProductApplyServicePosterTemplate,
   '#btnProductDownloadServicePoster': handleProductDownloadServicePoster,
   '#btnProductDownloadServicePosterInline': handleProductDownloadServicePoster,
   '.product-generate-shot': handleProductGenerateShot,
@@ -842,6 +904,24 @@ function handleAppDelegatedChange(e) {
     if (!project) return;
     const showcase = ensureProductShowcase(project);
     showcase.showcaseExampleId = e.target.value || showcase.showcaseExampleId || '';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
+  }
+  if (e.target?.id === 'productSamplePackSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.samplePackId = e.target.value || showcase.samplePackId || 'skincare_client_demo';
+    showcase.updatedAt = Date.now();
+    forcePersist();
+    render();
+  }
+  if (e.target?.id === 'productServicePosterTemplateSelect') {
+    const project = getCurrentProject();
+    if (!project) return;
+    const showcase = ensureProductShowcase(project);
+    showcase.servicePosterTemplateId = e.target.value || showcase.servicePosterTemplateId || 'clean_service';
     showcase.updatedAt = Date.now();
     forcePersist();
     render();

@@ -20,8 +20,11 @@ function readProductContract(page) {
       promptTemplateId: project?.productShowcase?.promptTemplateId || '',
       visualStylePresetId: project?.productShowcase?.visualStylePresetId || '',
       showcaseExampleId: project?.productShowcase?.showcaseExampleId || '',
+      samplePackId: project?.productShowcase?.samplePackId || '',
+      servicePosterTemplateId: project?.productShowcase?.servicePosterTemplateId || '',
       shots: shots.length,
       visualStyleShots: shots.filter(shot => shot.visualStylePresetId === project?.productShowcase?.visualStylePresetId).length,
+      styleCompareShots: shots.filter(shot => shot.samplePackRole === 'style_compare').length,
       templateShots: shots.filter(shot => shot.promptTemplateId).length,
       pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
       productTasks: productTasks.length,
@@ -70,6 +73,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
   await expect(page.locator('#productVisualStylePresetSelect')).toBeVisible();
   await expect(page.locator('#productVisualStylePresetSelect')).toContainText('漫画线稿');
+  await expect(page.locator('#productSamplePackSelect')).toBeVisible();
+  await expect(page.locator('#productSamplePackSelect')).toContainText('数码电商样片包');
+  await expect(page.locator('#btnProductDownloadManifest')).toBeVisible();
+  await expect(page.getByText('交付检查通过率')).toBeVisible();
   await expect(page.getByText('示例：').first()).toBeVisible();
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
   await expect(page.getByRole('heading', { name: '接单案例库' })).toBeVisible();
@@ -79,6 +86,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
   await page.locator('#productImageModelSelect').selectOption('rhart_pro_t2i');
   await expect(page.locator('#productImageModelSelect')).toHaveValue('rhart_pro_t2i');
+  await page.locator('#productSamplePackSelect').selectOption('electronics_marketplace_demo');
+  await page.locator('#btnProductApplySamplePack').click();
+  await expect(page.locator('#productNameInput')).toHaveValue('降噪蓝牙耳机');
+  await expect(page.getByRole('heading', { name: '产品结构线稿' })).toBeVisible();
   await page.locator('#productShowcaseExampleSelect').selectOption('electronics_noise_canceling_earbuds');
   await page.locator('#btnProductApplyExample').click();
   await expect(page.locator('#productNameInput')).toHaveValue('降噪蓝牙耳机');
@@ -95,7 +106,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#productVisualStylePresetSelect').selectOption('manga_line_art');
   await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('manga_line_art');
   await expect(page.getByText(/Manga line art of a perfume bottle/)).toBeVisible();
+  await page.locator('#btnProductAppendStyleCompare').click();
+  await expect(page.getByText('漫画线稿对比')).toBeVisible();
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 商品图定制出图');
+  await expect(page.locator('#productServicePosterTemplateSelect')).toBeVisible();
+  await expect(page.locator('#productServicePosterTemplateSelect')).toContainText('服务菜单版');
   await expect(page.getByText('AI 商品图定制出图').first()).toBeVisible();
   await page.locator('#productServicePosterThemeSelect').selectOption('premium_gold');
   await page.locator('#btnProductSaveServicePoster').click();
@@ -125,6 +140,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     promptTemplateId: 'douyin_hook_cover',
     visualStylePresetId: 'manga_line_art',
     showcaseExampleId: 'skincare_repair_serum',
+    samplePackId: 'skincare_client_demo',
+    servicePosterTemplateId: 'clean_service',
     shots: 7,
     visualStyleShots: 7,
     templateShots: 1,

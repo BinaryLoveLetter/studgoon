@@ -141,8 +141,102 @@ export const PRODUCT_SHOWCASE_EXAMPLES = [
 
 const EXAMPLE_BY_ID = new Map(PRODUCT_SHOWCASE_EXAMPLES.map(example => [example.id, example]));
 
+export const PRODUCT_SAMPLE_PACKS = [
+  {
+    id: 'skincare_client_demo',
+    name: '护肤品接单样片包',
+    description: '适合先展示护肤、美妆、香氛类接单能力，覆盖主图、种草、海报、细节和风格对比。',
+    exampleId: 'skincare_repair_serum',
+    servicePosterTemplateId: 'xiaohongshu_creator',
+    shotPlan: [
+      { promptTemplateId: 'white_main_clean', visualStylePresetId: 'studio_packshot_high_key', role: 'platform_main' },
+      { promptTemplateId: 'xiaohongshu_lifestyle', visualStylePresetId: 'soft_window_light', role: 'social_seed' },
+      { promptTemplateId: 'premium_vertical_ad', visualStylePresetId: 'commercial_photo_clean', role: 'portfolio_hero' },
+      { promptTemplateId: 'material_macro', visualStylePresetId: 'macro_material_photo', role: 'detail_texture' },
+      { promptTemplateId: 'benefit_scene_detail', visualStylePresetId: 'editorial_lifestyle_photo', role: 'benefit_scene' },
+      { promptTemplateId: 'marketplace_bundle', visualStylePresetId: 'studio_packshot_high_key', role: 'bundle' },
+      { typeId: 'social_square', title: '插画风格对比', visualStylePresetId: 'watercolor_illustration', styleId: 'social_cover', role: 'style_compare' },
+      { typeId: 'social_square', title: '线稿风格对比', visualStylePresetId: 'product_concept_line_drawing', styleId: 'social_cover', role: 'style_compare' },
+    ],
+  },
+  {
+    id: 'fragrance_luxury_demo',
+    name: '香水高级质感样片包',
+    description: '适合展示香水、礼盒、小众品牌视觉，强调暗调、倒影、材质和高级海报。',
+    exampleId: 'fragrance_woody_perfume',
+    servicePosterTemplateId: 'premium_quote',
+    shotPlan: [
+      { promptTemplateId: 'luxury_reflection', visualStylePresetId: 'low_key_studio', role: 'portfolio_hero' },
+      { promptTemplateId: 'premium_vertical_ad', visualStylePresetId: 'cinematic_shadow', role: 'ad_poster' },
+      { promptTemplateId: 'white_main_clean', visualStylePresetId: 'studio_packshot_high_key', role: 'platform_main' },
+      { promptTemplateId: 'material_macro', visualStylePresetId: 'macro_material_photo', role: 'detail_texture' },
+      { promptTemplateId: 'xiaohongshu_lifestyle', visualStylePresetId: 'editorial_lifestyle_photo', role: 'social_seed' },
+      { promptTemplateId: 'marketplace_bundle', visualStylePresetId: 'commercial_photo_clean', role: 'bundle' },
+      { typeId: 'social_square', title: '水彩香氛插画', visualStylePresetId: 'watercolor_illustration', styleId: 'social_cover', role: 'style_compare' },
+      { typeId: 'social_square', title: '漫画线稿包装', visualStylePresetId: 'manga_line_art', styleId: 'social_cover', role: 'style_compare' },
+    ],
+  },
+  {
+    id: 'electronics_marketplace_demo',
+    name: '数码电商样片包',
+    description: '适合耳机、配件、智能硬件，覆盖白底、套装、科技海报、详情页和结构线稿。',
+    exampleId: 'electronics_noise_canceling_earbuds',
+    servicePosterTemplateId: 'clean_service',
+    shotPlan: [
+      { promptTemplateId: 'white_main_clean', visualStylePresetId: 'studio_packshot_high_key', role: 'platform_main' },
+      { promptTemplateId: 'marketplace_bundle', visualStylePresetId: 'commercial_photo_clean', role: 'bundle' },
+      { promptTemplateId: 'premium_vertical_ad', visualStylePresetId: 'cinematic_shadow', role: 'ad_poster' },
+      { promptTemplateId: 'benefit_scene_detail', visualStylePresetId: 'editorial_lifestyle_photo', role: 'benefit_scene' },
+      { promptTemplateId: 'material_macro', visualStylePresetId: 'macro_material_photo', role: 'detail_texture' },
+      { promptTemplateId: 'douyin_hook_cover', visualStylePresetId: 'low_key_studio', role: 'short_video_cover' },
+      { typeId: 'social_square', title: '扁平科技插画', visualStylePresetId: 'flat_vector_illustration', styleId: 'social_cover', role: 'style_compare' },
+      { typeId: 'hero_white', title: '产品结构线稿', visualStylePresetId: 'product_concept_line_drawing', styleId: 'clean_ecommerce', role: 'structure_line' },
+    ],
+  },
+  {
+    id: 'food_social_demo',
+    name: '食品饮品种草样片包',
+    description: '适合咖啡、饮品、零食、礼盒，强调自然光、社媒封面、节日氛围和详情页卖点。',
+    exampleId: 'coffee_cold_brew_bottle',
+    servicePosterTemplateId: 'social_friend_circle',
+    shotPlan: [
+      { promptTemplateId: 'summer_refreshing', visualStylePresetId: 'soft_window_light', role: 'social_seed' },
+      { promptTemplateId: 'white_main_clean', visualStylePresetId: 'studio_packshot_high_key', role: 'platform_main' },
+      { promptTemplateId: 'douyin_hook_cover', visualStylePresetId: 'commercial_photo_clean', role: 'short_video_cover' },
+      { promptTemplateId: 'benefit_scene_detail', visualStylePresetId: 'editorial_lifestyle_photo', role: 'benefit_scene' },
+      { promptTemplateId: 'material_macro', visualStylePresetId: 'macro_material_photo', role: 'detail_texture' },
+      { promptTemplateId: 'new_year_promo', visualStylePresetId: 'low_key_studio', role: 'seasonal' },
+      { typeId: 'social_square', title: '食品水彩插画', visualStylePresetId: 'watercolor_illustration', styleId: 'social_cover', role: 'style_compare' },
+      { typeId: 'social_square', title: '食品扁平插画', visualStylePresetId: 'flat_vector_illustration', styleId: 'social_cover', role: 'style_compare' },
+    ],
+  },
+  {
+    id: 'jewelry_premium_demo',
+    name: '首饰珠宝高级样片包',
+    description: '适合首饰、珠宝、礼品类，强调光泽、暗调、礼盒、微距和高级接单展示。',
+    exampleId: 'jewelry_pearl_necklace',
+    servicePosterTemplateId: 'premium_quote',
+    shotPlan: [
+      { promptTemplateId: 'premium_vertical_ad', visualStylePresetId: 'cinematic_shadow', role: 'portfolio_hero' },
+      { promptTemplateId: 'white_main_clean', visualStylePresetId: 'studio_packshot_high_key', role: 'platform_main' },
+      { promptTemplateId: 'luxury_reflection', visualStylePresetId: 'low_key_studio', role: 'ad_poster' },
+      { promptTemplateId: 'material_macro', visualStylePresetId: 'macro_material_photo', role: 'detail_texture' },
+      { promptTemplateId: 'xiaohongshu_lifestyle', visualStylePresetId: 'soft_window_light', role: 'social_seed' },
+      { promptTemplateId: 'marketplace_bundle', visualStylePresetId: 'commercial_photo_clean', role: 'bundle' },
+      { typeId: 'social_square', title: '珠宝水彩插画', visualStylePresetId: 'watercolor_illustration', styleId: 'social_cover', role: 'style_compare' },
+      { typeId: 'hero_white', title: '珠宝结构线稿', visualStylePresetId: 'product_concept_line_drawing', styleId: 'clean_ecommerce', role: 'structure_line' },
+    ],
+  },
+];
+
+const SAMPLE_PACK_BY_ID = new Map(PRODUCT_SAMPLE_PACKS.map(pack => [pack.id, pack]));
+
 export function getProductShowcaseExample(exampleId) {
   return EXAMPLE_BY_ID.get(exampleId) || PRODUCT_SHOWCASE_EXAMPLES[0];
+}
+
+export function getProductSamplePack(packId) {
+  return SAMPLE_PACK_BY_ID.get(packId) || PRODUCT_SAMPLE_PACKS[0];
 }
 
 export function applyProductShowcaseExample(showcase = {}, exampleId) {

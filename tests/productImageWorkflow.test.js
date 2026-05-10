@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyProductSamplePack,
+  applyProductServicePosterTemplate,
   applyProductDemoBrief,
+  buildProductDeliveryManifest,
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
   buildProductServicePoster,
   createDefaultProductShowcase,
   createProductImageTasks,
   createProductShot,
+  createProductStyleComparisonShots,
   createProductShotFromPromptTemplate,
   ensureProductShowcase,
   evaluateProductOutputs,
@@ -19,6 +23,7 @@ import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKno
 import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
 import { DEFAULT_PRODUCT_VISUAL_STYLE_ID } from '../js/product/ProductVisualStylePresets.js';
 import {
+  PRODUCT_SAMPLE_PACKS,
   PRODUCT_SHOWCASE_EXAMPLES,
   applyProductShowcaseExample,
 } from '../js/product/ProductShowcaseExamples.js';
@@ -253,5 +258,73 @@ describe('ProductImageWorkflow', () => {
     expect(showcase.serviceTitle).toContain('数码商品图');
     expect(showcase.shots).toHaveLength(6);
     expect(showcase.shots[0].prompt).toContain('降噪蓝牙耳机');
+  });
+
+  it('applies a client sample pack with eight reusable showcase shots', () => {
+    const showcase = createDefaultProductShowcase();
+    applyProductSamplePack(showcase, 'electronics_marketplace_demo');
+
+    expect(PRODUCT_SAMPLE_PACKS.length).toBeGreaterThanOrEqual(5);
+    expect(showcase.samplePackId).toBe('electronics_marketplace_demo');
+    expect(showcase.showcaseExampleId).toBe('electronics_noise_canceling_earbuds');
+    expect(showcase.servicePosterTemplateId).toBe('clean_service');
+    expect(showcase.shots).toHaveLength(8);
+    expect(showcase.shots.some(shot => shot.visualStylePresetId === 'flat_vector_illustration')).toBe(true);
+    expect(showcase.shots.some(shot => shot.samplePackRole === 'structure_line')).toBe(true);
+    expect(showcase.shots.every(shot => shot.prompt.length > 120)).toBe(true);
+  });
+
+  it('creates visual style comparison shots for the same product brief', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const shots = createProductStyleComparisonShots(showcase, {
+      visualStylePresetIds: ['commercial_photo_clean', 'watercolor_illustration', 'manga_line_art'],
+    });
+
+    expect(shots).toHaveLength(3);
+    expect(shots.map(shot => shot.visualStylePresetId)).toEqual([
+      'commercial_photo_clean',
+      'watercolor_illustration',
+      'manga_line_art',
+    ]);
+    expect(shots.every(shot => shot.samplePackRole === 'style_compare')).toBe(true);
+    expect(shots[1].prompt).toContain('watercolor');
+    expect(shots[2].neg).toContain('photorealistic render');
+  });
+
+  it('builds a safe delivery manifest with prompts, model and quality checks', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    showcase.shots.forEach((shot, index) => {
+      shot.status = index < 5 ? 'completed' : 'draft';
+      shot.imageUrl = index < 5 ? `image-${index}.png` : '';
+    });
+
+    const manifest = buildProductDeliveryManifest(project);
+
+    expect(manifest.version).toBe(1);
+    expect(manifest.samplePackId).toBe('skincare_client_demo');
+    expect(manifest.summary.total).toBe(8);
+    expect(manifest.summary.downloadable).toBe(5);
+    expect(manifest.summary.qualityCheckRate).toBeGreaterThan(50);
+    expect(manifest.shots[0]).toMatchObject({
+      model: DEFAULT_PRODUCT_IMAGE_MODEL,
+      status: 'completed',
+    });
+    expect(manifest.shots[0].prompt).toContain('Product:');
+    expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('applies service poster templates without touching product brief fields', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    const productName = showcase.productName;
+    applyProductServicePosterTemplate(showcase, 'price_menu');
+    const poster = buildProductServicePoster(showcase);
+
+    expect(showcase.productName).toBe(productName);
+    expect(showcase.servicePosterTemplateId).toBe('price_menu');
+    expect(showcase.servicePosterTheme).toBe('premium_gold');
+    expect(poster.deliverables.join(',')).toContain('Prompt');
+    expect(poster.callToAction).toContain('选择套餐');
   });
 });

@@ -21,6 +21,7 @@ import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
   PRODUCT_PORTFOLIO_PRESETS,
+  PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductServicePoster,
   ensureProductShowcase,
@@ -31,9 +32,12 @@ import {
   getProductImageShotType,
   getProductImageStyle,
   getProductPortfolioPreset,
+  getProductServicePosterTemplate,
 } from '../product/ProductImageWorkflow.js';
 import {
+  PRODUCT_SAMPLE_PACKS,
   PRODUCT_SHOWCASE_EXAMPLES,
+  getProductSamplePack,
   getProductShowcaseExample,
 } from '../product/ProductShowcaseExamples.js';
 import { getCurrentProject } from '../state.js';
@@ -249,6 +253,7 @@ function qualityBadgeClass(level) {
 
 function renderShowcaseExamplePanel(showcase) {
   const selected = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
+  const selectedPack = getProductSamplePack(showcase.samplePackId || PRODUCT_SAMPLE_PACKS[0].id);
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
@@ -259,6 +264,19 @@ function renderShowcaseExamplePanel(showcase) {
         <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">6 类案例</span>
       </div>
       <div class="space-y-3">
+        <label class="block">
+          <span class="text-[11px] text-gray-500">接单样片包</span>
+          <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+            ${PRODUCT_SAMPLE_PACKS.map(pack =>
+              `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
+            ).join('')}
+          </select>
+        </label>
+        <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+          <div class="text-xs font-semibold text-emerald-200">${escapeHtml(selectedPack.name)}</div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
+          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">一键生成样片包</button>
+        </div>
         <label class="block">
           <span class="text-[11px] text-gray-500">案例模板</span>
           <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -289,6 +307,7 @@ function renderProductOutputManager(showcase, outputReport) {
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btnProductDownloadAllOutputs" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition" ${outputReport.metrics.downloadable ? '' : 'disabled'}>下载全部成图</button>
+          <button id="btnProductDownloadManifest" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载交付清单</button>
           <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部 Prompt</button>
           <button id="btnProductRetryFailedShots" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${outputReport.metrics.failed ? '' : 'disabled'}>重试失败</button>
         </div>
@@ -315,6 +334,15 @@ function renderProductOutputManager(showcase, outputReport) {
           <div class="text-xl font-bold text-gray-100">${outputReport.metrics.templateShots}</div>
         </div>
       </div>
+      <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2">
+        <div class="flex items-center justify-between gap-3 text-[11px]">
+          <span class="text-gray-500">交付检查通过率</span>
+          <span class="${outputReport.metrics.qualityCheckRate >= 80 ? 'text-emerald-300' : outputReport.metrics.qualityCheckRate >= 60 ? 'text-amber-300' : 'text-rose-300'}">${outputReport.metrics.qualityCheckRate || 0}%</span>
+        </div>
+        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-700">
+          <div class="h-full rounded-full bg-accent" style="width:${Math.max(0, Math.min(100, outputReport.metrics.qualityCheckRate || 0))}%"></div>
+        </div>
+      </div>
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         ${escapeHtml(firstIssue)}
       </div>
@@ -339,6 +367,7 @@ function renderShotCard(shot) {
   const hasImage = !!shot.imageUrl;
   const quality = evaluateProductShotQuality(shot);
   const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
+  const passedChecks = quality.checks.filter(check => check.passed).length;
   return `
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
@@ -362,6 +391,12 @@ function renderShotCard(shot) {
           </div>
         </div>
         <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
+        <div class="mt-2 flex flex-wrap gap-1">
+          ${quality.checks.slice(0, 5).map(check => `
+            <span class="rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${check.passed ? '✓' : '!'} ${escapeHtml(check.label)}</span>
+          `).join('')}
+        </div>
+        <div class="mt-2 text-[10px] text-gray-500">交付检查 ${passedChecks}/${quality.checks.length}</div>
         ${qualityNotes ? `<p class="mt-2 text-[11px] leading-relaxed text-amber-300/85 line-clamp-2">${escapeHtml(qualityNotes)}</p>` : ''}
         <div class="mt-3 flex flex-wrap gap-1.5">
           <button class="product-generate-shot px-2.5 py-1.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition" data-shot-id="${escapeHtml(shot.id)}">
@@ -392,6 +427,7 @@ export function renderProductImageView() {
   const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
   const promptTemplate = getProductPromptTemplate(showcase.promptTemplateId);
   const visualStylePreset = getProductVisualStylePreset(showcase.visualStylePresetId);
+  const servicePosterTemplate = getProductServicePosterTemplate(showcase.servicePosterTemplateId);
 
   container.innerHTML = `
     <div class="space-y-5">
@@ -404,6 +440,7 @@ export function renderProductImageView() {
         <div class="flex flex-wrap gap-2">
           <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入样板</button>
           <button id="btnProductBuildPlan" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">生成六图方案</button>
+          <button id="btnProductAppendStyleCompare" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">追加风格对比</button>
           <button id="btnProductDownloadServicePoster" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载说明图</button>
           <button id="btnProductGenerateAll" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition">批量生成</button>
         </div>
@@ -549,6 +586,10 @@ export function renderProductImageView() {
                 <p class="text-[11px] text-gray-500 mt-0.5">用于说明你做什么、卖什么、能交付哪些商品图。</p>
               </div>
               <div class="flex flex-wrap gap-2">
+                <select id="productServicePosterTemplateSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_SERVICE_POSTER_TEMPLATES, servicePosterTemplate.id)}
+                </select>
+                <button id="btnProductApplyServicePosterTemplate" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">套用模板</button>
                 <select id="productServicePosterThemeSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
                   ${optionList(PRODUCT_SERVICE_POSTER_THEMES, showcase.servicePosterTheme || PRODUCT_SERVICE_POSTER_THEMES[0].id)}
                 </select>
