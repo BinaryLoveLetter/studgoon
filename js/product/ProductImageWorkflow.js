@@ -1,3 +1,12 @@
+import {
+  DEFAULT_PRODUCT_PLATFORM_ID,
+  PRODUCT_PROMPT_KNOWLEDGE_VERSION,
+  buildProductNegativePrompt,
+  buildProductPromptKnowledgeBlocks,
+  getProductPlatformGuide,
+  getResolvedProductCategoryTemplate,
+} from './ProductPromptKnowledgeBase.js';
+
 export const PRODUCT_IMAGE_STYLES = [
   {
     id: 'clean_ecommerce',
@@ -82,8 +91,6 @@ export const PRODUCT_IMAGE_SHOT_TYPES = [
   },
 ];
 
-const DEFAULT_NEGATIVE = 'low quality, blurry, deformed product, wrong packaging, broken label, extra objects, messy background, watermark, readable text, logo overlay, cropped product';
-
 function createId(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -111,6 +118,8 @@ export function createDefaultProductShowcase() {
   return {
     productName: '',
     category: '',
+    categoryTemplateId: '',
+    platformId: DEFAULT_PRODUCT_PLATFORM_ID,
     brandStyle: '高级、干净、真实商业摄影',
     audience: '',
     sellingPoints: '',
@@ -120,6 +129,7 @@ export function createDefaultProductShowcase() {
     referenceImageName: '',
     shots: [],
     selectedShotId: '',
+    promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -133,6 +143,13 @@ export function ensureProductShowcase(project) {
   if (!Array.isArray(project.productShowcase.shots)) {
     project.productShowcase.shots = [];
   }
+  if (!project.productShowcase.platformId) {
+    project.productShowcase.platformId = DEFAULT_PRODUCT_PLATFORM_ID;
+  }
+  if (!('categoryTemplateId' in project.productShowcase)) {
+    project.productShowcase.categoryTemplateId = '';
+  }
+  project.productShowcase.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
   return project.productShowcase;
 }
 
@@ -140,6 +157,8 @@ export function applyProductDemoBrief(showcase) {
   Object.assign(showcase, {
     productName: '玻尿酸修护精华',
     category: '护肤品',
+    categoryTemplateId: 'skincare',
+    platformId: 'xiaohongshu',
     brandStyle: '高端、洁净、实验室科技感、轻奢',
     audience: '25-35 岁注重保湿修护的都市女性',
     sellingPoints: '高保湿, 修护屏障, 清爽不黏腻, 透明质酸配方',
@@ -153,10 +172,14 @@ export function applyProductDemoBrief(showcase) {
 export function buildProductImagePrompt(showcase = {}, shot = {}) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
+  const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
+  const platformGuide = getProductPlatformGuide(showcase.platformId);
   const points = splitList(showcase.sellingPoints);
   const parts = [
     `Product: ${toText(showcase.productName) || 'commercial product'}`,
     toText(showcase.category) ? `Category: ${showcase.category}` : '',
+    `Category template: ${categoryTemplate.name}`,
+    `Target platform: ${platformGuide.name}`,
     toText(showcase.packageDetails) ? `Packaging details: ${showcase.packageDetails}` : '',
     toText(showcase.brandStyle) ? `Brand style: ${showcase.brandStyle}` : '',
     toText(showcase.audience) ? `Target customer: ${showcase.audience}` : '',
@@ -164,8 +187,8 @@ export function buildProductImagePrompt(showcase = {}, shot = {}) {
     toText(showcase.colorPalette) ? `Color palette: ${showcase.colorPalette}` : '',
     `Shot: ${shotType.promptTemplate}`,
     `Style: ${style.tone}`,
+    ...buildProductPromptKnowledgeBlocks(showcase, { ...shot, typeId: shotType.id }),
     toText(shot.extraPrompt) ? shot.extraPrompt : '',
-    'professional commercial product photography, realistic materials, sharp focus, clean composition, high-end retouching, 8k detail',
   ];
   return parts.filter(Boolean).join(', ');
 }
@@ -173,6 +196,8 @@ export function buildProductImagePrompt(showcase = {}, shot = {}) {
 export function createProductShot(showcase = {}, typeId, overrides = {}) {
   const shotType = getProductImageShotType(typeId);
   const styleId = overrides.styleId || shotType.styleId;
+  const categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
+  const platformId = getProductPlatformGuide(showcase.platformId).id;
   const shot = {
     id: overrides.id || createId('pshot'),
     typeId: shotType.id,
@@ -181,11 +206,14 @@ export function createProductShot(showcase = {}, typeId, overrides = {}) {
     styleId,
     size: overrides.size || shotType.size,
     prompt: '',
-    neg: overrides.neg || DEFAULT_NEGATIVE,
+    neg: overrides.neg || buildProductNegativePrompt(showcase, { ...overrides, typeId: shotType.id }),
     status: overrides.status || 'draft',
     imageUrl: overrides.imageUrl || '',
     taskId: overrides.taskId || '',
     extraPrompt: overrides.extraPrompt || '',
+    categoryTemplateId,
+    platformId,
+    promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
     createdAt: overrides.createdAt || Date.now(),
     updatedAt: Date.now(),
   };
@@ -201,6 +229,10 @@ export function refreshProductShotPrompts(showcase = {}) {
   const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
   for (const shot of shots) {
     shot.prompt = buildProductImagePrompt(showcase, shot);
+    shot.neg = buildProductNegativePrompt(showcase, shot);
+    shot.categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
+    shot.platformId = getProductPlatformGuide(showcase.platformId).id;
+    shot.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
     shot.updatedAt = Date.now();
   }
   showcase.updatedAt = Date.now();
@@ -222,6 +254,10 @@ export function createProductImageTasks(project, options = {}) {
     if (!toText(shot.prompt)) {
       shot.prompt = buildProductImagePrompt(showcase, shot);
     }
+    shot.neg = buildProductNegativePrompt(showcase, shot);
+    shot.categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
+    shot.platformId = getProductPlatformGuide(showcase.platformId).id;
+    shot.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
     shot.status = 'pending';
     shot.updatedAt = Date.now();
   }
@@ -233,11 +269,17 @@ export function createProductImageTasks(project, options = {}) {
     productShotId: shot.id,
     source: 'product-showcase',
     prompt: shot.prompt,
-    neg: shot.neg || DEFAULT_NEGATIVE,
+    neg: shot.neg || buildProductNegativePrompt(showcase, shot),
     model,
     size: shot.size || '1024x1024',
     referenceImageUrl: showcase.referenceImageUrl || '',
     referenceImages: showcase.referenceImageUrl ? [showcase.referenceImageUrl] : [],
+    meta: {
+      ...(shot.meta || {}),
+      categoryTemplateId: getResolvedProductCategoryTemplate(showcase).id,
+      platformId: getProductPlatformGuide(showcase.platformId).id,
+      promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
+    },
   }));
 }
 
@@ -249,7 +291,9 @@ export function evaluateProductShowcase(project) {
   const failed = shots.filter(shot => shot.status === 'failed').length;
   const promptReady = shots.filter(shot => toText(shot.prompt).length >= 80).length;
   const styleCoverage = new Set(shots.map(shot => shot.styleId).filter(Boolean)).size;
+  const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
   const briefReady = !!(toText(showcase.productName) && toText(showcase.category) && toText(showcase.sellingPoints));
+  const knowledgeReady = categoryTemplate.id !== 'general' && !!toText(showcase.platformId);
   const portfolioReady = completed >= Math.min(4, Math.max(1, shots.length)) && styleCoverage >= 3;
   const score = Math.min(100, Math.round(
     (briefReady ? 25 : 0)
@@ -257,6 +301,7 @@ export function evaluateProductShowcase(project) {
     + (shots.length ? (completed / shots.length) * 30 : 0)
     + (shots.length ? (promptReady / shots.length) * 10 : 0)
     + Math.min(10, styleCoverage * 2)
+    + (knowledgeReady ? 5 : 0)
     - failed * 8
     - pending * 2
   ));
@@ -265,6 +310,7 @@ export function evaluateProductShowcase(project) {
     ready: portfolioReady && failed === 0,
     score,
     briefReady,
+    knowledgeReady,
     portfolioReady,
     issues: [
       !briefReady ? '商品信息未补齐' : '',
@@ -272,6 +318,7 @@ export function evaluateProductShowcase(project) {
       failed > 0 ? `${failed} 张商品图生成失败` : '',
     ].filter(Boolean),
     warnings: [
+      !knowledgeReady ? '建议选择更具体的品类模板和投放平台，以提升 Prompt 稳定性' : '',
       completed < 4 ? '接单展示建议至少准备 4 张不同风格成图' : '',
       styleCoverage < 3 ? '风格覆盖不足，建议包含主图、广告、场景、详情页' : '',
     ].filter(Boolean),
@@ -282,6 +329,8 @@ export function evaluateProductShowcase(project) {
       failed,
       promptReady,
       styleCoverage,
+      categoryTemplateId: categoryTemplate.id,
+      platformId: getProductPlatformGuide(showcase.platformId).id,
     },
   };
 }

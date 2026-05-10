@@ -302,6 +302,8 @@ function saveProductBriefFromForm() {
   const showcase = ensureProductShowcase(project);
   showcase.productName = document.getElementById('productNameInput')?.value?.trim() || '';
   showcase.category = document.getElementById('productCategoryInput')?.value?.trim() || '';
+  showcase.categoryTemplateId = document.getElementById('productCategoryTemplateSelect')?.value || '';
+  showcase.platformId = document.getElementById('productPlatformSelect')?.value || showcase.platformId || 'portfolio';
   showcase.brandStyle = document.getElementById('productBrandStyleInput')?.value?.trim() || '';
   showcase.audience = document.getElementById('productAudienceInput')?.value?.trim() || '';
   showcase.sellingPoints = document.getElementById('productSellingPointsInput')?.value?.trim() || '';

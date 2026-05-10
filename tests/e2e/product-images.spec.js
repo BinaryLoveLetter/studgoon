@@ -9,6 +9,8 @@ function readProductContract(page) {
     const shots = project?.productShowcase?.shots || [];
     return {
       productName: project?.productShowcase?.productName || '',
+      categoryTemplateId: project?.productShowcase?.categoryTemplateId || '',
+      platformId: project?.productShowcase?.platformId || '',
       shots: shots.length,
       pendingShots: shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length,
       productTasks: queue.filter(task => task.source === 'product-showcase').length,
@@ -49,7 +51,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.getByText('商品图接单').click();
 
   await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
+  await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
+  await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
+  await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
+  await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
   await page.locator('#btnProductBuildPlan').click();
 
   await expect(page.getByText('白底主图')).toBeVisible();
@@ -62,6 +68,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     intervals: [500],
   }).toMatchObject({
     productName: '玻尿酸修护精华',
+    categoryTemplateId: 'skincare',
+    platformId: 'xiaohongshu',
     shots: 6,
     productTasks: 6,
     hasProductShotIds: true,

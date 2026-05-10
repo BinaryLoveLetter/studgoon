@@ -1,5 +1,11 @@
 import { getApiStatus } from '../api.js';
 import {
+  PRODUCT_CATEGORY_TEMPLATES,
+  PRODUCT_PLATFORM_GUIDES,
+  getProductPlatformGuide,
+  getResolvedProductCategoryTemplate,
+} from '../product/ProductPromptKnowledgeBase.js';
+import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
   ensureProductShowcase,
@@ -14,6 +20,13 @@ import { $ } from './renderCommon.js';
 function optionList(items, selectedId) {
   return items.map(item =>
     `<option value="${escapeHtml(item.id)}" ${item.id === selectedId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
+  ).join('');
+}
+
+function categoryOptionList(showcase) {
+  const selectedTemplate = getResolvedProductCategoryTemplate(showcase);
+  return PRODUCT_CATEGORY_TEMPLATES.map(item =>
+    `<option value="${escapeHtml(item.id)}" ${item.id === selectedTemplate.id ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
   ).join('');
 }
 
@@ -103,6 +116,8 @@ export function renderProductImageView() {
   const apiStatus = getApiStatus();
   const shots = showcase.shots || [];
   const completed = report.metrics.completed;
+  const categoryTemplate = getResolvedProductCategoryTemplate(showcase);
+  const platformGuide = getProductPlatformGuide(showcase.platformId);
 
   container.innerHTML = `
     <div class="space-y-5">
@@ -134,6 +149,23 @@ export function renderProductImageView() {
               <span class="text-[11px] text-gray-500">品类</span>
               <input id="productCategoryInput" value="${escapeHtml(showcase.category || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="护肤品 / 咖啡 / 耳机 / 首饰" />
             </label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="block">
+                <span class="text-[11px] text-gray-500">品类模板</span>
+                <select id="productCategoryTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${categoryOptionList(showcase)}
+                </select>
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">投放平台</span>
+                <select id="productPlatformSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                  ${optionList(PRODUCT_PLATFORM_GUIDES, platformGuide.id)}
+                </select>
+              </label>
+            </div>
+            <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
+              Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
+            </div>
             <label class="block">
               <span class="text-[11px] text-gray-500">品牌调性</span>
               <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
@@ -178,8 +210,8 @@ export function renderProductImageView() {
               <div class="text-xl font-bold text-emerald-400">${completed}</div>
             </div>
             <div class="rounded-lg border border-line bg-bg-900/50 p-3">
-              <div class="text-[11px] text-gray-500">风格覆盖</div>
-              <div class="text-xl font-bold text-gray-100">${report.metrics.styleCoverage}</div>
+              <div class="text-[11px] text-gray-500">知识库</div>
+              <div class="text-xl font-bold ${report.knowledgeReady ? 'text-emerald-400' : 'text-amber-400'}">${report.knowledgeReady ? '已命中' : '通用'}</div>
             </div>
           </div>
 

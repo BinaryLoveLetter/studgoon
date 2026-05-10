@@ -9,6 +9,7 @@ import {
   evaluateProductShowcase,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
+import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
 
 function makeProject() {
   return {
@@ -34,8 +35,34 @@ describe('ProductImageWorkflow', () => {
 
     expect(prompt).toContain('玻尿酸修护精华');
     expect(prompt).toContain('Packaging details');
+    expect(prompt).toContain('Category template: 护肤品 / 美妆');
+    expect(prompt).toContain('Target platform: 小红书');
+    expect(prompt).toContain('frosted glass');
+    expect(prompt).toContain('Xiaohongshu lifestyle cover aesthetic');
     expect(prompt).toContain('professional commercial product photography');
     expect(prompt).not.toMatch(/短剧|角色|分镜/);
+  });
+
+  it('enriches prompts and negative prompts from category and platform knowledge', () => {
+    const showcase = {
+      ...createDefaultProductShowcase(),
+      productName: '冷萃咖啡瓶',
+      category: '咖啡饮料',
+      platformId: 'amazon',
+      sellingPoints: '低糖, 冰爽, 咖啡豆冷萃',
+      packageDetails: '透明玻璃瓶, 黑色瓶盖',
+    };
+    const shot = buildDefaultProductShotPlan(showcase)[0];
+    const prompt = buildProductImagePrompt(showcase, shot);
+
+    expect(shot.categoryTemplateId).toBe('coffee_tea');
+    expect(shot.platformId).toBe('amazon');
+    expect(shot.promptKnowledgeVersion).toBe(PRODUCT_PROMPT_KNOWLEDGE_VERSION);
+    expect(prompt).toContain('Category template: 咖啡 / 茶饮');
+    expect(prompt).toContain('Target platform: 亚马逊');
+    expect(prompt).toContain('Amazon marketplace main image compliance');
+    expect(shot.neg).toContain('spilled liquid');
+    expect(shot.neg).toContain('non-white main background');
   });
 
   it('creates six portfolio shots with distinct commercial use cases', () => {
@@ -55,6 +82,7 @@ describe('ProductImageWorkflow', () => {
     refreshProductShotPrompts(showcase);
 
     expect(showcase.shots[0].prompt).toContain('冷萃咖啡瓶');
+    expect(showcase.shots[0].neg).toContain('medical claim text');
   });
 
   it('creates queue tasks for product shots without requiring character assets', () => {
@@ -72,6 +100,11 @@ describe('ProductImageWorkflow', () => {
       projId: project.id,
       model: 'flux-product',
       referenceImageUrl: 'data:image/png;base64,abc',
+      meta: {
+        categoryTemplateId: 'skincare',
+        platformId: 'xiaohongshu',
+        promptKnowledgeVersion: PRODUCT_PROMPT_KNOWLEDGE_VERSION,
+      },
     });
     expect(showcase.shots.every(shot => shot.status === 'pending')).toBe(true);
   });
