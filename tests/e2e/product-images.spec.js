@@ -31,6 +31,8 @@ function readProductContract(page) {
       productTaskModels: [...new Set(productTasks.map(task => task.model))],
       productTaskVisualStyles: [...new Set(productTasks.map(task => task.meta?.visualStylePresetId || ''))],
       hasProductShotIds: productTasks.every(task => !!task.productShotId),
+      hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
+      hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
     };
   });
 }
@@ -81,6 +83,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
   await expect(page.getByRole('heading', { name: '接单案例库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '真实样片库' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
+  await expect(page.locator('#btnProductOneClickClientPack')).toBeVisible();
+  await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
+  await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
   await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
   await expect(page.locator('#productImageModelSelect')).toContainText('GPT Image 2');
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
@@ -99,7 +106,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('studio_packshot_high_key');
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 数码商品图批量定制');
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
-  await expect(page.getByText('服务说明图')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '服务说明图' })).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
   await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
@@ -114,6 +121,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByText('AI 商品图定制出图').first()).toBeVisible();
   await page.locator('#productServicePosterThemeSelect').selectOption('premium_gold');
   await page.locator('#btnProductSaveServicePoster').click();
+  await page.locator('#btnProductUseLowCostModel').click();
+  await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#productPromptTemplateSelect').selectOption('douyin_hook_cover');
   await page.locator('#btnProductAddTemplateShot').click();
@@ -124,6 +133,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
 
   await page.locator('#btnProductGenerateAll').click();
   await page.locator('#btnProductCopyAllPrompts').click();
+  await page.locator('#btnProductCopyClientOffer').click();
 
   await expect.poll(() => readProductContract(page), {
     timeout: 10_000,
@@ -135,7 +145,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     portfolioPresetId: 'starter_service_pack',
     serviceTitle: 'AI 商品图定制出图',
     servicePosterTheme: 'premium_gold',
-    imageModel: 'rhart_pro_t2i',
+    imageModel: 'imge-2',
     imageModelCustom: '',
     promptTemplateId: 'douyin_hook_cover',
     visualStylePresetId: 'manga_line_art',
@@ -146,8 +156,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     visualStyleShots: 7,
     templateShots: 1,
     productTasks: 7,
-    productTaskModels: ['rhart_pro_t2i'],
+    productTaskModels: ['imge-2'],
     productTaskVisualStyles: ['manga_line_art'],
     hasProductShotIds: true,
+    hasClientPack: true,
+    hasRealSampleLibrary: true,
   });
 });

@@ -13,6 +13,7 @@ import {
   applyProductServicePosterTemplate,
   applyProductDemoBrief,
   buildProductDeliveryManifest,
+  buildProductClientDeliveryPackage,
   buildDefaultProductShotPlan,
   createProductStyleComparisonShots,
   createProductShotFromPromptTemplate,
@@ -20,9 +21,10 @@ import {
   createProductShot,
   ensureProductShowcase,
   getProductOutputFileName,
+  renderProductClientDeliveryMarkdown,
   refreshProductShotPrompts,
 } from './product/ProductImageWorkflow.js';
-import { applyProductShowcaseExample } from './product/ProductShowcaseExamples.js';
+import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
 import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
 
 // Handler imports
@@ -425,11 +427,40 @@ function handleProductApplySamplePack() {
   const project = getCurrentProject();
   if (!project) return;
   const showcase = ensureProductShowcase(project);
-  const packId = document.getElementById('productSamplePackSelect')?.value || showcase.samplePackId || 'skincare_client_demo';
+  const packId = document.getElementById('productSamplePackSelect')?.value
+    || document.querySelector('[data-pack-id]')?.dataset?.packId
+    || showcase.samplePackId
+    || 'skincare_client_demo';
   applyProductSamplePack(showcase, packId);
   forcePersist();
   showToast(`已生成 ${showcase.shots.length} 张接单样片方案`);
   render();
+}
+
+function handleProductUseSamplePack(e, target) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const packId = target.dataset.packId || showcase.samplePackId || 'skincare_client_demo';
+  applyProductSamplePack(showcase, packId);
+  forcePersist();
+  showToast(`已套用 ${getProductSamplePack(packId).name}`);
+  render();
+}
+
+function handleProductCopySamplePackPrompt(e, target) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const packId = target.dataset.packId || 'skincare_client_demo';
+  const showcase = ensureProductShowcase(project);
+  const draftShowcase = { ...showcase, shots: [] };
+  applyProductSamplePack(draftShowcase, packId);
+  const prompts = draftShowcase.shots.map((shot, index) => [
+    `# ${index + 1}. ${shot.title}`,
+    `Prompt: ${shot.prompt}`,
+    `Negative: ${shot.neg}`,
+  ].join('\n')).join('\n\n');
+  copyText(prompts).then(() => showToast('样片包 Prompt 已复制')).catch(() => showToast('复制失败', false));
 }
 
 function handleProductAppendStyleCompare() {
@@ -507,6 +538,87 @@ function queueProductShots(shotIds = null, options = {}) {
 
 function handleProductGenerateAll() {
   queueProductShots(null, { regenerate: true });
+}
+
+function handleProductOneClickClientPack() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const packId = document.getElementById('productSamplePackSelect')?.value || showcase.samplePackId || 'skincare_client_demo';
+  if (!showcase.productName || !showcase.shots.length) {
+    applyProductSamplePack(showcase, packId);
+  } else {
+    saveProductBriefFromForm();
+    refreshProductShotPrompts(showcase);
+  }
+  if (!showcase.imageModel || showcase.imageModel === 'gpt_image_2') {
+    showcase.imageModel = 'imge-2';
+    showcase.imageModelCustom = '';
+  }
+  const tasks = createProductImageTasks(project, {
+    regenerate: true,
+    model: showcase.imageModelCustom || showcase.imageModel || 'imge-2',
+  });
+  getTaskQueue().addBatch(tasks);
+  forcePersist();
+  showToast(`已进入一键接单流程：${tasks.length} 张图已入队`);
+  render();
+}
+
+function handleProductUseLowCostModel() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  showcase.imageModel = 'imge-2';
+  showcase.imageModelCustom = '';
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('商品图模型已切换为官方低价版 imge-2');
+  render();
+}
+
+function handleProductDownloadClientPack() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const showcase = ensureProductShowcase(project);
+  const markdown = renderProductClientDeliveryMarkdown(project);
+  const safeName = (showcase.productName || 'product-portfolio').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(markdown, `${safeName}_客户作品集.md`, 'text/markdown;charset=utf-8');
+  showToast('客户作品集已导出');
+}
+
+function handleProductCopyClientOffer() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const pack = buildProductClientDeliveryPackage(project);
+  const offer = [
+    pack.serviceOffer.headline,
+    pack.serviceOffer.subheadline,
+    '',
+    `推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`,
+    '',
+    '我可以交付：',
+    ...pack.serviceOffer.sellWhat.map(item => `- ${item}`),
+    '',
+    `合作流程：${pack.serviceOffer.workflow.join(' → ')}`,
+    `行动引导：${pack.serviceOffer.callToAction}`,
+  ].join('\n');
+  copyText(offer).then(() => showToast('报价说明已复制')).catch(() => showToast('复制失败', false));
+}
+
+function handleProductQueueRerunPlan() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const pack = buildProductClientDeliveryPackage(project);
+  const shotIds = pack.rerunPlan.items.map(item => item.shotId);
+  if (!shotIds.length) {
+    showToast('当前没有需要重跑的商品图', false);
+    return;
+  }
+  clearProductTasksForShots(shotIds);
+  queueProductShots(shotIds, { regenerate: true });
 }
 
 function handleProductDownloadAllOutputs() {
@@ -831,11 +943,18 @@ const CLICK_HANDLERS = {
   '#btnProductDemoBrief': handleProductDemoBrief,
   '#btnProductApplyExample': handleProductApplyExample,
   '#btnProductApplySamplePack': handleProductApplySamplePack,
+  '.product-use-sample-pack': handleProductUseSamplePack,
+  '.product-copy-sample-pack-prompt': handleProductCopySamplePackPrompt,
   '#btnProductBuildPlan': handleProductBuildPlan,
   '#btnProductAppendStyleCompare': handleProductAppendStyleCompare,
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductAddTemplateShot': handleProductAddTemplateShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
+  '#btnProductOneClickClientPack': handleProductOneClickClientPack,
+  '#btnProductUseLowCostModel': handleProductUseLowCostModel,
+  '#btnProductDownloadClientPack': handleProductDownloadClientPack,
+  '#btnProductCopyClientOffer': handleProductCopyClientOffer,
+  '#btnProductQueueRerunPlan': handleProductQueueRerunPlan,
   '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
   '#btnProductDownloadManifest': handleProductDownloadManifest,
   '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,

@@ -4,9 +4,13 @@ import {
   applyProductServicePosterTemplate,
   applyProductDemoBrief,
   buildProductDeliveryManifest,
+  buildProductClientDeliveryPackage,
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
+  buildProductPortfolioSelection,
+  buildProductRerunPlan,
   buildProductServicePoster,
+  buildProductServiceOffer,
   createDefaultProductShowcase,
   createProductImageTasks,
   createProductShot,
@@ -16,6 +20,8 @@ import {
   evaluateProductOutputs,
   evaluateProductShotQuality,
   evaluateProductShowcase,
+  getProductRealSampleLibrary,
+  renderProductClientDeliveryMarkdown,
   getProductOutputFileName,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
@@ -307,12 +313,68 @@ describe('ProductImageWorkflow', () => {
     expect(manifest.summary.total).toBe(8);
     expect(manifest.summary.downloadable).toBe(5);
     expect(manifest.summary.qualityCheckRate).toBeGreaterThan(50);
+    expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
+    expect(manifest.portfolio.recommendedPackageId).toBeTruthy();
+    expect(manifest.serviceOffer.packages.length).toBeGreaterThanOrEqual(3);
+    expect(manifest.rerunPlan.items.length).toBeGreaterThan(0);
     expect(manifest.shots[0]).toMatchObject({
       model: DEFAULT_PRODUCT_IMAGE_MODEL,
       status: 'completed',
     });
     expect(manifest.shots[0].prompt).toContain('Product:');
     expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('builds a client portfolio package with service offer and markdown export', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'fragrance_luxury_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `fragrance-${index}.png`;
+    });
+
+    const portfolio = buildProductPortfolioSelection(project);
+    const offer = buildProductServiceOffer(showcase, portfolio);
+    const pack = buildProductClientDeliveryPackage(project);
+    const markdown = renderProductClientDeliveryMarkdown(project);
+
+    expect(portfolio.ready).toBe(true);
+    expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
+    expect(portfolio.coverage.purposes.length).toBeGreaterThanOrEqual(4);
+    expect(offer.recommendedPackage.id).toBeTruthy();
+    expect(pack.ready).toBe(true);
+    expect(markdown).toContain('客户交付包');
+    expect(markdown).toContain('服务套餐');
+    expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('plans reruns for failed, mock and weak product shots', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'jewelry_premium_demo');
+    showcase.shots.forEach((shot, index) => {
+      shot.status = index === 0 ? 'failed' : 'completed';
+      shot.imageUrl = index === 1 ? 'https://placehold.co/1024x1024' : `jewelry-${index}.png`;
+    });
+    showcase.shots[2].prompt = 'short';
+    showcase.shots[2].neg = '';
+
+    const plan = buildProductRerunPlan(project);
+
+    expect(plan.ready).toBe(false);
+    expect(plan.items.map(item => item.index)).toEqual(expect.arrayContaining([1, 2, 3]));
+    expect(plan.items[0].recommendedModel).toBe(DEFAULT_PRODUCT_IMAGE_MODEL);
+    expect(plan.items.some(item => item.promptPatch.includes('full product visible'))).toBe(true);
+  });
+
+  it('exposes a real sample library without embedding credentials', () => {
+    const library = getProductRealSampleLibrary();
+
+    expect(library.length).toBeGreaterThanOrEqual(5);
+    expect(library[0].localDir).toContain('test-results/product-portfolio-imge-2-low');
+    expect(JSON.stringify(library)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
   it('applies service poster templates without touching product brief fields', () => {
