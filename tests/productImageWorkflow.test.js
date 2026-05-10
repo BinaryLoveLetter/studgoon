@@ -57,6 +57,7 @@ describe('ProductImageWorkflow', () => {
     expect(prompt).toContain('Target platform: 小红书');
     expect(prompt).toContain('frosted glass');
     expect(prompt).toContain('Visual style preset:');
+    expect(prompt).toContain('Style instructions:');
     expect(prompt).toContain('realistic commercial product photography');
     expect(prompt).toContain('Xiaohongshu lifestyle cover aesthetic');
     expect(prompt).toContain('professional commercial product photography');
@@ -117,6 +118,7 @@ describe('ProductImageWorkflow', () => {
     expect(shot.templatePrompt).toContain('bold short-video product cover visual');
     expect(shot.prompt).toContain('clean black and white manga line art');
     expect(shot.prompt).toContain('Template prompt');
+    expect(shot.neg).toContain('photorealistic render');
     expect(shot.size).toBe('1024x1024');
   });
 
@@ -131,6 +133,7 @@ describe('ProductImageWorkflow', () => {
     const tasks = createProductImageTasks(project);
 
     expect(tasks[0].prompt).toContain('precise product concept line drawing');
+    expect(tasks[0].neg).toContain('shading');
     expect(tasks[0].meta.visualStylePresetId).toBe('product_concept_line_drawing');
   });
 
@@ -142,6 +145,20 @@ describe('ProductImageWorkflow', () => {
 
     expect(showcase.shots[0].prompt).toContain('冷萃咖啡瓶');
     expect(showcase.shots[0].neg).toContain('medical claim text');
+  });
+
+  it('refreshes existing shot prompts when the global visual style changes', () => {
+    const showcase = applyProductDemoBrief(createDefaultProductShowcase());
+    showcase.visualStylePresetId = 'studio_packshot_high_key';
+    showcase.shots = [createProductShot(showcase, 'hero_white')];
+
+    showcase.visualStylePresetId = 'manga_line_art';
+    refreshProductShotPrompts(showcase);
+
+    expect(showcase.shots[0].visualStylePresetId).toBe('manga_line_art');
+    expect(showcase.shots[0].prompt).toContain('clean black and white manga line art');
+    expect(showcase.shots[0].neg).toContain('photorealistic render');
+    expect(showcase.shots[0].neg).toContain('shading');
   });
 
   it('creates queue tasks for product shots without requiring character assets', () => {

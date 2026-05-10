@@ -294,7 +294,8 @@ export function buildProductImagePrompt(showcase = {}, shot = {}) {
     toText(showcase.colorPalette) ? `Color palette: ${showcase.colorPalette}` : '',
     `Shot: ${shotType.promptTemplate}`,
     `Style: ${style.tone}`,
-    `Visual style preset: ${visualStyle.name} — ${visualStyle.prompt}`,
+    `Visual style preset: ${visualStyle.name}`,
+    `Style instructions: ${visualStyle.prompt}`,
     toText(shot.templatePrompt) ? `Template prompt: ${shot.templatePrompt}` : '',
     ...buildProductPromptKnowledgeBlocks(showcase, { ...shot, typeId: shotType.id }),
     toText(shot.extraPrompt) ? shot.extraPrompt : '',
@@ -360,7 +361,11 @@ export function createProductShotFromPromptTemplate(showcase = {}, templateId, o
     channel: overrides.channel || getProductImageShotType(template.shotTypeId).channel,
     styleId: overrides.styleId || template.styleId,
     size: overrides.size || template.size,
-    neg: overrides.neg || template.neg,
+    neg: overrides.neg || buildProductNegativePrompt(showcase, {
+      typeId: template.shotTypeId,
+      visualStylePresetId: overrides.visualStylePresetId || showcase.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID,
+      extraNegative: template.neg,
+    }),
     extraPrompt: overrides.extraPrompt || '',
     promptTemplateId: template.id,
     templatePrompt: template.prompt,
@@ -395,11 +400,11 @@ export function buildProductServicePoster(showcase = {}) {
 export function refreshProductShotPrompts(showcase = {}) {
   const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
   for (const shot of shots) {
+    shot.visualStylePresetId = showcase.visualStylePresetId || shot.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID;
     shot.prompt = buildProductImagePrompt(showcase, shot);
     shot.neg = buildProductNegativePrompt(showcase, shot);
     shot.categoryTemplateId = getResolvedProductCategoryTemplate(showcase).id;
     shot.platformId = getProductPlatformGuide(showcase.platformId).id;
-    shot.visualStylePresetId = showcase.visualStylePresetId || shot.visualStylePresetId || DEFAULT_PRODUCT_VISUAL_STYLE_ID;
     shot.promptKnowledgeVersion = PRODUCT_PROMPT_KNOWLEDGE_VERSION;
     shot.updatedAt = Date.now();
   }

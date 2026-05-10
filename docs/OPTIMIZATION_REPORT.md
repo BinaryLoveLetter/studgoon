@@ -6,7 +6,9 @@
 - 新增 `ProductVisualStylePresets`，内置真实商业摄影、高调棚拍、杂志生活方式、材质微距、自然窗光、低调暗调、电影感明暗、水彩插画、扁平矢量、等距商业插画、漫画线稿、产品结构线稿等可选项。
 - 每个风格预设都提供描述、英文 Prompt 片段和示例提示词；用户在生图工作台选择后，现有展示方案会刷新 Prompt，新增单张也可指定视觉风格。
 - 商品图任务队列新增并持久化 `visualStylePresetId` 元数据，方便后续按风格复现、统计和批量重跑。
-- 验证：`node --check` 覆盖新增/改动 JS 文件；`npm.cmd test` 通过 6 个测试文件、90 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
+- 使用 RunningHub GPT Image 2 对 7 个代表风格做真实出图复核：高调棚拍、暗调光影、水彩、漫画线稿、结构线稿效果稳定；真实商业摄影偏氛围化、扁平矢量偏 3D，已补强中性背景、纯 2D、无 3D/无真实光影等约束并复测通过。
+- 参考 OpenAI 图像提示建议和商品摄影资料后，把风格提示从单句风格词增强为“主体/用途 + 光源/构图/材质 + 禁止项”的结构，并为插画/线稿类增加专门负面词。
+- 验证：`node --check` 覆盖新增/改动 JS 文件；`npm.cmd test` 通过 6 个测试文件、91 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）。
 
 ## ✅ 2026-05-11：图片模型历史记录修复与 GPT Image 2 实测
 

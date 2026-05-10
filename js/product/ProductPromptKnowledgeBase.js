@@ -270,12 +270,22 @@ export function buildProductNegativePrompt(showcase = {}, shot = {}) {
   const category = getResolvedProductCategoryTemplate(showcase);
   const platform = getProductPlatformGuide(showcase.platformId);
   const shotGuide = getProductShotPromptGuide(shot.typeId);
+  const styleId = toText(shot.visualStylePresetId || showcase.visualStylePresetId);
+  const isIllustration = ['watercolor_illustration', 'flat_vector_illustration', 'isometric_illustration'].includes(styleId);
+  const isLineArt = ['manga_line_art', 'product_concept_line_drawing'].includes(styleId);
+  const styleNegative = isLineArt
+    ? 'photorealistic render, 3d render, color fill, gray wash, shading, painterly texture, realistic lighting, complex background'
+    : isIllustration
+      ? 'photorealistic product photo, 3d render, lens blur, studio photography, realistic reflections'
+      : 'cartoon, anime, vector icon, watercolor paint, line art sketch, 3d icon';
 
   return uniqueCommaList([
     'low quality, blurry, deformed product, wrong packaging, broken label, extra objects, messy background, watermark, readable text, logo overlay, cropped product',
     category.negative,
     platform.negative,
     shotGuide?.negative || '',
+    styleNegative,
+    shot.extraNegative || '',
     'fake brand mark, misspelled label, duplicated product, distorted perspective, inconsistent material finish',
   ]);
 }
