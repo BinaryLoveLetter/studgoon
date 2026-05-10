@@ -35,6 +35,10 @@ describe('product image benchmark script', () => {
     expect(report.success).toBe(0);
     expect(report.promptReady).toBe(2);
     expect(report.selectedCaseIds).toEqual(['food_texture_closeup', 'flat_vector_service']);
+    expect(report.results.find(item => item.id === 'flat_vector_service')).toMatchObject({
+      templateId: 'benefit_scene_detail',
+      aspectRatio: '1:1',
+    });
     expect(report.results.every(item => item.status === 'DRY_RUN')).toBe(true);
     expect(report.results.every(item => item.promptQualityScore >= 90)).toBe(true);
     expect(markdown).toContain('Mode: dry-run');

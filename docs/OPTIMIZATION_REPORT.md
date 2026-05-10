@@ -10,6 +10,14 @@
 - 新增 `tests/productImageBenchmarkScript.test.js`，验证 benchmark dry-run 在无 API Key 环境下也能生成 `report.json`、`report.md`、`contact-sheet.html`，并确认报告不包含敏感 Key 字段。
 - 验证：`node --check scripts/runProductImageBenchmark.mjs`、`node scripts/runProductImageBenchmark.mjs --dry-run --limit=10`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build` 均通过；提交前真实 Key 字符串扫描无命中。
 
+## ✅ 2026-05-11：imge-2 实测基准回流到商品图工作台
+
+- 商品图工作流新增 `PRODUCT_IMAGE_BENCHMARK_CASES` 和基准查询函数，把 10 案例真实 `imge-2` 评测结果回流到模板、任务元数据、单图质量评估和客户交付清单中。
+- 工作台当前模板和每张方案卡片会显示 `imge-2 tested`、`Review before delivery`、`Rerun required` 或 `Not benchmarked`，用户套模板前能直接判断是否经过真实低价版模型验证。
+- 单图质量评分会参考实测状态：稳定模板小幅加分，食品包装等需人工复核的模板进入 warnings，超时/需重跑模板进入 issues，避免把未验证样式误判成可直接交付。
+- 交付清单新增 benchmark 版本、全局成功率和每张图的 benchmark profile，方便后续复盘哪类模板稳定、哪类需要重新跑样。
+- 上轮超时的服务说明图 benchmark 已从复杂说明线稿改为更轻的 `benefit_scene_detail` + `flat_vector_illustration`，后续可单独重跑降低超时概率。
+
 ## ✅ 2026-05-11：图片 Prompt 质量门与商品图模板增强
 
 - 商品图工作台新增 Prompt Quality Gate：批量出图前自动检查主体一致性、主体完整可见、材质细节、构图、光影、商业用途、文字安全、平台适配和参考图一致性。

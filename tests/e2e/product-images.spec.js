@@ -37,6 +37,7 @@ function readProductContract(page) {
       hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
+      benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
     };
   });
 }
@@ -131,12 +132,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#btnProductOptimizePrompts').click();
-  await page.locator('#productPromptTemplateSelect').selectOption('douyin_hook_cover');
+  await page.locator('#productPromptTemplateSelect').selectOption('amazon_compliance_main');
   await page.locator('#btnProductAddTemplateShot').click();
 
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '高级广告海报' }).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: '抖音视觉钩子' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Amazon compliance main' })).toBeVisible();
 
   await page.locator('#btnProductGenerateAll').click();
   await page.locator('#btnProductCopyAllPrompts').click();
@@ -154,7 +155,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     servicePosterTheme: 'premium_gold',
     imageModel: 'imge-2',
     imageModelCustom: '',
-    promptTemplateId: 'douyin_hook_cover',
+    promptTemplateId: 'amazon_compliance_main',
     visualStylePresetId: 'manga_line_art',
     showcaseExampleId: 'skincare_repair_serum',
     samplePackId: 'skincare_client_demo',
@@ -172,4 +173,6 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
   });
+  const afterGenerate = await readProductContract(page);
+  expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));
 });

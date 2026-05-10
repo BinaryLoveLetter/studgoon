@@ -8,6 +8,9 @@ import {
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
   buildProductPromptQualityReport,
+  getProductImageBenchmarkSummary,
+  getProductPromptTemplateBenchmark,
+  getProductShotBenchmarkProfile,
   buildProductPortfolioSelection,
   buildProductRerunPlan,
   buildProductServicePoster,
@@ -236,6 +239,35 @@ describe('ProductImageWorkflow', () => {
     expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'instruction_line_detail')).toBe(true);
     expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'hard_shadow_graphic_photo')).toBe(true);
     expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'clean_instruction_line_art')).toBe(true);
+  });
+
+  it('exposes live imge-2 benchmark status for templates and delivery metadata', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    const stableShot = createProductShotFromPromptTemplate(showcase, 'amazon_compliance_main');
+    const reviewShot = createProductShotFromPromptTemplate(showcase, 'food_texture_closeup');
+    const rerunShot = createProductShotFromPromptTemplate(showcase, 'benefit_scene_detail', {
+      visualStylePresetId: 'flat_vector_illustration',
+    });
+    showcase.shots = [stableShot, reviewShot, rerunShot];
+
+    const summary = getProductImageBenchmarkSummary();
+    const stableBenchmark = getProductPromptTemplateBenchmark('amazon_compliance_main');
+    const reviewBenchmark = getProductPromptTemplateBenchmark('food_texture_closeup');
+    const rerunBenchmark = getProductShotBenchmarkProfile(rerunShot);
+    const tasks = createProductImageTasks(project);
+    const manifest = buildProductDeliveryManifest(project);
+
+    expect(summary.successRate).toBe(90);
+    expect(stableBenchmark.status).toBe('stable');
+    expect(reviewBenchmark.status).toBe('review_required');
+    expect(rerunBenchmark.status).toBe('rerun_required');
+    expect(tasks[0].meta.imageBenchmarkVersion).toBe(summary.version);
+    expect(tasks[0].meta.imageBenchmark.status).toBe('stable');
+    expect(tasks[2].meta.imageBenchmark.status).toBe('rerun_required');
+    expect(manifest.benchmark.success).toBe(9);
+    expect(manifest.shots[1].benchmark.status).toBe('review_required');
+    expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
   it('scores the showcase as ready after enough completed outputs exist', () => {

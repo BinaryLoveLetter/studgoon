@@ -30,6 +30,8 @@ import {
   evaluateProductOutputs,
   evaluateProductShotQuality,
   evaluateProductShowcase,
+  getProductImageBenchmarkSummary,
+  getProductPromptTemplateBenchmark,
   getProductRealSampleAssetUrl,
   getProductRealSampleLibrary,
   getProductOutputFileName,
@@ -70,6 +72,15 @@ function promptTemplateOptionList(selectedId) {
       ).join('');
     return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
   }).join('');
+}
+
+function benchmarkBadgeClass(status) {
+  return {
+    stable: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    review_required: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    rerun_required: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+    untested: 'border-line bg-bg-800 text-gray-400',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
 }
 
 function visualStyleOptionList(selectedId) {
@@ -584,6 +595,7 @@ function renderShotCard(shot) {
   const quality = evaluateProductShotQuality(shot);
   const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
   const passedChecks = quality.checks.filter(check => check.passed).length;
+  const benchmark = quality.benchmark;
   return `
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
@@ -608,6 +620,7 @@ function renderShotCard(shot) {
         </div>
         <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
         <div class="mt-2 flex flex-wrap gap-1">
+          <span data-product-benchmark="${escapeHtml(benchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(benchmark.status)}">${escapeHtml(benchmark.label)}</span>
           ${quality.checks.slice(0, 5).map(check => `
             <span class="rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${check.passed ? '✓' : '!'} ${escapeHtml(check.label)}</span>
           `).join('')}
@@ -644,6 +657,8 @@ export function renderProductImageView() {
   const platformGuide = getProductPlatformGuide(showcase.platformId);
   const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
   const promptTemplate = getProductPromptTemplate(showcase.promptTemplateId);
+  const promptTemplateBenchmark = getProductPromptTemplateBenchmark(promptTemplate.id);
+  const benchmarkSummary = getProductImageBenchmarkSummary();
   const visualStylePreset = getProductVisualStylePreset(showcase.visualStylePresetId);
   const servicePosterTemplate = getProductServicePosterTemplate(showcase.servicePosterTemplateId);
 
@@ -736,8 +751,14 @@ export function renderProductImageView() {
                 <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
               </label>
               <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
-                <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
+                  <span data-product-benchmark="${escapeHtml(promptTemplateBenchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(promptTemplateBenchmark.status)}">${escapeHtml(promptTemplateBenchmark.label)}</span>
+                </div>
                 <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
+                <div class="mt-2 text-[11px] leading-relaxed text-gray-500">
+                  imge-2 实测 ${promptTemplateBenchmark.success}/${promptTemplateBenchmark.total || 0}，全局 ${benchmarkSummary.success}/${benchmarkSummary.total}；${escapeHtml(promptTemplateBenchmark.notes[0] || '该模板暂无真实基准样图。')}
+                </div>
                 <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
               </div>
               <label class="block">
