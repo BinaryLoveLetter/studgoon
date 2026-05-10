@@ -10,10 +10,7 @@ import { syncFromLegacyState } from './store/signals.js';
 import { getApiConfig } from './api.js';
 import {
   applyProductSamplePack,
-  applyProductServicePosterTemplate,
   applyProductDemoBrief,
-  buildProductDeliveryManifest,
-  buildProductClientDeliveryPackage,
   buildProductPromptQualityReport,
   buildDefaultProductShotPlan,
   createProductStyleComparisonShots,
@@ -21,11 +18,19 @@ import {
   createProductImageTasks,
   createProductShot,
   ensureProductShowcase,
-  getProductOutputFileName,
   optimizeProductShowcasePrompts,
-  renderProductClientDeliveryMarkdown,
   refreshProductShotPrompts,
 } from './product/ProductImageWorkflow.js';
+import {
+  applyProductServicePosterTemplate,
+  buildProductClientDeliveryPackage,
+  buildProductDeliveryManifest,
+  renderProductClientDeliveryMarkdown,
+} from './product/ProductDelivery.js';
+import {
+  buildProductBatchActionSummary,
+  getProductOutputFileName,
+} from './product/ProductQuality.js';
 import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
 import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
 
@@ -661,6 +666,47 @@ function handleProductQueueRerunPlan() {
   queueProductShots(shotIds, { regenerate: true });
 }
 
+function handleProductGenerateMissing() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const summary = buildProductBatchActionSummary(showcase);
+  if (summary.blockedBy.length) {
+    showToast(`请先补齐：${summary.blockedBy.join('、')}`, false);
+    return;
+  }
+  if (!summary.groups.missingIds.length) {
+    showToast('当前没有缺图需要生成', false);
+    return;
+  }
+  queueProductShots(summary.groups.missingIds, { regenerate: true });
+}
+
+function handleProductQueueQualityReruns() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const summary = buildProductBatchActionSummary(showcase);
+  if (summary.blockedBy.length) {
+    showToast(`请先补齐：${summary.blockedBy.join('、')}`, false);
+    return;
+  }
+  if (!summary.groups.rerunIds.length) {
+    showToast('当前没有风险图需要重跑', false);
+    return;
+  }
+  clearProductTasksForShots(summary.groups.rerunIds);
+  queueProductShots(summary.groups.rerunIds, { regenerate: true });
+}
+
+function handleProductCopyRerunBrief() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const summary = buildProductBatchActionSummary(showcase);
+  copyText(summary.rerunBrief).then(() => showToast('重跑清单已复制')).catch(() => showToast('复制失败', false));
+}
+
 function handleProductDownloadAllOutputs() {
   const project = getCurrentProject();
   if (!project) return;
@@ -997,6 +1043,9 @@ const CLICK_HANDLERS = {
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,
   '#btnProductCopyClientOffer': handleProductCopyClientOffer,
   '#btnProductQueueRerunPlan': handleProductQueueRerunPlan,
+  '#btnProductGenerateMissing': handleProductGenerateMissing,
+  '#btnProductQueueQualityReruns': handleProductQueueQualityReruns,
+  '#btnProductCopyRerunBrief': handleProductCopyRerunBrief,
   '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
   '#btnProductDownloadManifest': handleProductDownloadManifest,
   '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,

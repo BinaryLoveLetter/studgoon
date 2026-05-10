@@ -1,4 +1,4 @@
-import { buildProductServicePoster } from './ProductImageWorkflow.js';
+import { buildProductServicePoster } from './ProductDelivery.js';
 
 const POSTER_WIDTH = 1080;
 const POSTER_HEIGHT = 1350;

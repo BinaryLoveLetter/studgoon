@@ -1,0 +1,507 @@
+import {
+  buildProductPromptQualityReportForShowcase,
+  evaluateProductPromptQuality,
+} from './ProductPromptEngine.js';
+import {
+  getProductPlatformGuide,
+  getResolvedProductCategoryTemplate,
+} from './ProductPromptKnowledgeBase.js';
+import { DEFAULT_PRODUCT_IMAGE_MODEL } from './ProductPromptTemplates.js';
+import { getProductVisualStylePreset } from './ProductVisualStylePresets.js';
+import { getProductImageShotType, getProductImageStyle } from './ProductImageCatalog.js';
+import { getProductImageBenchmarkSummary } from './ProductBenchmark.js';
+import {
+  buildProductRerunPlan,
+  evaluateProductOutputs,
+  evaluateProductShotQuality,
+  getProductOutputFileName,
+} from './ProductQuality.js';
+
+export const PRODUCT_SERVICE_POSTER_THEMES = [
+  {
+    id: 'clean_studio',
+    name: '清爽工作室',
+    accent: '#38bdf8',
+    background: 'linear-gradient(135deg, #07111f 0%, #101827 46%, #14202f 100%)',
+  },
+  {
+    id: 'premium_gold',
+    name: '高级质感',
+    accent: '#f59e0b',
+    background: 'linear-gradient(135deg, #111827 0%, #1f2937 48%, #0f172a 100%)',
+  },
+  {
+    id: 'fresh_green',
+    name: '自然清新',
+    accent: '#22c55e',
+    background: 'linear-gradient(135deg, #06231b 0%, #12372d 50%, #0f172a 100%)',
+  },
+];
+
+export const PRODUCT_SERVICE_POSTER_TEMPLATES = [
+  {
+    id: 'clean_service',
+    name: '简洁接单说明',
+    themeId: 'clean_studio',
+    title: 'AI 商品图定制出图',
+    subtitle: '主图、海报、详情页、社媒封面一站式生成，适合接单展示和客户沟通。',
+    offer: '我提供什么',
+    deliverables: '电商白底主图, 高级广告海报, 小红书种草图, 详情页卖点图, 材质特写, 套装组合图',
+    process: '提供商品资料, 确认风格方向, 批量生成初稿, 精修筛选交付',
+    proof: '适合淘宝/京东/小红书/抖音商品图接单展示',
+    callToAction: '发送商品图和需求，快速生成展示方案',
+  },
+  {
+    id: 'social_friend_circle',
+    name: '朋友圈接单版',
+    themeId: 'fresh_green',
+    title: '商品图接单展示',
+    subtitle: '帮商家快速做出能发朋友圈、小红书和详情页的商品视觉样片。',
+    offer: '可接商品图',
+    deliverables: '朋友圈展示图, 小红书封面, 产品主图, 生活方式场景, 卖点细节图, 套图方案',
+    process: '发产品图, 说清用途, 选择风格, 批量出图交付',
+    proof: '适合护肤品、饮品、食品、香水、首饰、数码配件',
+    callToAction: '发商品资料，先做一组样片',
+  },
+  {
+    id: 'xiaohongshu_creator',
+    name: '小红书种草版',
+    themeId: 'clean_studio',
+    title: '小红书商品图定制',
+    subtitle: '围绕产品卖点生成封面、种草图、生活方式场景和材质细节。',
+    offer: '种草图套装',
+    deliverables: '小红书封面, 生活方式场景, 产品质感图, 卖点氛围图, 品牌海报, 详情页素材',
+    process: '梳理卖点, 确认调性, 生成多风格方案, 筛选成图交付',
+    proof: '适合美妆护肤、香氛、饮品、生活方式品牌展示',
+    callToAction: '发产品和卖点，生成种草图',
+  },
+  {
+    id: 'premium_quote',
+    name: '高级报价版',
+    themeId: 'premium_gold',
+    title: 'AI 商业商品图视觉定制',
+    subtitle: '为品牌、电商和作品集打造高质感商品主图、广告海报和成套展示图。',
+    offer: '商业视觉服务',
+    deliverables: '高级广告海报, 电商主图, 套装组合图, 材质微距, 社媒封面, 交付清单',
+    process: '需求诊断, 风格定调, 多模型出图, 质量复核交付',
+    proof: '适合高客单商品、礼盒、香水、首饰、数码和品牌视觉展示',
+    callToAction: '发送需求，获取商品图方案',
+  },
+  {
+    id: 'price_menu',
+    name: '服务菜单版',
+    themeId: 'premium_gold',
+    title: '商品图出图服务菜单',
+    subtitle: '按用途交付主图、海报、详情页、社媒封面和多风格样片，方便客户快速选择。',
+    offer: '可选交付',
+    deliverables: '基础主图套装, 社媒种草套图, 高级海报套图, 多风格对比, Prompt 交付, 批量重跑',
+    process: '选套餐, 给资料, 出初稿, 选图交付',
+    proof: '适合接单报价、客户沟通、作品集展示和复购套餐说明',
+    callToAction: '选择套餐并发送商品资料',
+  },
+];
+
+export const PRODUCT_PORTFOLIO_PRESETS = [
+  {
+    id: 'starter_service_pack',
+    name: '接单展示基础包',
+    description: '适合先做朋友圈、小红书、接单主页展示，突出“我能做什么”。',
+    shotTypeIds: ['hero_white', 'premium_poster', 'lifestyle_scene', 'social_square', 'macro_detail', 'set_bundle'],
+  },
+  {
+    id: 'marketplace_pack',
+    name: '电商详情页套图',
+    description: '适合淘宝、京东、拼多多商品页，强调主图、卖点、细节和套装。',
+    shotTypeIds: ['hero_white', 'set_bundle', 'macro_detail', 'premium_poster', 'hero_white', 'lifestyle_scene'],
+  },
+  {
+    id: 'social_content_pack',
+    name: '社媒种草套图',
+    description: '适合小红书、抖音封面和社媒投流，强调场景、钩子和质感。',
+    shotTypeIds: ['social_square', 'lifestyle_scene', 'premium_poster', 'macro_detail', 'social_square', 'set_bundle'],
+  },
+];
+
+export const PRODUCT_SERVICE_PACKAGES = [
+  {
+    id: 'starter',
+    name: '基础版',
+    priceLabel: '适合试单',
+    deliverableCount: 4,
+    description: '主图、场景、细节和社媒封面各 1 张，适合客户先看方向。',
+    includes: ['4 张商品图', '1 轮风格调整', '交付 Prompt', '基础质量检查'],
+  },
+  {
+    id: 'standard',
+    name: '标准版',
+    priceLabel: '主推套餐',
+    deliverableCount: 8,
+    description: '完整覆盖主图、海报、详情页、场景、细节、套装和风格对比。',
+    includes: ['8 张商品图', '2 轮重跑筛选', '服务说明图', '交付清单'],
+  },
+  {
+    id: 'premium',
+    name: '高级版',
+    priceLabel: '作品集/品牌级',
+    deliverableCount: 16,
+    description: '多品类、多风格、多平台组合，适合品牌提案或作品集展示。',
+    includes: ['16 张以上商品图', '多风格对比', '批量质量复核', '作品集交付包'],
+  },
+];
+
+function toText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function splitList(value) {
+  return toText(value)
+    .split(/[,，、\n]/)
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
+function clampList(items, max) {
+  return items.slice(0, max);
+}
+
+function resolveProductShowcase(projectOrShowcase = {}) {
+  if (projectOrShowcase?.productShowcase && typeof projectOrShowcase.productShowcase === 'object') {
+    return projectOrShowcase.productShowcase;
+  }
+  return projectOrShowcase || {};
+}
+
+export function getProductPortfolioPreset(presetId) {
+  return PRODUCT_PORTFOLIO_PRESETS.find(preset => preset.id === presetId) || PRODUCT_PORTFOLIO_PRESETS[0];
+}
+
+export function getProductServicePosterTheme(themeId) {
+  return PRODUCT_SERVICE_POSTER_THEMES.find(theme => theme.id === themeId) || PRODUCT_SERVICE_POSTER_THEMES[0];
+}
+
+export function getProductServicePosterTemplate(templateId) {
+  return PRODUCT_SERVICE_POSTER_TEMPLATES.find(template => template.id === templateId) || PRODUCT_SERVICE_POSTER_TEMPLATES[0];
+}
+
+export function applyProductServicePosterTemplate(showcase = {}, templateId) {
+  const template = getProductServicePosterTemplate(templateId);
+  Object.assign(showcase, {
+    servicePosterTemplateId: template.id,
+    servicePosterTheme: template.themeId,
+    serviceTitle: template.title,
+    serviceSubtitle: template.subtitle,
+    serviceOffer: template.offer,
+    serviceDeliverables: template.deliverables,
+    serviceProcess: template.process,
+    serviceProof: template.proof,
+    serviceCallToAction: template.callToAction,
+    updatedAt: Date.now(),
+  });
+  return showcase;
+}
+
+export function buildProductServicePoster(showcase = {}) {
+  const template = getProductServicePosterTemplate(showcase.servicePosterTemplateId);
+  const deliverables = clampList(splitList(showcase.serviceDeliverables || template.deliverables), 6);
+  const process = clampList(splitList(showcase.serviceProcess || template.process), 4);
+  const sellingPoints = clampList(splitList(showcase.sellingPoints), 4);
+  const theme = getProductServicePosterTheme(showcase.servicePosterTheme || template.themeId);
+  return {
+    title: toText(showcase.serviceTitle) || template.title,
+    subtitle: toText(showcase.serviceSubtitle) || template.subtitle,
+    offer: toText(showcase.serviceOffer) || template.offer,
+    productLine: [
+      toText(showcase.category) || '商品图',
+      getProductPlatformGuide(showcase.platformId).name,
+      getResolvedProductCategoryTemplate(showcase).name,
+    ].filter(Boolean).join(' · '),
+    deliverables,
+    process,
+    sellingPoints,
+    proof: toText(showcase.serviceProof) || template.proof,
+    callToAction: toText(showcase.serviceCallToAction) || template.callToAction,
+    theme,
+  };
+}
+
+function getProductShotPortfolioPriority(shot = {}) {
+  const role = toText(shot.samplePackRole || shot.channel || shot.typeId);
+  if (/portfolio_hero|ad_poster|premium|hero/i.test(role)) return 18;
+  if (/platform_main|main|white/i.test(role)) return 16;
+  if (/social_seed|social|cover/i.test(role)) return 14;
+  if (/detail_texture|detail|macro/i.test(role)) return 13;
+  if (/bundle|set/i.test(role)) return 12;
+  if (/style_compare|structure_line|line/i.test(role)) return 10;
+  return 8;
+}
+
+function getProductShotPortfolioPurpose(shot = {}) {
+  return toText(shot.samplePackRole) || toText(shot.channel) || getProductImageShotType(shot.typeId).channel;
+}
+
+export function buildProductPortfolioSelection(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const maxShots = Math.max(1, Number(options.maxShots) || 16);
+  const minShots = Math.max(1, Number(options.minShots) || 6);
+  const candidates = (Array.isArray(showcase.shots) ? showcase.shots : [])
+    .map((shot, index) => ({
+      shot,
+      index,
+      quality: evaluateProductShotQuality(shot, showcase),
+      visualStyle: getProductVisualStylePreset(shot.visualStylePresetId),
+      purpose: getProductShotPortfolioPurpose(shot),
+    }))
+    .filter(item => item.quality.downloadable && !item.quality.hasMockImage)
+    .sort((a, b) => {
+      const scoreA = a.quality.score + getProductShotPortfolioPriority(a.shot);
+      const scoreB = b.quality.score + getProductShotPortfolioPriority(b.shot);
+      return scoreB - scoreA || a.index - b.index;
+    });
+
+  const selected = [];
+  const usedPurposes = new Set();
+  const usedVisualStyles = new Set();
+  for (const item of candidates) {
+    if (selected.length >= maxShots) break;
+    const purposeKey = item.purpose || item.shot.typeId;
+    const visualKey = item.visualStyle.id;
+    const shouldPreferCoverage = !usedPurposes.has(purposeKey) || !usedVisualStyles.has(visualKey);
+    if (selected.length < minShots || shouldPreferCoverage || item.quality.score >= 88) {
+      selected.push(item);
+      usedPurposes.add(purposeKey);
+      usedVisualStyles.add(visualKey);
+    }
+  }
+  for (const item of candidates) {
+    if (selected.length >= maxShots) break;
+    if (!selected.includes(item)) selected.push(item);
+  }
+
+  const coverage = {
+    purposes: Array.from(new Set(selected.map(item => item.purpose).filter(Boolean))),
+    visualStyles: Array.from(new Set(selected.map(item => item.visualStyle.name).filter(Boolean))),
+    channels: Array.from(new Set(selected.map(item => item.shot.channel).filter(Boolean))),
+  };
+  const ready = selected.length >= minShots && coverage.purposes.length >= 4 && coverage.visualStyles.length >= 3;
+  const score = Math.min(100, Math.round(
+    selected.length * 6
+    + coverage.purposes.length * 8
+    + coverage.visualStyles.length * 6
+    + (ready ? 12 : 0)
+  ));
+  const recommendedPackage = PRODUCT_SERVICE_PACKAGES.find(pkg => selected.length <= pkg.deliverableCount)
+    || PRODUCT_SERVICE_PACKAGES[PRODUCT_SERVICE_PACKAGES.length - 1];
+  const clientHighlights = [
+    `${showcase.productName || '商品'}已精选 ${selected.length} 张可展示成图`,
+    `覆盖 ${coverage.purposes.length} 类用途：${coverage.purposes.slice(0, 5).join('、') || '主图/海报/详情页'}`,
+    `包含 ${coverage.visualStyles.length} 种视觉风格：${coverage.visualStyles.slice(0, 4).join('、') || '商业摄影'}`,
+    `推荐套餐：${recommendedPackage.name}（${recommendedPackage.priceLabel}）`,
+  ];
+
+  return {
+    ready,
+    score,
+    selectedShots: selected,
+    candidateCount: candidates.length,
+    coverage,
+    recommendedPackage,
+    clientHighlights,
+    issues: [
+      selected.length < minShots ? `精选成图不足 ${minShots} 张` : '',
+      coverage.purposes.length < 4 ? '用途覆盖不足，建议补主图/海报/详情/社媒/线稿' : '',
+      coverage.visualStyles.length < 3 ? '视觉风格覆盖不足，建议补摄影/插画/线稿对比' : '',
+    ].filter(Boolean),
+  };
+}
+
+export function buildProductServiceOffer(showcase = {}, portfolio = null) {
+  const selectedCount = portfolio?.selectedShots?.length || 0;
+  const recommendedPackage = portfolio?.recommendedPackage
+    || PRODUCT_SERVICE_PACKAGES.find(pkg => selectedCount <= pkg.deliverableCount)
+    || PRODUCT_SERVICE_PACKAGES[0];
+  return {
+    headline: showcase.serviceTitle || 'AI 商品图定制出图',
+    subheadline: showcase.serviceSubtitle || '主图、海报、详情页、社媒封面一站式生成',
+    productLine: `${showcase.category || '商品图'} · ${getProductPlatformGuide(showcase.platformId).name}`,
+    recommendedPackage,
+    packages: PRODUCT_SERVICE_PACKAGES,
+    sellWhat: [
+      '电商主图 / 高级广告海报 / 小红书种草图',
+      '详情页卖点图 / 材质特写 / 套装组合图',
+      '多风格对比 / Prompt 和交付清单',
+    ],
+    workflow: clampList(splitList(showcase.serviceProcess), 4),
+    proof: showcase.serviceProof || '适合商品图接单展示和客户沟通',
+    callToAction: showcase.serviceCallToAction || '发送商品图和需求，快速生成展示方案',
+  };
+}
+
+export function buildProductDeliveryManifest(projectOrShowcase = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const outputs = evaluateProductOutputs(showcase);
+  const portfolio = buildProductPortfolioSelection(showcase);
+  const rerunPlan = buildProductRerunPlan(showcase);
+  const serviceOffer = buildProductServiceOffer(showcase, portfolio);
+  const poster = buildProductServicePoster(showcase);
+  const benchmarkSummary = getProductImageBenchmarkSummary();
+  const shots = (Array.isArray(showcase.shots) ? showcase.shots : []).map((shot, index) => {
+    const quality = evaluateProductShotQuality(shot, showcase);
+    const shotType = getProductImageShotType(shot.typeId);
+    const style = getProductImageStyle(shot.styleId || shotType.styleId);
+    const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId);
+    return {
+      index: index + 1,
+      id: shot.id,
+      title: shot.title || shotType.title,
+      channel: shot.channel || shotType.channel,
+      purpose: shot.samplePackRole || shotType.channel,
+      size: shot.size || shotType.size,
+      status: shot.status || 'draft',
+      model: showcase.imageModelCustom || showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
+      style: style.name,
+      visualStyle: visualStyle.name,
+      visualStylePresetId: visualStyle.id,
+      promptTemplateId: shot.promptTemplateId || '',
+      benchmark: quality.benchmark,
+      imageUrl: shot.imageUrl || '',
+      fileName: shot.imageUrl ? getProductOutputFileName(showcase, shot, index) : '',
+      qualityScore: quality.score,
+      qualityLabel: quality.label,
+      promptQualityScore: quality.promptQuality?.score ?? evaluateProductPromptQuality(showcase, shot).score,
+      issues: quality.issues,
+      warnings: quality.warnings,
+      prompt: shot.prompt || '',
+      negativePrompt: shot.neg || '',
+    };
+  });
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    projectId: projectOrShowcase.id || '',
+    projectName: projectOrShowcase.name || '',
+    samplePackId: showcase.samplePackId || '',
+    product: {
+      name: showcase.productName || '',
+      category: showcase.category || '',
+      categoryTemplateId: getResolvedProductCategoryTemplate(showcase).id,
+      platformId: getProductPlatformGuide(showcase.platformId).id,
+      brandStyle: showcase.brandStyle || '',
+      sellingPoints: splitList(showcase.sellingPoints),
+      colorPalette: showcase.colorPalette || '',
+      packageDetails: showcase.packageDetails || '',
+    },
+    servicePoster: {
+      templateId: showcase.servicePosterTemplateId || '',
+      title: poster.title,
+      subtitle: poster.subtitle,
+      deliverables: poster.deliverables,
+      process: poster.process,
+      proof: poster.proof,
+      callToAction: poster.callToAction,
+    },
+    summary: {
+      ready: outputs.ready,
+      score: outputs.score,
+      portfolioReady: portfolio.ready,
+      portfolioScore: portfolio.score,
+      promptQualityScore: buildProductPromptQualityReportForShowcase(showcase).score,
+      imageBenchmarkVersion: benchmarkSummary.version,
+      imageBenchmarkSuccessRate: benchmarkSummary.successRate,
+      total: outputs.metrics.total,
+      downloadable: outputs.metrics.downloadable,
+      completed: outputs.metrics.completed,
+      failed: outputs.metrics.failed,
+      pending: outputs.metrics.pending,
+      averageShotScore: outputs.metrics.averageShotScore,
+      styleCoverage: outputs.metrics.styleCoverage,
+      qualityCheckRate: outputs.metrics.qualityCheckRate,
+      selectedPortfolioShots: portfolio.selectedShots.length,
+      rerunCandidates: rerunPlan.items.length,
+    },
+    portfolio: {
+      ready: portfolio.ready,
+      score: portfolio.score,
+      selectedShotIds: portfolio.selectedShots.map(item => item.shot.id),
+      coverage: portfolio.coverage,
+      clientHighlights: portfolio.clientHighlights,
+      recommendedPackageId: portfolio.recommendedPackage.id,
+    },
+    benchmark: benchmarkSummary,
+    serviceOffer,
+    rerunPlan,
+    issues: outputs.issues,
+    warnings: outputs.warnings,
+    shots,
+  };
+}
+
+export function buildProductClientDeliveryPackage(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const manifest = buildProductDeliveryManifest(projectOrShowcase);
+  const portfolio = buildProductPortfolioSelection(showcase, options);
+  const rerunPlan = buildProductRerunPlan(showcase);
+  const serviceOffer = buildProductServiceOffer(showcase, portfolio);
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    projectId: projectOrShowcase.id || '',
+    projectName: projectOrShowcase.name || '',
+    productName: showcase.productName || '',
+    category: showcase.category || '',
+    samplePackId: showcase.samplePackId || '',
+    ready: portfolio.ready && rerunPlan.items.length === 0,
+    portfolio,
+    serviceOffer,
+    rerunPlan,
+    manifest,
+    exportFiles: {
+      manifest: `${showcase.productName || '商品图'}_商品图交付清单.json`,
+      portfolio: `${showcase.productName || '商品图'}_客户作品集.md`,
+    },
+  };
+}
+
+export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, options = {}) {
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const selectedRows = pack.portfolio.selectedShots.map((item, index) => {
+    const shot = item.shot;
+    return `| ${index + 1} | ${shot.title || '商品图'} | ${item.purpose} | ${item.visualStyle.name} | ${item.quality.score} | ${shot.imageUrl || '未成图'} |`;
+  }).join('\n');
+  const packageRows = pack.serviceOffer.packages.map(item =>
+    `| ${item.name} | ${item.priceLabel} | ${item.deliverableCount} 张左右 | ${item.includes.join('、')} |`
+  ).join('\n');
+  const rerunRows = pack.rerunPlan.items.map(item =>
+    `| ${item.index} | ${item.title} | ${item.qualityScore} | ${item.reasons.slice(0, 3).join('、')} |`
+  ).join('\n') || '| - | 暂无 | - | 当前没有必须重跑的商品图 |';
+  return [
+    `# ${pack.productName || '商品图'}客户交付包`,
+    '',
+    `- 品类：${pack.category || '未填写'}`,
+    `- 推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`,
+    `- 作品集状态：${pack.portfolio.ready ? '可展示' : '待补齐'}`,
+    `- 重跑建议：${pack.rerunPlan.summary}`,
+    '',
+    '## 我做什么 / 卖什么',
+    '',
+    pack.serviceOffer.sellWhat.map(item => `- ${item}`).join('\n'),
+    '',
+    '## 精选作品集',
+    '',
+    '| # | 标题 | 用途 | 风格 | 质量分 | 文件 |',
+    '|---:|---|---|---|---:|---|',
+    selectedRows || '| - | 暂无 | - | - | - | - |',
+    '',
+    '## 服务套餐',
+    '',
+    '| 套餐 | 定位 | 交付数量 | 包含内容 |',
+    '|---|---|---|---|',
+    packageRows,
+    '',
+    '## 自动重跑计划',
+    '',
+    '| # | 标题 | 分数 | 原因 |',
+    '|---:|---|---:|---|',
+    rerunRows,
+    '',
+  ].join('\n');
+}

@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildProductClientDeliveryPackage,
+  buildProductDeliveryManifest,
+  buildProductPortfolioSelection,
+  buildProductServiceOffer,
+  renderProductClientDeliveryMarkdown,
+} from '../js/product/ProductDelivery.js';
+import {
+  applyProductSamplePack,
+  ensureProductShowcase,
+} from '../js/product/ProductImageWorkflow.js';
+import { DEFAULT_PRODUCT_IMAGE_MODEL } from '../js/product/ProductPromptTemplates.js';
+
+function makeProject() {
+  return {
+    id: 'proj-product-delivery',
+    name: 'Product delivery demo',
+  };
+}
+
+describe('ProductDelivery', () => {
+  it('builds a safe delivery manifest with portfolio and rerun metadata', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    showcase.shots.forEach((shot, index) => {
+      shot.status = index < 5 ? 'completed' : 'draft';
+      shot.imageUrl = index < 5 ? `image-${index}.png` : '';
+    });
+
+    const manifest = buildProductDeliveryManifest(project);
+
+    expect(manifest.version).toBe(1);
+    expect(manifest.samplePackId).toBe('skincare_client_demo');
+    expect(manifest.summary.total).toBe(8);
+    expect(manifest.summary.downloadable).toBe(5);
+    expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
+    expect(manifest.portfolio.recommendedPackageId).toBeTruthy();
+    expect(manifest.serviceOffer.packages.length).toBeGreaterThanOrEqual(3);
+    expect(manifest.rerunPlan.items.length).toBeGreaterThan(0);
+    expect(manifest.shots[0]).toMatchObject({
+      model: DEFAULT_PRODUCT_IMAGE_MODEL,
+      status: 'completed',
+    });
+    expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('selects client portfolio shots and renders a reusable client markdown package', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'fragrance_luxury_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `fragrance-${index}.png`;
+    });
+
+    const portfolio = buildProductPortfolioSelection(project);
+    const offer = buildProductServiceOffer(showcase, portfolio);
+    const pack = buildProductClientDeliveryPackage(project);
+    const markdown = renderProductClientDeliveryMarkdown(project);
+
+    expect(portfolio.ready).toBe(true);
+    expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
+    expect(portfolio.coverage.purposes.length).toBeGreaterThanOrEqual(4);
+    expect(offer.recommendedPackage.id).toBeTruthy();
+    expect(pack.ready).toBe(true);
+    expect(markdown).toContain('客户交付包');
+    expect(markdown).toContain('服务套餐');
+    expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+});

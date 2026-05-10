@@ -1,0 +1,413 @@
+import { getProductImageShotType } from './ProductImageCatalog.js';
+import { getProductShotBenchmarkProfile } from './ProductBenchmark.js';
+import { evaluateProductPromptQuality } from './ProductPromptEngine.js';
+import { DEFAULT_PRODUCT_IMAGE_MODEL } from './ProductPromptTemplates.js';
+
+const LINE_ART_VISUAL_STYLE_IDS = ['manga_line_art', 'product_concept_line_drawing', 'clean_instruction_line_art'];
+const ILLUSTRATION_VISUAL_STYLE_IDS = ['watercolor_illustration', 'flat_vector_illustration', 'isometric_illustration'];
+
+function toText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function resolveProductShowcase(projectOrShowcase = {}) {
+  if (projectOrShowcase?.productShowcase && typeof projectOrShowcase.productShowcase === 'object') {
+    return projectOrShowcase.productShowcase;
+  }
+  return projectOrShowcase || {};
+}
+
+export function evaluateProductShotQuality(shot = {}, showcase = {}) {
+  const promptLength = toText(shot.prompt).length;
+  const hasImage = !!toText(shot.imageUrl);
+  const status = toText(shot.status) || 'draft';
+  const hasMockImage = /^https:\/\/placehold\.co\//i.test(toText(shot.imageUrl))
+    || /^data:image\/svg\+xml/i.test(toText(shot.imageUrl))
+    || /mock|placeholder/i.test(toText(shot.imageUrl));
+  const hasSize = /^\d{3,5}x\d{3,5}$/.test(toText(shot.size));
+  const prompt = toText(shot.prompt);
+  const neg = toText(shot.neg);
+  const visualStyleId = toText(shot.visualStylePresetId);
+  const isLineArt = LINE_ART_VISUAL_STYLE_IDS.includes(visualStyleId);
+  const isIllustration = ILLUSTRATION_VISUAL_STYLE_IDS.includes(visualStyleId);
+  const promptQuality = evaluateProductPromptQuality(showcase, shot);
+  const benchmark = getProductShotBenchmarkProfile(shot);
+  const issues = [];
+  const warnings = [];
+  const checks = [];
+  let score = 50;
+
+  if (status === 'completed' && hasImage) {
+    score += 28;
+  } else if (status === 'failed') {
+    score -= 35;
+    issues.push('生成失败');
+  } else if (status === 'pending' || status === 'running') {
+    score -= 10;
+    warnings.push('仍在生成队列中');
+  } else {
+    score -= 18;
+    issues.push('未成图');
+  }
+
+  if (!hasImage) {
+    score -= 12;
+    if (!issues.includes('未成图')) issues.push('未成图');
+  }
+  if (hasMockImage) {
+    score -= 12;
+    warnings.push('疑似 Mock 占位图');
+  }
+  if (promptLength >= 160) {
+    score += 12;
+  } else if (promptLength >= 80) {
+    score += 6;
+  } else {
+    score -= 14;
+    issues.push('Prompt 信息不足');
+  }
+  if (toText(shot.neg)) {
+    score += 6;
+  } else {
+    score -= 6;
+    warnings.push('缺少负面词');
+  }
+  if (hasSize) {
+    score += 4;
+  } else {
+    score -= 4;
+    warnings.push('尺寸未规范');
+  }
+  const checkDefinitions = [
+    {
+      id: 'subject_complete',
+      label: '主体完整',
+      passed: /full product visible|product clearly visible|centered|product remains the hero|product as the only hero/i.test(prompt),
+      issue: '缺少主体完整/清晰可见约束',
+    },
+    {
+      id: 'text_control',
+      label: '文字风险',
+      passed: /no text|no readable text|readable text|fake label|watermark/i.test(`${prompt}, ${neg}`),
+      issue: '缺少文字/水印控制，容易出乱码字',
+    },
+    {
+      id: 'style_control',
+      label: '风格一致',
+      passed: visualStyleId
+        ? isLineArt
+          ? /line art|line drawing|no color|no shading|photorealistic render/i.test(`${prompt}, ${neg}`)
+          : isIllustration
+            ? /illustration|watercolor|vector|no photorealism|photorealistic product photo/i.test(`${prompt}, ${neg}`)
+            : /photography|studio|lighting|no illustration|cartoon|line art/i.test(`${prompt}, ${neg}`)
+        : false,
+      issue: '视觉风格约束不够明确',
+    },
+    {
+      id: 'commercial_use',
+      label: '商业用途',
+      passed: /ecommerce|commercial|advertising|detail-page|social media|packshot|poster|catalog/i.test(prompt),
+      issue: '缺少用途场景约束',
+    },
+    {
+      id: 'material_lighting',
+      label: '材质光影',
+      passed: /material|texture|lighting|shadow|reflection|macro|softbox|window light|rim light/i.test(prompt),
+      issue: '缺少材质或光影描述',
+    },
+  ];
+  for (const check of checkDefinitions) {
+    checks.push({ id: check.id, label: check.label, passed: !!check.passed, issue: check.passed ? '' : check.issue });
+    if (check.passed) score += 2;
+    else warnings.push(check.issue);
+  }
+  if (toText(shot.promptTemplateId)) score += 3;
+  if (toText(shot.categoryTemplateId)) score += 3;
+  if (toText(shot.platformId)) score += 2;
+  if (benchmark.status === 'stable') {
+    score += 3;
+  } else if (benchmark.status === 'review_required') {
+    score -= 2;
+    warnings.push(...benchmark.warnings);
+  } else if (benchmark.status === 'rerun_required') {
+    score -= 8;
+    issues.push(...benchmark.warnings);
+  }
+  if (promptQuality.ready) {
+    score += 4;
+  } else {
+    score -= 8;
+    warnings.push(...promptQuality.issues, ...promptQuality.warnings.slice(0, 2));
+  }
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  return {
+    score,
+    ready: score >= 70 && status === 'completed' && hasImage && !hasMockImage,
+    downloadable: status === 'completed' && hasImage,
+    hasMockImage,
+    issues,
+    warnings,
+    checks,
+    promptQuality,
+    benchmark,
+    label: score >= 85 ? '优秀' : score >= 70 ? '可交付' : score >= 50 ? '需复核' : '需重做',
+    level: score >= 85 ? 'strong' : score >= 70 ? 'ready' : score >= 50 ? 'warn' : 'bad',
+  };
+}
+
+export function evaluateProductOutputs(projectOrShowcase = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const shotReports = shots.map(shot => ({
+    shotId: shot.id,
+    title: shot.title,
+    ...evaluateProductShotQuality(shot, showcase),
+  }));
+  const total = shots.length;
+  const completed = shots.filter(shot => shot.status === 'completed' && toText(shot.imageUrl)).length;
+  const failed = shots.filter(shot => shot.status === 'failed').length;
+  const pending = shots.filter(shot => shot.status === 'pending' || shot.status === 'running').length;
+  const draft = shots.filter(shot => !['completed', 'failed', 'pending', 'running'].includes(toText(shot.status))).length;
+  const downloadable = shotReports.filter(report => report.downloadable).length;
+  const mockImages = shotReports.filter(report => report.hasMockImage).length;
+  const templateShots = shots.filter(shot => toText(shot.promptTemplateId)).length;
+  const readyShots = shotReports.filter(report => report.ready).length;
+  const passedChecks = shotReports.reduce((sum, report) => sum + report.checks.filter(check => check.passed).length, 0);
+  const totalChecks = shotReports.reduce((sum, report) => sum + report.checks.length, 0);
+  const qualityCheckRate = totalChecks ? Math.round((passedChecks / totalChecks) * 100) : 0;
+  const averageShotScore = total
+    ? Math.round(shotReports.reduce((sum, report) => sum + report.score, 0) / total)
+    : 0;
+  const styleCoverage = new Set(shots.map(shot => shot.styleId).filter(Boolean)).size;
+  const portfolioReady = readyShots >= Math.min(4, Math.max(1, total))
+    && failed === 0
+    && pending === 0
+    && styleCoverage >= 3;
+  const score = Math.max(0, Math.min(100, Math.round(
+    averageShotScore * 0.55
+    + (total >= 6 ? 14 : total * 2)
+    + Math.min(12, styleCoverage * 3)
+    + Math.min(8, templateShots * 2)
+    + Math.min(6, Math.round(qualityCheckRate / 20))
+    + (portfolioReady ? 11 : 0)
+    - failed * 8
+    - pending * 3
+    - mockImages * 4
+  )));
+
+  return {
+    ready: portfolioReady,
+    score,
+    portfolioReady,
+    shotReports,
+    issues: [
+      total === 0 ? '尚未生成展示图方案' : '',
+      completed === 0 ? '尚无可下载成图' : '',
+      failed > 0 ? `${failed} 张成图失败，建议重试` : '',
+      mockImages > 0 ? `${mockImages} 张疑似占位图，真实接单前需重跑` : '',
+    ].filter(Boolean),
+    warnings: [
+      readyShots < 4 ? '接单案例建议至少保留 4 张可交付成图' : '',
+      styleCoverage < 3 ? '风格覆盖不足，建议包含主图、海报、场景和细节' : '',
+      templateShots === 0 ? '可套用模板提示词提高案例复用效率' : '',
+    ].filter(Boolean),
+    metrics: {
+      total,
+      completed,
+      failed,
+      pending,
+      draft,
+      downloadable,
+      templateShots,
+      mockImages,
+      readyShots,
+      styleCoverage,
+      averageShotScore,
+      qualityCheckRate,
+    },
+  };
+}
+
+export function buildProductRerunPlan(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const threshold = Number(options.threshold) || 78;
+  const items = (Array.isArray(showcase.shots) ? showcase.shots : [])
+    .map((shot, index) => {
+      const quality = evaluateProductShotQuality(shot, showcase);
+      const reasons = [...quality.issues, ...quality.warnings];
+      const needsRerun = shot.status === 'failed'
+        || !quality.downloadable
+        || quality.hasMockImage
+        || quality.score < threshold
+        || quality.checks.some(check => !check.passed);
+      if (!needsRerun) return null;
+      const isLineArt = LINE_ART_VISUAL_STYLE_IDS.includes(shot.visualStylePresetId);
+      const isIllustration = ILLUSTRATION_VISUAL_STYLE_IDS.includes(shot.visualStylePresetId);
+      return {
+        shotId: shot.id,
+        index: index + 1,
+        title: shot.title || getProductImageShotType(shot.typeId).title,
+        currentStatus: shot.status || 'draft',
+        qualityScore: quality.score,
+        reasons,
+        recommendedModel: showcase.imageModelCustom || showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
+        promptPatch: [
+          'keep the product shape, packaging and scale consistent',
+          isLineArt ? 'pure black and white line art, no photorealistic shading' : '',
+          isIllustration ? 'clear 2D illustration language, avoid 3D render and realistic camera lighting' : '',
+          'full product visible, no readable text, no watermark, no fake logo',
+        ].filter(Boolean).join(', '),
+        negativePatch: [
+          'cropped product',
+          'distorted packaging',
+          'misspelled label',
+          'watermark',
+          'fake logo',
+          isLineArt ? 'photorealistic render, gray wash, color fill' : '',
+          isIllustration ? '3d render, realistic reflections, lens blur' : '',
+        ].filter(Boolean).join(', '),
+      };
+    })
+    .filter(Boolean);
+  return {
+    ready: items.length === 0,
+    threshold,
+    items,
+    summary: items.length
+      ? `建议重跑 ${items.length} 张，优先处理失败、占位图、文字风险和风格跑偏。`
+      : '当前没有必须重跑的商品图。',
+  };
+}
+
+function getProductBatchModelMode(model = '') {
+  const value = toText(model);
+  if (/^imge-2$/i.test(value) || /low/i.test(value)) {
+    return {
+      id: 'low_cost',
+      label: '低价版',
+      tone: 'emerald',
+      note: '适合批量初稿和样片包',
+    };
+  }
+  if (/gpt_image_2|official|rhart-image-g-2-official/i.test(value)) {
+    return {
+      id: 'quality',
+      label: '稳定版',
+      tone: 'sky',
+      note: '适合精选图和客户交付前重跑',
+    };
+  }
+  return {
+    id: 'custom',
+    label: value ? '自定义' : '未选择',
+    tone: 'amber',
+    note: value ? '按当前模型配置执行' : '先选择商品图模型',
+  };
+}
+
+export function buildProductBatchActionSummary(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const threshold = Number(options.threshold) || 78;
+  const outputReport = evaluateProductOutputs(showcase);
+  const rerunPlan = buildProductRerunPlan(showcase, { threshold });
+  const missingIds = [];
+  const failedIds = [];
+  const pendingIds = [];
+  const readyIds = [];
+  const lowQualityIds = [];
+  const mockIds = [];
+  const rerunIds = [];
+  const shotSummaries = shots.map((shot, index) => {
+    const quality = evaluateProductShotQuality(shot, showcase);
+    const status = toText(shot.status) || 'draft';
+    const hasImage = !!toText(shot.imageUrl);
+    if (status === 'pending' || status === 'running') pendingIds.push(shot.id);
+    if (status === 'failed') failedIds.push(shot.id);
+    if (!hasImage && status !== 'pending' && status !== 'running') missingIds.push(shot.id);
+    if (quality.ready) readyIds.push(shot.id);
+    if (quality.hasMockImage) mockIds.push(shot.id);
+    if (quality.score < threshold) lowQualityIds.push(shot.id);
+    if (rerunPlan.items.some(item => item.shotId === shot.id)) rerunIds.push(shot.id);
+    return {
+      id: shot.id,
+      index: index + 1,
+      title: shot.title || getProductImageShotType(shot.typeId).title,
+      status,
+      score: quality.score,
+      ready: quality.ready,
+      issues: quality.issues,
+      warnings: quality.warnings,
+    };
+  });
+  const missingBrief = [
+    !toText(showcase.productName) ? '商品名称' : '',
+    !toText(showcase.category) ? '品类' : '',
+    !toText(showcase.sellingPoints) ? '卖点' : '',
+  ].filter(Boolean);
+  const model = showcase.imageModelCustom || showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL;
+  const modelMode = getProductBatchModelMode(model);
+  const canGenerate = missingBrief.length === 0 && shots.length > 0 && pendingIds.length === 0;
+  const nextAction = !shots.length
+    ? '先生成展示方案'
+    : missingBrief.length
+      ? `补齐 ${missingBrief.join('、')}`
+      : pendingIds.length
+        ? `等待 ${pendingIds.length} 张队列任务完成`
+        : missingIds.length
+          ? `生成 ${missingIds.length} 张缺图`
+          : rerunIds.length
+            ? `重跑 ${rerunIds.length} 张风险图`
+            : '可整理交付包';
+  const rerunBriefLines = rerunPlan.items.map(item => [
+    `#${item.index} ${item.title}`,
+    `score: ${item.qualityScore}`,
+    `reasons: ${item.reasons.slice(0, 3).join('; ')}`,
+    `prompt patch: ${item.promptPatch}`,
+    `negative patch: ${item.negativePatch}`,
+  ].join('\n'));
+
+  return {
+    ready: canGenerate && missingIds.length === 0 && rerunIds.length === 0,
+    canGenerate,
+    threshold,
+    model,
+    modelMode,
+    nextAction,
+    blockedBy: missingBrief,
+    groups: {
+      missingIds,
+      failedIds,
+      pendingIds,
+      readyIds,
+      lowQualityIds,
+      mockIds,
+      rerunIds,
+    },
+    metrics: {
+      ...outputReport.metrics,
+      rerunCandidates: rerunIds.length,
+      missing: missingIds.length,
+      lowQuality: lowQualityIds.length,
+    },
+    shotSummaries,
+    rerunBrief: rerunBriefLines.join('\n\n') || '当前没有必须重跑的商品图。',
+  };
+}
+
+export function getProductOutputFileName(showcase = {}, shot = {}, index = 0) {
+  const rawName = [
+    toText(showcase.productName) || '商品图',
+    toText(shot.title) || getProductImageShotType(shot.typeId).title,
+    toText(shot.size) || getProductImageShotType(shot.typeId).size,
+    String(index + 1).padStart(2, '0'),
+  ].join('_');
+  const safeName = rawName
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .slice(0, 120)
+    .replace(/[._-]+$/g, '');
+  return `${safeName || '商品图成品'}.png`;
+}

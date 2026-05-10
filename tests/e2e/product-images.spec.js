@@ -37,6 +37,8 @@ function readProductContract(page) {
       hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
+      hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
+      hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
     };
   });
@@ -95,6 +97,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '真实样片库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
+  await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
+  await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
+  await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
+  await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
   await expect(page.locator('#btnProductOneClickClientPack')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
@@ -176,6 +182,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasClientPack: true,
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
+    hasBatchCommander: true,
+    hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));

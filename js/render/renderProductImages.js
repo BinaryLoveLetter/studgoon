@@ -28,22 +28,27 @@ import {
   getProductImageStyle,
 } from '../product/ProductImageCatalog.js';
 import {
+  buildProductPromptQualityReport,
+  ensureProductShowcase,
+  evaluateProductShowcase,
+  getProductRealSampleAssetUrl,
+  getProductRealSampleLibrary,
+} from '../product/ProductImageWorkflow.js';
+import {
   PRODUCT_PORTFOLIO_PRESETS,
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
-  buildProductPromptQualityReport,
   buildProductServicePoster,
-  ensureProductShowcase,
-  evaluateProductOutputs,
-  evaluateProductShotQuality,
-  evaluateProductShowcase,
-  getProductRealSampleAssetUrl,
-  getProductRealSampleLibrary,
-  getProductOutputFileName,
   getProductPortfolioPreset,
   getProductServicePosterTemplate,
-} from '../product/ProductImageWorkflow.js';
+} from '../product/ProductDelivery.js';
+import {
+  buildProductBatchActionSummary,
+  evaluateProductOutputs,
+  evaluateProductShotQuality,
+  getProductOutputFileName,
+} from '../product/ProductQuality.js';
 import {
   PRODUCT_SAMPLE_PACKS,
   PRODUCT_SHOWCASE_EXAMPLES,
@@ -464,7 +469,13 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
 }
 
 function renderProductOutputManager(showcase, outputReport) {
+  const batchSummary = buildProductBatchActionSummary(showcase);
   const firstIssue = [...outputReport.issues, ...outputReport.warnings][0] || '成品状态正常，可按需下载或复制 Prompt。';
+  const modelToneClass = {
+    emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    sky: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    amber: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  }[batchSummary.modelMode.tone] || 'border-line bg-bg-800 text-gray-400';
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -477,6 +488,36 @@ function renderProductOutputManager(showcase, outputReport) {
           <button id="btnProductDownloadManifest" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载交付清单</button>
           <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部 Prompt</button>
           <button id="btnProductRetryFailedShots" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${outputReport.metrics.failed ? '' : 'disabled'}>重试失败</button>
+        </div>
+      </div>
+      <div data-product-batch-commander="ready" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-gray-100">批量出图指挥</span>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${modelToneClass}">${escapeHtml(batchSummary.modelMode.label)}</span>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(batchSummary.nextAction)} · ${escapeHtml(batchSummary.modelMode.note)}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnProductGenerateMissing" class="px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-xs text-gray-200 transition" ${batchSummary.groups.missingIds.length && batchSummary.canGenerate ? '' : 'disabled'}>生成缺图</button>
+            <button id="btnProductQueueQualityReruns" class="px-3 py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 transition" ${batchSummary.groups.rerunIds.length && batchSummary.canGenerate ? '' : 'disabled'}>重跑风险图</button>
+            <button id="btnProductCopyRerunBrief" class="px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-xs text-gray-200 transition" ${batchSummary.groups.rerunIds.length ? '' : 'disabled'}>复制重跑清单</button>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-3 gap-2">
+          <div class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+            <div class="text-[10px] text-gray-500">缺图</div>
+            <div class="text-lg font-bold ${batchSummary.groups.missingIds.length ? 'text-amber-400' : 'text-gray-100'}">${batchSummary.groups.missingIds.length}</div>
+          </div>
+          <div class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+            <div class="text-[10px] text-gray-500">风险图</div>
+            <div class="text-lg font-bold ${batchSummary.groups.rerunIds.length ? 'text-rose-400' : 'text-emerald-400'}">${batchSummary.groups.rerunIds.length}</div>
+          </div>
+          <div class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+            <div class="text-[10px] text-gray-500">可交付</div>
+            <div class="text-lg font-bold text-emerald-400">${batchSummary.groups.readyIds.length}</div>
+          </div>
         </div>
       </div>
       <div class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">

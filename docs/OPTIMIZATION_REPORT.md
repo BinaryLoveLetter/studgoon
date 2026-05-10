@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图质量/交付模块拆分与批量指挥层
+
+- 新增 `js/product/ProductQuality.js`，独立承接单图质量评分、成品汇总、重跑计划、安全文件名和批量出图分组，不再让质量规则继续挤在 `ProductImageWorkflow.js` 中。
+- 新增 `js/product/ProductDelivery.js`，独立承接服务说明图模板、作品集筛选、服务报价、交付清单和客户 Markdown；`ProductImageWorkflow.js` 保留旧 API re-export，兼容 app、测试和历史调用。
+- 商品图工作台“成品管理”新增“批量出图指挥”区块，自动聚合缺图、风险图、可交付图和当前模型模式，并提供“生成缺图 / 重跑风险图 / 复制重跑清单”操作。
+- 新增 `tests/productQuality.test.js` 和 `tests/productDelivery.test.js`，商品图 E2E 同步验证批量指挥区块；验证：`node --check` 覆盖 app、渲染和商品图模块，`npm.cmd test -- tests/productQuality.test.js tests/productDelivery.test.js tests/productImageWorkflow.test.js tests/productPromptEngine.test.js` 通过 32 个测试，`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 通过。
+
 ## ✅ 2026-05-11：商品图工作台三栏布局
 
 - 商品图工作台从原来的长双栏页面调整为三栏工作台：左侧集中样片包和模板示例，中间保留商品 Brief、服务说明图和方案生成，右侧集中展示分、成图状态、Prompt 质量门、成品管理和客户交付包。
