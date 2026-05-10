@@ -24,6 +24,10 @@ import {
 import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
+  getProductImageShotType,
+  getProductImageStyle,
+} from '../product/ProductImageCatalog.js';
+import {
   PRODUCT_PORTFOLIO_PRESETS,
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
@@ -37,8 +41,6 @@ import {
   getProductRealSampleAssetUrl,
   getProductRealSampleLibrary,
   getProductOutputFileName,
-  getProductImageShotType,
-  getProductImageStyle,
   getProductPortfolioPreset,
   getProductServicePosterTemplate,
 } from '../product/ProductImageWorkflow.js';

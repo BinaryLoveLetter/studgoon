@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图架构整理第二阶段
+
+- 新增 `js/product/ProductImageCatalog.js`，把商品图用途类型、基础风格和查询函数从 `ProductImageWorkflow.js` 拆出，渲染层可直接读取 catalog，不再依赖大工作流文件拿静态选项。
+- 新增 `js/product/ProductPromptEngine.js`，承接商品图 Prompt 生成、Prompt 质量门、自动补丁和 showcase 级质量报告；`ProductImageWorkflow.js` 继续 re-export 旧 API，保证现有 app 入口和历史测试兼容。
+- `ProductImageWorkflow.js` 进一步收缩为商品图 brief、shot plan、任务生成、交付包和质量聚合编排，减少后续做三栏工作台 UI 时的底层耦合。
+- 新增 `tests/productPromptEngine.test.js`，单独覆盖 catalog fallback、Prompt 构建、弱 Prompt 优化和质量报告，为后续抽 `ProductQuality`、`ProductDelivery` 和前端布局重排提供稳定边界。
+
 ## ✅ 2026-05-11：商品图架构整理第一阶段
 
 - 新增 `js/product/ProductBenchmark.js`，把 `imge-2` 真实评测数据、模板稳定性判断和线稿风险判断从 `ProductImageWorkflow.js` 拆出，形成独立 domain 模块。
