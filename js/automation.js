@@ -4,6 +4,7 @@ import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
 import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 import { evaluateProductionDelivery } from './pipeline/ProductionDeliveryCheck.js';
+import { ensureProductionComicDelivery } from './pipeline/ProductionComicDelivery.js';
 
 const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
@@ -792,6 +793,13 @@ export async function runProductionDelivery(onProgress, options = {}) {
     };
   }
 
+  onProgress?.('comic', '正在自动排版漫剧页...', 94);
+  const comicDelivery = ensureProductionComicDelivery(project, {
+    requirePanelMedia: options.requirePanelMedia,
+    requireText: options.requireComicText,
+  });
+  saveData(getData());
+
   if (options.autoCompose === false) {
     return {
       ready: true,
@@ -800,7 +808,8 @@ export async function runProductionDelivery(onProgress, options = {}) {
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
-      message: '交付检查已通过，可进入合成',
+      comicDelivery,
+      message: '交付检查已通过，漫剧页已自动排版，可进入合成',
     };
   }
 
@@ -813,6 +822,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
+      comicDelivery,
       deliveryMeta,
       videoBlob: blob,
       renderJob,
@@ -829,6 +839,7 @@ export async function runProductionDelivery(onProgress, options = {}) {
       finalQueueStatus,
       finalQuality,
       deliveryCheck,
+      comicDelivery,
       deliveryError: message,
       message: `素材已就绪，但自动合成失败：${message}`,
     };
@@ -854,6 +865,7 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
       finalQueueStatus: finalQueueStatusNow,
       finalQuality,
       deliveryCheck: deliveryResult?.deliveryCheck || null,
+      comicDelivery: deliveryResult?.comicDelivery || null,
       deliveryMeta: deliveryResult?.deliveryMeta || null,
       deliveryError: deliveryResult?.deliveryError || '',
       videoBlob: deliveryResult?.videoBlob || null,
@@ -905,6 +917,7 @@ export async function runProductionAutomationFlow(onProgress, options = {}) {
     finalQueueStatus,
     finalQuality,
     deliveryCheck: deliveryResult?.deliveryCheck || null,
+    comicDelivery: deliveryResult?.comicDelivery || null,
     deliveryMeta: deliveryResult?.deliveryMeta || null,
     deliveryError: deliveryResult?.deliveryError || '',
     videoBlob: deliveryResult?.videoBlob || null,

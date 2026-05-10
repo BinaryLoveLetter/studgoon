@@ -3,13 +3,14 @@ import { showToast, handleActionError } from '../utils.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
 import {
   getComicPages, setComicPages, getSelectedPageId, setSelectedPageId,
-  getSelectedPanelId, setSelectedPanelId, initComicPagesFromProject, renderComicView, renderComicPreview,
+  getSelectedPanelId, setSelectedPanelId, renderComicView, renderComicPreview,
 } from '../comic/comicEditor.js';
 import {
   createComicPage, createComicPanel, createDialogueBubble,
-  getPanelLayouts, getComicFonts, autoLayoutPanels,
+  getPanelLayouts,
 } from '../comic/comicConfig.js';
 import { exportComicAsImage, exportComicAsPDF, exportAllComicPages } from '../comic/comicExport.js';
+import { buildProductionComicPages } from '../pipeline/ProductionComicDelivery.js';
 
 function _findSelectedPage() {
   const pages = getComicPages();
@@ -74,27 +75,13 @@ export function handleComicAutoLayout() {
       return;
     }
 
-    initComicPagesFromProject();
-    const rawPages = getComicPages();
+    const rawPages = buildProductionComicPages(proj);
     if (rawPages.length === 0) {
       showToast('排版失败', false);
       return;
     }
 
-    const layoutResult = autoLayoutPanels(allPanels.map(p => ({
-      ...p,
-      isEmotionPeak: p.emotion === 'peak' || p.emotion === '高潮',
-    })));
-
-    if (layoutResult.length > 0) {
-      rawPages.forEach((page, i) => {
-        if (layoutResult[i]) {
-          page.layoutId = layoutResult[i].layoutId;
-        }
-      });
-      setComicPages(rawPages);
-    }
-
+    setComicPages(rawPages);
     setSelectedPageId(rawPages[0]?.id || null);
     setSelectedPanelId(null);
     renderComicView();

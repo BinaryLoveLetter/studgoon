@@ -12,6 +12,11 @@ import {
 import {
   evaluateProductionDelivery,
 } from '../js/pipeline/ProductionDeliveryCheck.js';
+import {
+  buildProductionComicPages,
+  ensureProductionComicDelivery,
+  evaluateProductionComicDelivery,
+} from '../js/pipeline/ProductionComicDelivery.js';
 
 function makeReadyProject() {
   return {
@@ -280,5 +285,54 @@ describe('ProductionQualityGate', () => {
     expect(delivery.delivered).toBe(false);
     expect(delivery.issues.some(issue => issue.includes('任务未完成'))).toBe(true);
     expect(delivery.issues.some(issue => issue.includes('缺少画面'))).toBe(true);
+  });
+
+  it('builds persisted comic pages from storyboard panels', () => {
+    const project = makeReadyProject();
+    const pages = buildProductionComicPages(project);
+
+    expect(pages.length).toBeGreaterThan(0);
+    expect(pages.flatMap(page => page.panels).length).toBe(3);
+    expect(pages[0].panels[0].imageUrl).toBe('asset-1.png');
+    expect(pages[0].panels[0].bubbles.length).toBeGreaterThan(0);
+
+    project.comicPages = pages;
+    const report = evaluateProductionComicDelivery(project);
+    expect(report.ready).toBe(true);
+    expect(report.metrics.pages).toBe(pages.length);
+  });
+
+  it('keeps storyboard order when panels from different boards restart numbering', () => {
+    const project = makeReadyProject();
+    project.storyboards.push({
+      id: 'sb-2',
+      scriptId: 'script-1',
+      panels: [
+        {
+          id: 'panel-4',
+          order: 1,
+          description: '第二组分镜的开场镜头',
+          prompt: 'second storyboard opening panel',
+          duration: 3,
+          characterIds: ['char-1'],
+          assetIds: ['asset-1'],
+        },
+      ],
+    });
+
+    const panelIds = buildProductionComicPages(project)
+      .flatMap(page => page.panels.map(panel => panel.storyboardPanelId));
+
+    expect(panelIds).toEqual(['panel-1', 'panel-2', 'panel-3', 'panel-4']);
+  });
+
+  it('marks comic delivery after automation materializes pages', () => {
+    const project = makeReadyProject();
+    const report = ensureProductionComicDelivery(project);
+
+    expect(project.comicPages.length).toBeGreaterThan(0);
+    expect(project.lastComicDelivery.status).toBe('completed');
+    expect(report.ready).toBe(true);
+    expect(report.delivered).toBe(true);
   });
 });

@@ -9,6 +9,12 @@ export {
 } from './ProductionDeliveryCheck.js';
 
 export {
+  buildProductionComicPages,
+  ensureProductionComicDelivery,
+  evaluateProductionComicDelivery,
+} from './ProductionComicDelivery.js';
+
+export {
   PRE_PRODUCTION_FIX_STAGES,
   getProductionQualityFixStage,
   getProductionQualityLoopStatus,

@@ -1,19 +1,31 @@
-import { getCurrentProject } from '../state.js';
+import { getCurrentProject, getData } from '../state.js';
+import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
 import { $, emptyState } from '../render/renderCommon.js';
 import {
   getPanelLayouts, getBubbleTypes, getBubblePositions, getComicFonts,
-  createComicPage, createComicPanel, createDialogueBubble,
   getLayoutCSS, getPanelGridArea, getBubbleCSS,
 } from './comicConfig.js';
+import { buildProductionComicPages } from '../pipeline/ProductionComicDelivery.js';
 
 let comicPages = [];
+let comicProjectId = null;
 let selectedPageId = null;
 let selectedPanelId = null;
 let editingBubbleId = null;
 
 export function getComicPages() { return comicPages; }
-export function setComicPages(pages) { comicPages = pages; }
+export function setComicPages(pages, options = {}) {
+  comicPages = Array.isArray(pages) ? pages : [];
+  const proj = getCurrentProject();
+  if (proj) {
+    comicProjectId = proj.id;
+    proj.comicPages = comicPages;
+    if (options.persist !== false) {
+      saveData(getData());
+    }
+  }
+}
 export function getSelectedPageId() { return selectedPageId; }
 export function setSelectedPageId(id) { selectedPageId = id; }
 export function getSelectedPanelId() { return selectedPanelId; }
@@ -23,70 +35,25 @@ export function initComicPagesFromProject() {
   const proj = getCurrentProject();
   if (!proj || !proj.storyboards || proj.storyboards.length === 0) {
     comicPages = [];
+    comicProjectId = proj?.id || null;
     return;
   }
 
-  comicPages = [];
-  const allPanels = proj.storyboards.flatMap(sb => sb.panels || []);
+  comicProjectId = proj.id;
 
-  if (allPanels.length === 0) {
-    comicPages = [];
-    return;
-  }
-
-  const chunkSize = 4;
-  for (let i = 0; i < allPanels.length; i += chunkSize) {
-    const chunk = allPanels.slice(i, i + chunkSize);
-    const layoutId = chunk.length <= 2 ? '2-grid' : chunk.length <= 3 ? '3-grid' : '4-grid';
-    const page = createComicPage(layoutId, chunk.map(p => ({
-      id: p.id,
-      imageUrl: (p.assetIds || []).length > 0 ? getAssetUrl(proj, p.assetIds[0]) : '',
-      description: p.description,
-      prompt: p.prompt,
-      duration: p.duration,
-      bubbles: extractBubblesFromPanel(proj, p),
-    })));
-    comicPages.push(page);
+  if (Array.isArray(proj.comicPages) && proj.comicPages.length > 0) {
+    comicPages = proj.comicPages;
+  } else {
+    comicPages = buildProductionComicPages(proj);
+    if (comicPages.length > 0) {
+      proj.comicPages = comicPages;
+      saveData(getData());
+    }
   }
 
   if (comicPages.length > 0) {
-    selectedPageId = comicPages[0].id;
+    selectedPageId = comicPages.some(page => page.id === selectedPageId) ? selectedPageId : comicPages[0].id;
   }
-}
-
-function getAssetUrl(proj, assetId) {
-  for (const ch of proj.characters || []) {
-    const asset = (ch.assets || []).find(a => a.id === assetId);
-    if (asset?.imageUrl) return asset.imageUrl;
-  }
-  return '';
-}
-
-function extractBubblesFromPanel(proj, panel) {
-  const bubbles = [];
-  const sb = proj.storyboards.find(sb => sb.panels?.some(p => p.id === panel.id));
-  if (!sb) return bubbles;
-
-  const script = proj.scripts.find(s => s.id === sb.scriptId);
-  if (!script) return bubbles;
-
-  for (const scene of script.scenes || []) {
-    const dialogues = (scene.dialogues || []).filter(d => {
-      return (panel.characterIds || []).includes(d.characterId);
-    });
-    dialogues.forEach((d, i) => {
-      const ch = proj.characters.find(c => c.id === d.characterId);
-      bubbles.push(createDialogueBubble({
-        type: 'subtitle',
-        characterId: d.characterId,
-        characterName: ch?.name || '',
-        text: d.line,
-        position: 'bottom',
-      }));
-    });
-  }
-
-  return bubbles;
 }
 
 export function renderComicView() {
@@ -97,7 +64,7 @@ export function renderComicView() {
     return;
   }
 
-  if (comicPages.length === 0) {
+  if (comicProjectId !== proj.id || comicPages.length === 0) {
     initComicPagesFromProject();
   }
 

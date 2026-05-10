@@ -1,6 +1,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { getTaskQueue } from '../automation.js';
+import { evaluateProductionComicDelivery } from '../pipeline/ProductionComicDelivery.js';
 import { evaluateProductionDelivery } from '../pipeline/ProductionDeliveryCheck.js';
 import { evaluateProductionQuality } from '../pipeline/ProductionQualityGate.js';
 
@@ -135,6 +136,7 @@ export function ProductionControlPanel({
   const deliveryCheck = useMemo(() => evaluateProductionDelivery(project || {}, liveQueueStatus, {
     qualityReport: quality,
   }), [project, quality, liveQueueStatus, refreshKey]);
+  const comicDelivery = useMemo(() => evaluateProductionComicDelivery(project), [project, refreshKey]);
   const isRunning = !!runState?.running || !!liveQueueStatus?.isRunning;
   const consoleStateLabel = isRunning
     ? '运行中'
@@ -178,6 +180,16 @@ export function ProductionControlPanel({
       detail: compositionStage?.issues?.[0] || compositionStage?.fixes?.[0] || '镜头画面、字幕和时长已具备合成条件',
       status: compositionStage?.status || 'idle',
       score: compositionStage?.score,
+    },
+    {
+      label: '漫剧排版',
+      detail: comicDelivery.delivered
+        ? `已生成 ${comicDelivery.metrics.pages} 页漫剧`
+        : comicDelivery.message,
+      status: comicDelivery.ready ? (comicDelivery.delivered ? 'pass' : 'warn') : 'block',
+      score: comicDelivery.metrics.panels > 0
+        ? Math.round((comicDelivery.metrics.comicPanels / comicDelivery.metrics.panels) * 100)
+        : 0,
     },
     {
       label: '成片交付',
