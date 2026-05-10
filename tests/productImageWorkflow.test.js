@@ -8,9 +8,6 @@ import {
   buildDefaultProductShotPlan,
   buildProductImagePrompt,
   buildProductPromptQualityReport,
-  getProductImageBenchmarkSummary,
-  getProductPromptTemplateBenchmark,
-  getProductShotBenchmarkProfile,
   buildProductPortfolioSelection,
   buildProductRerunPlan,
   buildProductServicePoster,
@@ -31,6 +28,11 @@ import {
   getProductOutputFileName,
   refreshProductShotPrompts,
 } from '../js/product/ProductImageWorkflow.js';
+import {
+  getProductImageBenchmarkSummary,
+  getProductPromptTemplateBenchmark,
+  getProductShotBenchmarkProfile,
+} from '../js/product/ProductBenchmark.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
 import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
 import { DEFAULT_PRODUCT_VISUAL_STYLE_ID, PRODUCT_VISUAL_STYLE_PRESETS } from '../js/product/ProductVisualStylePresets.js';

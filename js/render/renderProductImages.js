@@ -18,6 +18,10 @@ import {
   getProductVisualStylePreset,
 } from '../product/ProductVisualStylePresets.js';
 import {
+  getProductImageBenchmarkSummary,
+  getProductPromptTemplateBenchmark,
+} from '../product/ProductBenchmark.js';
+import {
   PRODUCT_IMAGE_SHOT_TYPES,
   PRODUCT_IMAGE_STYLES,
   PRODUCT_PORTFOLIO_PRESETS,
@@ -30,8 +34,6 @@ import {
   evaluateProductOutputs,
   evaluateProductShotQuality,
   evaluateProductShowcase,
-  getProductImageBenchmarkSummary,
-  getProductPromptTemplateBenchmark,
   getProductRealSampleAssetUrl,
   getProductRealSampleLibrary,
   getProductOutputFileName,

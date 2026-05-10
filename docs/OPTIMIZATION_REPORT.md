@@ -1,5 +1,11 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图架构整理第一阶段
+
+- 新增 `js/product/ProductBenchmark.js`，把 `imge-2` 真实评测数据、模板稳定性判断和线稿风险判断从 `ProductImageWorkflow.js` 拆出，形成独立 domain 模块。
+- `ProductImageWorkflow.js` 保留 benchmark re-export 兼容旧调用，同时内部改为依赖 benchmark domain；渲染层和新测试直接引用 `ProductBenchmark.js`，减少工作流大文件继续膨胀。
+- 新增 `tests/productBenchmark.test.js`，单独覆盖 benchmark 汇总、稳定/复核/重跑模板分类和线稿风险判断，为后续拆 `ProductPromptBuilder`、`ProductQuality`、`ProductDelivery` 做边界铺垫。
+
 ## ✅ 2026-05-11：imge-2 商品图基准评测脚本与真实样图复核
 
 - 新增 `scripts/runProductImageBenchmark.mjs`，用于复用 RunningHub 官方低价版 `imge-2` 做商品图基准评测；API Key 只从运行时环境变量读取，支持 `RUNNINGHUB_API_KEY`、`STUDGOON_IMAGE_RUNNINGHUB_API_KEY`、`IMAGE_RUNNINGHUB_API_KEY`，不写入代码、文档或报告。
