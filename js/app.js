@@ -242,7 +242,10 @@ function handleModalOverlay(e, target) {
 }
 
 function handleModalConfirmClick(e, target) {
-  handleModalConfirm();
+  handleModalConfirm().catch(err => {
+    console.error('[Modal] confirm failed:', err);
+    showToast(`淇濆瓨澶辫触: ${err.message?.slice(0, 80) || '鏈煡閿欒'}`, false);
+  });
 }
 
 function handleConceptExample(e, target) {
@@ -471,6 +474,7 @@ const CLICK_HANDLERS = {
 function handleDelegatedClick(e) {
   for (const [selector, handler] of Object.entries(CLICK_HANDLERS)) {
     const target = e.target.closest(selector);
+    if (target && selector === '#modalOverlay' && target !== e.target) continue;
     if (target) {
       try {
         handler(e, target);
