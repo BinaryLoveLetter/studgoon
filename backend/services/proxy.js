@@ -36,7 +36,7 @@ function getRunningHubImageEndpoint(modelId = '', options = {}) {
   }
 
   const t2i = {
-    'imge-2': '/openapi/v2/rhart-image-g-2-official/text-to-image',
+    'imge-2': '/openapi/v2/rhart-image-g-2/text-to-image',
     gpt_image_2: '/openapi/v2/rhart-image-g-2-official/text-to-image',
     gpt_image_2_low: '/openapi/v2/rhart-image-g-2/text-to-image',
     youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
@@ -51,7 +51,7 @@ function buildRunningHubImagePayload(prompt, modelId, options = {}) {
   const aspectRatio = getRunningHubAspectRatio(options);
   const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
   if (options.neg) body.negativePrompt = options.neg;
-  if (['imge-2', 'gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
+  if (['gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
     body.quality = options.quality || 'medium';
   }
 

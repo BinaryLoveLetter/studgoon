@@ -207,6 +207,37 @@ describe('backend proxy secret isolation', () => {
     });
   });
 
+  it('routes legacy imge-2 through the official low-cost GPT Image 2 endpoint', async () => {
+    const originalFetch = global.fetch;
+    const originalKey = process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+    const calls = [];
+    process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = 'server-image-key';
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url, options });
+      return new Response(JSON.stringify({ taskId: 'rh_task_low_123' }), { status: 200 });
+    };
+
+    try {
+      await expect(proxyImageSubmit({
+        config: { provider: 'runninghub', imageModel: 'imge-2' },
+        prompt: 'low cost product photo draft',
+        options: { aspectRatio: '1:1' },
+      })).resolves.toMatchObject({ taskId: 'rh_task_low_123', _v2Mode: true });
+    } finally {
+      global.fetch = originalFetch;
+      if (originalKey === undefined) delete process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+      else process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY = originalKey;
+    }
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://www.runninghub.ai/openapi/v2/rhart-image-g-2/text-to-image');
+    expect(JSON.parse(calls[0].options.body)).toEqual({
+      prompt: 'low cost product photo draft',
+      aspectRatio: '1:1',
+      resolution: '1k',
+    });
+  });
+
   it('routes RunningHub GPT Image 2 low-cost image edits and v2 status queries', async () => {
     const originalFetch = global.fetch;
     const originalKey = process.env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;

@@ -308,11 +308,11 @@ API 供应商是图片/视频生成的后端服务。StudGoon 支持多种供应
 |------|----------|------|
 | 商品图主图/海报/接单展示 | `gpt_image_2` | 当前默认推荐，质感、主体稳定性和 Prompt 理解更适合商品图 |
 | 商品参考图改图 | `gpt_image_2_i2i` | 上传商品参考图后用于图生图、产品图延展和风格统一 |
-| 批量草稿/低成本试方向 | `gpt_image_2_low` | 成本优先，适合先探索构图和风格 |
+| 批量草稿/低成本试方向 | `gpt_image_2_low` / `imge-2` | 成本优先，适合先探索构图和风格；`imge-2` 为低价版兼容别名 |
 | 高品质通用文生图 | `rhart_pro_t2i` | 已做 live 小样本验证，可作为 GPT Image 2 之外的备选 |
 | 角色/风格参考一致性 | `youchuan_v6` | 更适合角色 cref/sref 和风格参考，不作为商品图默认模型 |
 
-当前项目内置的 GPT Image 2 映射使用 RunningHub 官方 v2 路径 `rhart-image-g-2-official`，并默认传入 `quality: "medium"`；低成本草稿使用 `rhart-image-g-2`，旧 `imge-2` 仅作为历史项目兼容别名。
+当前项目内置的 GPT Image 2 稳定版映射使用 RunningHub 官方 v2 路径 `rhart-image-g-2-official`，并默认传入 `quality: "medium"`；低成本草稿使用 `rhart-image-g-2`，旧 `imge-2` 兼容别名也会走同一低价版路径。
 
 **商品图视觉风格预设：**
 

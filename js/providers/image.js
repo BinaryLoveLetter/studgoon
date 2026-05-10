@@ -88,7 +88,7 @@ export const PROVIDERS = {
       { id: 'rhart_pro_edit', name: '全能图片PRO 图生图', desc: '高品质图生图/编辑', type: 'image-to-image', features: ['imageUrls', 'aspectRatio'], group: '🖼️ 全能图片系列' },
       { id: 'gpt_image_2', name: 'GPT Image 2 官方文生图', desc: '商品图主力推荐，质感和提示词理解更稳', type: 'text-to-image', features: ['aspectRatio', 'resolution', 'quality'], group: '🤖 GPT系列' },
       { id: 'gpt_image_2_i2i', name: 'GPT Image 2 官方图生图', desc: '参考图改图、产品图延展和风格统一', type: 'image-to-image', features: ['imageUrls', 'aspectRatio', 'resolution', 'quality'], group: '🤖 GPT系列' },
-      { id: 'gpt_image_2_low', name: 'GPT Image 2 低价文生图', desc: '低成本批量草稿和方案探索', type: 'text-to-image', features: ['aspectRatio', 'resolution'], group: '🤖 GPT系列' },
+      { id: 'gpt_image_2_low', name: 'GPT Image 2 低价文生图', desc: '低成本批量草稿和方案探索，兼容 imge-2 别名', type: 'text-to-image', features: ['aspectRatio', 'resolution'], group: '🤖 GPT系列' },
       { id: 'gpt_image_2_low_i2i', name: 'GPT Image 2 低价图生图', desc: '低成本参考图改图', type: 'image-to-image', features: ['imageUrls', 'aspectRatio', 'resolution'], group: '🤖 GPT系列' },
       { id: 'kontext_pro', name: 'Flux Kontext Pro', desc: '高性价比，日常生成', type: 'ai-app', webappId: '2047969219764604930', group: '⚡ Flux系列' },
       { id: 'kontext_max', name: 'Flux Kontext Max', desc: '更强表达力，高标准', type: 'ai-app', webappId: '2047969219764604930', group: '⚡ Flux系列' },

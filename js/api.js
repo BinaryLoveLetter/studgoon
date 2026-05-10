@@ -849,7 +849,7 @@ function parseRunningHubV2Submit(data) {
 }
 
 function applyRunningHubGptImage2Quality(body, modelId, options = {}) {
-  if (['imge-2', 'gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
+  if (['gpt_image_2', 'gpt_image_2_i2i'].includes(modelId)) {
     body.quality = options.quality || 'medium';
   }
   return body;
@@ -919,35 +919,33 @@ async function submitRunningHubTask(prompt, options = {}) {
   };
   const aspectRatio = options.aspectRatio || sizeToRatio[options.size] || '1:1';
 
-  if (modelInfo && modelInfo.type === 'text-to-image') {
-    const endpointMap = {
-      'imge-2': '/openapi/v2/rhart-image-g-2-official/text-to-image',
-      gpt_image_2: '/openapi/v2/rhart-image-g-2-official/text-to-image',
-      gpt_image_2_low: '/openapi/v2/rhart-image-g-2/text-to-image',
-      youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
-      rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
-      rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
-      rhart_pro_ultra: '/openapi/v2/rhart-image-n-pro-official/text-to-image-ultra',
-    };
-    const endpoint = endpointMap[modelId];
-    if (endpoint) {
-      const body = applyRunningHubGptImage2Quality({ prompt, aspectRatio, resolution: options.resolution || '1k' }, modelId, options);
-      if (options.neg) body.negativePrompt = options.neg;
-      if (modelId === 'youchuan_v6') {
-        if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
-        if (options.sref) { body.sref = options.sref; body.sw = options.sw || 100; }
-        if (options.imageUrl) { body.imageUrl = options.imageUrl; body.iw = options.iw || 1; }
-      }
-      const url = `${rhBase}${endpoint}`;
-      const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
-      if (!resp.ok) {
-        const text = await resp.text().catch(() => '');
-        if (resp.status === 401) throw new Error('RunningHub API Key 无效');
-        throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
-      }
-      const data = await resp.json();
-      return parseRunningHubV2Submit(data);
+  const textEndpointMap = {
+    'imge-2': '/openapi/v2/rhart-image-g-2/text-to-image',
+    gpt_image_2: '/openapi/v2/rhart-image-g-2-official/text-to-image',
+    gpt_image_2_low: '/openapi/v2/rhart-image-g-2/text-to-image',
+    youchuan_v6: '/openapi/v2/youchuan/text-to-image-v6',
+    rhart_v1_t2i: '/openapi/v2/rhart-image-v1-official/text-to-image',
+    rhart_pro_t2i: '/openapi/v2/rhart-image-n-pro-official/text-to-image',
+    rhart_pro_ultra: '/openapi/v2/rhart-image-n-pro-official/text-to-image-ultra',
+  };
+  const textEndpoint = textEndpointMap[modelId];
+  if (textEndpoint && (!modelInfo || modelInfo.type === 'text-to-image')) {
+    const body = applyRunningHubGptImage2Quality({ prompt, aspectRatio, resolution: options.resolution || '1k' }, modelId, options);
+    if (options.neg) body.negativePrompt = options.neg;
+    if (modelId === 'youchuan_v6') {
+      if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
+      if (options.sref) { body.sref = options.sref; body.sw = options.sw || 100; }
+      if (options.imageUrl) { body.imageUrl = options.imageUrl; body.iw = options.iw || 1; }
     }
+    const url = `${rhBase}${textEndpoint}`;
+    const resp = await rateLimitedFetch(url, { method: 'POST', headers: v2Headers, body: JSON.stringify(body) }, 120000);
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => '');
+      if (resp.status === 401) throw new Error('RunningHub API Key 无效');
+      throw new Error(`RunningHub 文生图请求失败 (${resp.status}): ${text.slice(0, 200)}`);
+    }
+    const data = await resp.json();
+    return parseRunningHubV2Submit(data);
   }
 
   if (modelInfo && modelInfo.type === 'image-to-image') {

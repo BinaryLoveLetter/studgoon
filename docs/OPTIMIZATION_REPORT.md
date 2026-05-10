@@ -1,5 +1,14 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：官方低价版 imge-2 出图路由
+
+- 按“官方低价版 imge-2”要求，把历史兼容别名 `imge-2` 从稳定版 `/openapi/v2/rhart-image-g-2-official/text-to-image` 改为低价版 `/openapi/v2/rhart-image-g-2/text-to-image`。
+- 前端直连和后端图像代理同步修正；`imge-2` 不再自动附带稳定版专用 `quality: "medium"` 参数，避免低价版请求体混用稳定版字段。
+- README 同步标注 `imge-2` 是低价版兼容别名，`gpt_image_2` 仍保留为稳定版推荐模型。
+- 使用 RunningHub 官方低价版 `imge-2` 真实出图复核：先完成 1 张烟测图，再批量生成 5 个商品样片包共 40 张，全部 `SUCCESS`，自动交付分类均为“可交付”；输出保存在被 git 忽略的 `test-results/product-portfolio-imge-2-low/20260511-portfolio-all/`，并生成 `report.json`、`report.md`、`contact-sheet.html` 和 `contact-sheet.png`。
+- 验证：`node --check` 覆盖改动 JS 文件；`npm.cmd test -- tests/backendProxySecrets.test.js` 通过 11 个测试；`npm.cmd test` 通过 6 个测试文件、96 个测试；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）；提交前真实 Key 字符串扫描无命中。
+- 未把真实 API Key 写入 `.env`、文档、代码、测试或提交内容；真实出图仅使用运行时环境变量。
+
 ## ✅ 2026-05-11：商品图接单交付闭环
 
 - 新增 5 个“接单样片包”：护肤品、香水、数码、食品饮品、首饰珠宝；每个样片包会一键套用商品案例、服务说明图模板，并生成 8 张左右覆盖主图、海报、详情页、场景图、多风格对比/线稿的展示方案。
