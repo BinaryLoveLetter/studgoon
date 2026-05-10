@@ -59,7 +59,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/proxy\/moonshot/, ''),
       },
       '/proxy/runninghub': {
-        target: 'https://rhtv.runninghub.cn',
+        target: 'https://www.runninghub.ai',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/proxy\/runninghub/, ''),
       },

@@ -57,7 +57,7 @@ export const PROVIDERS = {
     name: 'RunningHub',
     icon: '🚀',
     description: '14+顶级模型：悠船V6角色一致性 / GPT-Image / Midjourney / Seedream / Flux Kontext',
-    baseUrl: 'https://rhtv.runninghub.cn',
+    baseUrl: 'https://www.runninghub.ai',
     detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
     authType: 'apiKey',
     authLabel: 'API Key',

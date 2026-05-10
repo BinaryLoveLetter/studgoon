@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-10：RunningHub 真实出图连通验证
+
+- 使用用户临时提供的 RunningHub Key 做本地 live 冒烟验证：官方账户状态接口返回成功，`rhart-image-n-pro-official/text-to-image` 小样本任务提交成功、轮询到 `SUCCESS`，并返回 1 张图片 URL。
+- 同步 RunningHub 图像/视频供应商 baseUrl 与 Vite `/proxy/runninghub` 到官方可用域名 `https://www.runninghub.ai`，并为 v2 图像请求补充 `resolution` 参数，避免项目内置请求与官方新版接口不一致。
+- 未把真实 API Key 写入 `.env`、文档、代码或提交内容；仅保留安全的环境变量名称说明。
+- 验证：`node --check` 覆盖本轮改动文件；`npm.cmd test` 通过 6 个测试文件、87 个测试；`npm.cmd run test:e2e` 通过 3 个 Chromium E2E 用例；`npm.cmd run build` 通过（保留既有 chunk 循环与 `compose.js` 动静态混用警告）；真实 Key 字符串扫描无命中。
+
 ## ✅ 2026-05-10：商品图成品管理与接单案例库
 
 - 商品图工作台新增“成品管理”面板，汇总成品分、可下载数量、失败数、队列中数量和模板图数量，并提供“下载全部成图 / 复制全部 Prompt / 重试失败”操作。

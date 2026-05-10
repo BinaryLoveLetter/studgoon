@@ -95,7 +95,7 @@ const PROVIDERS = {
     name: 'RunningHub',
     icon: '🚀',
     description: '云端 ComfyUI 工作流平台，支持图像/视频/音频生成',
-    baseUrl: 'https://rhtv.runninghub.cn',
+    baseUrl: 'https://www.runninghub.ai',
     detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
     authType: 'apiKey',
     authLabel: 'API Key',
@@ -357,7 +357,7 @@ const VIDEO_PROVIDERS = {
     name: 'RunningHub 视频',
     icon: '🚀',
     description: 'RunningHub 云端 ComfyUI 视频工作流',
-    baseUrl: 'https://rhtv.runninghub.cn',
+    baseUrl: 'https://www.runninghub.ai',
     detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
     authType: 'apiKey',
     authLabel: 'API Key',
@@ -909,7 +909,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     };
     const endpoint = endpointMap[modelId];
     if (endpoint) {
-      const body = { prompt, aspectRatio };
+      const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
       if (options.neg) body.negativePrompt = options.neg;
       if (modelId === 'youchuan_v6') {
         if (options.cref) { body.cref = options.cref; body.cw = options.cw || 100; }
@@ -940,7 +940,7 @@ async function submitRunningHubTask(prompt, options = {}) {
         imageUrls: options.referenceImageUrl ? [options.referenceImageUrl] : (options.imageUrl ? [options.imageUrl] : []),
         prompt,
         aspectRatio,
-        resolution: '1k',
+        resolution: options.resolution || '1k',
       };
       if (options.neg) body.negativePrompt = options.neg;
       const url = `${rhBase}${endpoint}`;
@@ -955,7 +955,7 @@ async function submitRunningHubTask(prompt, options = {}) {
     }
   }
 
-  const body = { prompt, aspectRatio };
+  const body = { prompt, aspectRatio, resolution: options.resolution || '1k' };
   if (options.neg) body.negativePrompt = options.neg;
   if (options.cref) {
     body.cref = options.cref;
