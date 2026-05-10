@@ -5,6 +5,7 @@ import { getApiConfig, saveApiConfig, submitAndPoll, downloadImage, getProviderI
 import { saveData } from '../data.js';
 import { getLlmStatus, saveLlmConfig, getLlmProviderInfo } from '../llm.js';
 import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend } from '../compose.js';
+import { clearBackendAuthToken, getBackendConfig, saveBackendConfig } from '../backendClient.js';
 import { closeAndToast, val, el, readFileAsDataURL } from './handlersCommon.js';
 import { runAutoGeneration } from './handlersWorkflow.js';
 
@@ -62,6 +63,7 @@ export function handleNewProjectModal() {
 export function handleSettingsModal(state) {
   const settingsTab = state.settingsTab || 'comfyui';
   const savedParts = [];
+  const backendProxy = !!getBackendConfig().backendUrl;
 
   if (settingsTab === 'comfyui') {
     const apiMode = el('modalApiMode')?.value || 'mock';
@@ -73,7 +75,7 @@ export function handleSettingsModal(state) {
     const customApiUrl = val('modalApiUrl');
 
     if (apiMode === 'live') {
-      if (needsApiKey && !apiKey) { showToast('Live 模式需要配置 API Key', false); return; }
+      if (needsApiKey && !apiKey && !backendProxy) { showToast('Live 模式需要配置 API Key 或后端代理', false); return; }
       if (!isRunningHub && !customApiUrl && provider !== 'comfyui_local') { showToast('自定义供应商需要输入 API URL', false); return; }
     }
 
@@ -99,7 +101,9 @@ export function handleSettingsModal(state) {
       apiUrl = pInfo?.baseUrl || '';
     }
     saveLlmConfig({ provider, apiUrl, apiKey, model, corsProxy });
-    if (!apiKey) {
+    if (!apiKey && backendProxy) {
+      savedParts.push(`LLM: ${pInfo?.name || provider}（后端代理）`);
+    } else if (!apiKey) {
       savedParts.push(`LLM: ${pInfo?.name || provider}（未配置 Key）`);
     } else {
       savedParts.push(`LLM: ${pInfo?.name || provider}`);
@@ -131,8 +135,8 @@ export function handleSettingsModal(state) {
     const model = el('modalImageModel')?.value || '';
     const customApiUrl = el('modalImageApiUrl')?.value?.trim() || '';
 
-    if (providerInfo?.authType !== 'none' && !apiKey && !isRunningHub) {
-      showToast('请填写 API Key', false);
+    if (providerInfo?.authType !== 'none' && !apiKey && !backendProxy && !isRunningHub) {
+      showToast('请填写 API Key 或配置后端代理', false);
       return;
     }
 
@@ -141,7 +145,7 @@ export function handleSettingsModal(state) {
       runninghubApiKey: isRunningHub ? apiKey : '',
       customApiUrl: isRunningHub ? '' : (customApiUrl || providerInfo?.baseUrl || ''),
       customApiKey: isRunningHub ? '' : apiKey,
-      apiMode: apiKey || isRunningHub ? 'live' : 'mock',
+      apiMode: apiKey || isRunningHub || backendProxy ? 'live' : 'mock',
       imageModel: model || providerInfo?.defaultModel || '',
     });
 
@@ -152,6 +156,13 @@ export function handleSettingsModal(state) {
         savedParts.push(`· ${selModel.name}`);
       }
     }
+  } else if (settingsTab === 'backend') {
+    const backendUrl = val('modalBackendUrl').replace(/\/+$/, '');
+    const shouldLogout = document.getElementById('modalBackendLogout')?.checked || false;
+    saveBackendConfig({ backendUrl });
+    if (shouldLogout) clearBackendAuthToken();
+    const backendConfig = getBackendConfig();
+    savedParts.push(`后端: ${backendConfig.backendUrl || '未配置'}${backendConfig.hasAuthToken ? ' · 已登录' : ''}`);
   }
 
   closeAndToast(`配置已保存（${savedParts.join('、')}）`);

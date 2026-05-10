@@ -3,6 +3,7 @@ import { escapeHtml, showToast } from '../utils.js';
 import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';
 import { getComposeState } from '../compose.js';
+import { getBackendConfig, loginBackend, registerBackend, testBackendHealth } from '../backendClient.js';
 import { $, modalShell, inputField, gridRow, renderAll } from './renderCommon.js';
 
 let modalAbortCtrl = null;
@@ -375,10 +376,12 @@ export function renderModal() {
       `<option value="${escapeHtml(p.id)}" ${p.id === ttsConfig.provider ? 'selected' : ''}>${p.icon} ${escapeHtml(p.name)}</option>`
     ).join('');
     const currentTtsProvider = ttsProviders.find(p => p.id === ttsConfig.provider);
+    const backendConfig = getBackendConfig();
 
     const settingsTab = state.settingsTab || 'comfyui';
 
     const tabBtns = [
+      { id: 'backend', icon: '🔐', label: '后端连接' },
       { id: 'comfyui', icon: '🖥️', label: 'ComfyUI/SD' },
       { id: 'llm', icon: '🧠', label: 'LLM 大模型' },
       { id: 'image', icon: '🖼️', label: '生图 API' },
@@ -390,7 +393,34 @@ export function renderModal() {
 
     let tabContent = '';
 
-    if (settingsTab === 'comfyui') {
+    if (settingsTab === 'backend') {
+      tabContent = `
+        <div class="p-3 rounded-xl ${backendConfig.backendUrl ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
+          <div class="flex items-center gap-2">
+            <div class="w-2.5 h-2.5 rounded-full ${backendConfig.backendUrl ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
+            <div class="flex-1">
+              <div class="text-xs ${backendConfig.backendUrl ? 'text-emerald-400' : 'text-amber-400'} font-medium">${backendConfig.backendUrl ? '后端地址已配置' : '未配置后端地址'}</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">${backendConfig.hasAuthToken ? '已保存登录凭证，代理接口可使用' : '未登录，受保护的后端代理会返回 401'}</div>
+            </div>
+          </div>
+        </div>
+        ${inputField('modalBackendUrl', '后端地址', { value: backendConfig.backendUrl || '', placeholder: 'http://127.0.0.1:8787' })}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${inputField('modalBackendEmail', '登录邮箱', { type: 'email', placeholder: 'you@example.com' })}
+          ${inputField('modalBackendPassword', '密码', { type: 'password', placeholder: '至少 6 位' })}
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnBackendHealth" type="button" class="px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-xs text-gray-300 transition">健康检查</button>
+          <button id="btnBackendRegister" type="button" class="px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-xs text-gray-300 transition">注册</button>
+          <button id="btnBackendLogin" type="button" class="px-3 py-2 rounded-lg bg-accent hover:bg-accent-hover text-xs text-white transition">登录</button>
+        </div>
+        <div id="backendTestResult" class="hidden"></div>
+        <label class="flex items-center gap-2 text-xs text-gray-400 mt-2">
+          <input id="modalBackendLogout" type="checkbox" class="accent-accent" />
+          保存时清除当前登录凭证
+        </label>
+        <p class="text-[11px] text-gray-500">后端代理会从服务端环境变量读取供应商密钥；浏览器只保存后端地址和登录凭证。</p>`;
+    } else if (settingsTab === 'comfyui') {
       tabContent = `
         <div class="flex items-center gap-3 p-3 rounded-xl ${apiStatus.isReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
           <div class="w-3 h-3 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
@@ -432,7 +462,7 @@ export function renderModal() {
           <span class="text-xs ${llmStatus.isReady ? 'text-emerald-400' : 'text-amber-400'}">${llmStatus.isReady ? `${llmStatus.providerIcon} ${llmStatus.providerName} 就绪 · ${llmStatus.model}` : '需要配置 LLM API'}</span>
         </div>
         ${inputField('modalLlmProvider', '供应商', { type: 'select', value: llmProviderOpts })}
-        ${inputField('modalLlmApiKey', 'API Key *', { type: 'password', value: llmStatus.apiKey || '', placeholder: '输入 API Key' })}
+        ${inputField('modalLlmApiKey', llmStatus.backendProxy ? 'API Key（可选）' : 'API Key *', { type: 'password', value: llmStatus.apiKey || '', placeholder: llmStatus.backendProxy ? '后端代理已配置，可留空' : '输入 API Key' })}
         ${inputField('modalLlmModel', '模型', { type: 'select', value: llmModelOpts || `<option value="">-- 选择模型 --</option>` })}
         <button id="btnTestLlm" class="w-full px-4 py-2.5 rounded-xl bg-bg-700 hover:bg-bg-600 text-gray-300 text-sm font-medium transition border border-line flex items-center justify-center gap-2">🔌 测试连接</button>
         <div id="llmTestResult" class="hidden"></div>
@@ -509,7 +539,7 @@ export function renderModal() {
         </div>
 
         <div class="space-y-3">
-          ${currentProviderInfo?.authType !== 'none' ? inputField('modalImageApiKey', currentProviderInfo?.authLabel || 'API Key', { type: 'password', value: currentApiProvider === 'runninghub' ? (apiConfig.runninghubApiKey || '') : (apiConfig.customApiKey || ''), placeholder: currentProviderInfo?.authPlaceholder || '输入 API Key' }) : ''}
+          ${currentProviderInfo?.authType !== 'none' ? inputField('modalImageApiKey', apiStatus.backendProxy ? `${currentProviderInfo?.authLabel || 'API Key'}（可选）` : (currentProviderInfo?.authLabel || 'API Key'), { type: 'password', value: currentApiProvider === 'runninghub' ? (apiConfig.runninghubApiKey || '') : (apiConfig.customApiKey || ''), placeholder: apiStatus.backendProxy ? '后端代理已配置，可留空' : (currentProviderInfo?.authPlaceholder || '输入 API Key') }) : ''}
           ${modelOpts ? inputField('modalImageModel', '生图模型', { type: 'select', value: `<option value="">默认模型</option>${modelOpts}` }) : ''}
           <div id="rhModelInfo" class="${currentApiProvider === 'runninghub' && currentModels.length > 0 ? '' : 'hidden'} p-2 rounded-lg bg-bg-800/50 border border-line/20">
             <div class="text-[11px] text-gray-400" id="rhModelDesc">${(() => {
@@ -536,7 +566,7 @@ export function renderModal() {
           <span class="text-xs ${videoStatus.configured ? 'text-emerald-400' : 'text-amber-400'}">${videoStatus.configured ? `${videoStatus.providerIcon} ${videoStatus.providerName} 就绪` : '未配置视频 API'}</span>
         </div>
         ${inputField('modalVideoProvider', '供应商', { type: 'select', value: videoProviderOpts })}
-        ${inputField('modalVideoApiKey', 'API Key', { type: 'password', value: videoConfig.apiKey || '', placeholder: currentVideoProvider?.authPlaceholder || '输入 API Key' })}
+        ${inputField('modalVideoApiKey', videoStatus.backendProxy ? 'API Key（可选）' : 'API Key', { type: 'password', value: videoConfig.apiKey || '', placeholder: videoStatus.backendProxy ? '后端代理已配置，可留空' : (currentVideoProvider?.authPlaceholder || '输入 API Key') })}
         ${videoModelOpts ? inputField('modalVideoModel', '模型', { type: 'select', value: videoModelOpts }) : inputField('modalVideoModel', '模型', { value: videoConfig.model || '', placeholder: currentVideoProvider?.defaultModel || '输入模型名称' })}
         <details class="group"><summary class="text-[11px] text-gray-500 hover:text-gray-300 cursor-pointer select-none flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform group-open:rotate-90"><polyline points="9 6 15 12 9 18"/></svg>高级选项</summary>
         <div class="mt-2 space-y-3">
@@ -552,7 +582,7 @@ export function renderModal() {
         </div>
         ${inputField('modalTtsProvider', '供应商', { type: 'select', value: ttsProviderOpts })}
         <div id="ttsApiKeyFields" class="space-y-3">
-          ${currentTtsProvider?.authType !== 'none' ? inputField('modalTtsApiKey', 'API Key', { type: 'password', value: ttsConfig.apiKey || '', placeholder: currentTtsProvider?.authPlaceholder || '输入 API Key' }) : '<p class="text-xs text-gray-500">此供应商无需 API Key</p>'}
+          ${currentTtsProvider?.authType !== 'none' ? inputField('modalTtsApiKey', ttsStatus.backendProxy ? 'API Key（可选）' : 'API Key', { type: 'password', value: ttsConfig.apiKey || '', placeholder: ttsStatus.backendProxy ? '后端代理已配置，可留空' : (currentTtsProvider?.authPlaceholder || '输入 API Key') }) : '<p class="text-xs text-gray-500">此供应商无需 API Key</p>'}
         </div>
         ${inputField('modalTtsVoice', '音色', { value: ttsConfig.voice || currentTtsProvider?.defaultVoice || '', placeholder: '留空使用默认音色' })}
         <details class="group"><summary class="text-[11px] text-gray-500 hover:text-gray-300 cursor-pointer select-none flex items-center gap-1"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform group-open:rotate-90"><polyline points="9 6 15 12 9 18"/></svg>高级选项</summary>
@@ -581,6 +611,62 @@ export function renderModal() {
           renderModal();
         }, { signal });
       });
+
+      if (settingsTab === 'backend') {
+        const backendUrlInput = document.getElementById('modalBackendUrl');
+        const backendEmailInput = document.getElementById('modalBackendEmail');
+        const backendPasswordInput = document.getElementById('modalBackendPassword');
+        const backendResult = document.getElementById('backendTestResult');
+
+        function showBackendResult(message, ok = true) {
+          if (!backendResult) return;
+          backendResult.innerHTML = `<div class="p-2 rounded-lg ${ok ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-400'} border"><span class="text-xs">${escapeHtml(message)}</span></div>`;
+          backendResult.classList.remove('hidden');
+        }
+
+        async function runBackendAction(button, action) {
+          const originalText = button.textContent;
+          button.disabled = true;
+          button.textContent = '处理中...';
+          try {
+            await action();
+          } catch (err) {
+            showBackendResult(err.message || '后端请求失败', false);
+          } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        }
+
+        document.getElementById('btnBackendHealth')?.addEventListener('click', (event) => {
+          runBackendAction(event.currentTarget, async () => {
+            const result = await testBackendHealth(backendUrlInput?.value || '');
+            showBackendResult(result?.ok ? '后端健康检查通过' : '后端已响应');
+          });
+        }, { signal });
+
+        document.getElementById('btnBackendRegister')?.addEventListener('click', (event) => {
+          runBackendAction(event.currentTarget, async () => {
+            await registerBackend({
+              backendUrl: backendUrlInput?.value || '',
+              email: backendEmailInput?.value?.trim() || '',
+              password: backendPasswordInput?.value || '',
+            });
+            showBackendResult('注册成功，请继续点击登录');
+          });
+        }, { signal });
+
+        document.getElementById('btnBackendLogin')?.addEventListener('click', (event) => {
+          runBackendAction(event.currentTarget, async () => {
+            const result = await loginBackend({
+              backendUrl: backendUrlInput?.value || '',
+              email: backendEmailInput?.value?.trim() || '',
+              password: backendPasswordInput?.value || '',
+            });
+            showBackendResult(`登录成功：${result.user?.email || '已保存凭证'}`);
+          });
+        }, { signal });
+      }
 
       if (settingsTab === 'comfyui') {
         const providerSelect = document.getElementById('modalApiProvider');

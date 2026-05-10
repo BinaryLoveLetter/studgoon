@@ -5,7 +5,15 @@ import {
   resolveProxySecret,
   resolveProxyValue,
 } from '../backend/services/proxySecrets.js';
-import { getBackendAuthHeaders, pickProxyConfig } from '../js/backendClient.js';
+import {
+  getBackendAuthHeaders,
+  getBackendConfig,
+  loginBackend,
+  pickProxyConfig,
+  registerBackend,
+  saveBackendConfig,
+  testBackendHealth,
+} from '../js/backendClient.js';
 import { getLlmStatus } from '../js/llm.js';
 
 describe('backend proxy secret isolation', () => {
@@ -104,5 +112,62 @@ describe('backend proxy secret isolation', () => {
     expect(status.backendProxy).toBe(true);
     expect(status.hasApiKey).toBe(true);
     expect(status.isReady).toBe(true);
+  });
+
+  it('saves backend URL without storing provider secrets', () => {
+    saveBackendConfig({
+      backendUrl: 'http://127.0.0.1:8787/',
+      apiKey: 'do-not-store',
+    });
+
+    expect(getBackendConfig()).toEqual({
+      backendUrl: 'http://127.0.0.1:8787',
+      hasAuthToken: false,
+    });
+    expect(localStorage.getItem('studgoon_backend_config')).not.toContain('do-not-store');
+  });
+
+  it('supports health, register, and login calls against the backend API', async () => {
+    const calls = [];
+    const originalFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.endsWith('/api/health')) {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (url.endsWith('/api/auth/register')) {
+        return new Response(JSON.stringify({ id: 'u_1', email: 'user@example.com' }), { status: 200 });
+      }
+      if (url.endsWith('/api/auth/login')) {
+        return new Response(JSON.stringify({
+          token: 'session-token',
+          user: { id: 'u_1', email: 'user@example.com' },
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+    };
+
+    try {
+      await expect(testBackendHealth('http://127.0.0.1:8787')).resolves.toEqual({ ok: true });
+      await expect(registerBackend({
+        backendUrl: 'http://127.0.0.1:8787',
+        email: 'user@example.com',
+        password: 'password123',
+      })).resolves.toMatchObject({ email: 'user@example.com' });
+      await expect(loginBackend({
+        backendUrl: 'http://127.0.0.1:8787',
+        email: 'user@example.com',
+        password: 'password123',
+      })).resolves.toMatchObject({ token: 'session-token' });
+    } finally {
+      global.fetch = originalFetch;
+    }
+
+    expect(calls.map(call => call.url)).toEqual([
+      'http://127.0.0.1:8787/api/health',
+      'http://127.0.0.1:8787/api/auth/register',
+      'http://127.0.0.1:8787/api/auth/login',
+    ]);
+    expect(localStorage.getItem('studgoon_auth_token')).toBe('session-token');
   });
 });

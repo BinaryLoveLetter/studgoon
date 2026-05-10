@@ -24,6 +24,37 @@ export function getBackendBaseUrl(envUrl = import.meta.env?.VITE_BACKEND_URL || 
   return local.backendUrl || envUrl || '';
 }
 
+export function getBackendConfig(envUrl = import.meta.env?.VITE_BACKEND_URL || '') {
+  return {
+    backendUrl: getBackendBaseUrl(envUrl),
+    hasAuthToken: !!localStorage.getItem(AUTH_TOKEN_KEY),
+  };
+}
+
+export function saveBackendConfig(config = {}) {
+  const current = readBackendConfig();
+  const next = {
+    ...current,
+    backendUrl: String(config.backendUrl || '').trim().replace(/\/+$/, ''),
+  };
+  localStorage.setItem(BACKEND_CONFIG_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function getBackendAuthToken() {
+  return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+}
+
+export function saveBackendAuthToken(token) {
+  if (token) {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+  }
+}
+
+export function clearBackendAuthToken() {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
 export function hasBackendProxy(envUrl = import.meta.env?.VITE_BACKEND_URL || '') {
   return !!getBackendBaseUrl(envUrl);
 }
@@ -49,4 +80,66 @@ export function pickProxyConfig(config = {}, allowedFields = []) {
     }
   }
   return picked;
+}
+
+function normalizeBackendUrl(backendUrl = getBackendBaseUrl()) {
+  const url = String(backendUrl || '').trim().replace(/\/+$/, '');
+  if (!url) throw new Error('请先配置后端地址');
+  return url;
+}
+
+async function requestBackendJson(path, {
+  backendUrl,
+  method = 'GET',
+  body,
+  auth = true,
+} = {}) {
+  const base = normalizeBackendUrl(backendUrl);
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(auth ? getBackendAuthHeaders() : {}),
+  };
+  const resp = await fetch(`${base}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await resp.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text };
+  }
+  if (!resp.ok) {
+    throw new Error(data.error || `后端请求失败 (${resp.status})`);
+  }
+  return data;
+}
+
+export async function testBackendHealth(backendUrl = getBackendBaseUrl()) {
+  return requestBackendJson('/api/health', { backendUrl, auth: false });
+}
+
+export async function registerBackend({ backendUrl, email, password }) {
+  const data = await requestBackendJson('/api/auth/register', {
+    backendUrl,
+    method: 'POST',
+    auth: false,
+    body: { email, password },
+  });
+  saveBackendConfig({ backendUrl });
+  return data;
+}
+
+export async function loginBackend({ backendUrl, email, password }) {
+  const data = await requestBackendJson('/api/auth/login', {
+    backendUrl,
+    method: 'POST',
+    auth: false,
+    body: { email, password },
+  });
+  saveBackendConfig({ backendUrl });
+  saveBackendAuthToken(data.token);
+  return data;
 }
