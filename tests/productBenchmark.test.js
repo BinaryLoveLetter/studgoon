@@ -14,9 +14,9 @@ describe('ProductBenchmark', () => {
     expect(summary).toMatchObject({
       model: 'imge-2',
       total: 10,
-      success: 9,
+      success: 10,
       promptReady: 10,
-      successRate: 90,
+      successRate: 100,
       promptReadyRate: 100,
     });
     expect(JSON.stringify(summary)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
@@ -34,8 +34,8 @@ describe('ProductBenchmark', () => {
       total: 1,
     });
     expect(getProductPromptTemplateBenchmark('benefit_scene_detail')).toMatchObject({
-      status: 'rerun_required',
-      success: 0,
+      status: 'stable',
+      success: 1,
       total: 1,
     });
     expect(getProductPromptTemplateBenchmark('douyin_hook_cover')).toMatchObject({

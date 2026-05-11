@@ -12,6 +12,7 @@ backend/data/db.json
 test-results/
 playwright-report/
 .playwright/
+local-artifacts/
 
 .DS_Store
 Thumbs.db

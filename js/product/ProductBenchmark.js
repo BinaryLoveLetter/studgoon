@@ -1,4 +1,4 @@
-export const PRODUCT_IMAGE_BENCHMARK_VERSION = 'imge-2-product-benchmark-20260510';
+export const PRODUCT_IMAGE_BENCHMARK_VERSION = 'imge-2-product-benchmark-20260511-live10';
 
 export const PRODUCT_IMAGE_BENCHMARK_CASES = [
   {
@@ -105,11 +105,11 @@ export const PRODUCT_IMAGE_BENCHMARK_CASES = [
     templateId: 'benefit_scene_detail',
     categoryTemplateId: 'general',
     visualStylePresetId: 'flat_vector_illustration',
-    status: 'TIMEOUT',
-    review: 'rerun_required',
+    status: 'SUCCESS',
+    review: 'deliverable_candidate',
     promptQualityScore: 100,
-    outputFile: '',
-    notes: ['Previous service explanation case timed out; the benchmark runner now uses a simpler flat-vector benefit-scene prompt for rerun.'],
+    outputFile: 'flat_vector_service.png',
+    notes: ['Flat-vector service scene returned a clean four-tile product-service visual with no readable text.'],
   },
 ];
 
@@ -120,8 +120,8 @@ export function getProductImageBenchmarkSummary() {
   return {
     version: PRODUCT_IMAGE_BENCHMARK_VERSION,
     model: 'imge-2',
-    generatedAt: '2026-05-10T20:53:13.495Z',
-    reportDir: 'test-results/product-benchmark-imge-2/20260510-204209',
+    generatedAt: '2026-05-11T13:42:41.050Z',
+    reportDir: 'local-artifacts/product-benchmark-imge-2-next/20260511-live10',
     total,
     success,
     promptReady,

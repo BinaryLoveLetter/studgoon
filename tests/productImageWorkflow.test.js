@@ -272,26 +272,26 @@ describe('ProductImageWorkflow', () => {
     const showcase = ensureProductShowcase(project);
     const stableShot = createProductShotFromPromptTemplate(showcase, 'amazon_compliance_main');
     const reviewShot = createProductShotFromPromptTemplate(showcase, 'food_texture_closeup');
-    const rerunShot = createProductShotFromPromptTemplate(showcase, 'benefit_scene_detail', {
+    const serviceShot = createProductShotFromPromptTemplate(showcase, 'benefit_scene_detail', {
       visualStylePresetId: 'flat_vector_illustration',
     });
-    showcase.shots = [stableShot, reviewShot, rerunShot];
+    showcase.shots = [stableShot, reviewShot, serviceShot];
 
     const summary = getProductImageBenchmarkSummary();
     const stableBenchmark = getProductPromptTemplateBenchmark('amazon_compliance_main');
     const reviewBenchmark = getProductPromptTemplateBenchmark('food_texture_closeup');
-    const rerunBenchmark = getProductShotBenchmarkProfile(rerunShot);
+    const serviceBenchmark = getProductShotBenchmarkProfile(serviceShot);
     const tasks = createProductImageTasks(project);
     const manifest = buildProductDeliveryManifest(project);
 
-    expect(summary.successRate).toBe(90);
+    expect(summary.successRate).toBe(100);
     expect(stableBenchmark.status).toBe('stable');
     expect(reviewBenchmark.status).toBe('review_required');
-    expect(rerunBenchmark.status).toBe('rerun_required');
+    expect(serviceBenchmark.status).toBe('stable');
     expect(tasks[0].meta.imageBenchmarkVersion).toBe(summary.version);
     expect(tasks[0].meta.imageBenchmark.status).toBe('stable');
-    expect(tasks[2].meta.imageBenchmark.status).toBe('rerun_required');
-    expect(manifest.benchmark.success).toBe(9);
+    expect(tasks[2].meta.imageBenchmark.status).toBe('stable');
+    expect(manifest.benchmark.success).toBe(10);
     expect(manifest.shots[1].benchmark.status).toBe('review_required');
     expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
