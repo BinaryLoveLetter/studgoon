@@ -104,6 +104,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.getByText('商品图接单').click();
 
   await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
+  await expect(page.locator('[data-product-flow-guide="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'active');
+  await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
   await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
   await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
@@ -136,6 +139,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
   await expect(page.locator('#productImageModelSelect')).toContainText('GPT Image 2');
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
+  await page.mouse.move(24, 520);
+  await page.locator('#btnProductFlowNext').click();
+  await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'done');
+  await expect(page.locator('#btnProductFlowNext')).not.toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await page.locator('#productImageModelSelect').selectOption('rhart_pro_t2i');
   await expect(page.locator('#productImageModelSelect')).toHaveValue('rhart_pro_t2i');
   await page.locator('#productSamplePackSelect').selectOption('electronics_marketplace_demo');

@@ -275,6 +275,171 @@ function qualityBadgeClass(level) {
   }[level] || 'bg-bg-700 text-gray-400 border-line';
 }
 
+function toDisplayText(value) {
+  return String(value ?? '').trim();
+}
+
+function workflowStepClass(status) {
+  return {
+    done: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
+    active: 'border-accent/45 bg-accent/10 text-accent',
+    blocked: 'border-amber-500/35 bg-amber-500/10 text-amber-200',
+    pending: 'border-line bg-bg-800/45 text-gray-400',
+  }[status] || 'border-line bg-bg-800/45 text-gray-400';
+}
+
+function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport) {
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const metrics = outputReport.metrics || {};
+  const briefReady = !!(toDisplayText(showcase.productName) && toDisplayText(showcase.category) && toDisplayText(showcase.sellingPoints));
+  const modelReady = !!toDisplayText(showcase.imageModelCustom || showcase.imageModel);
+  const templateReady = !!toDisplayText(showcase.promptTemplateId) && !!toDisplayText(showcase.visualStylePresetId);
+  const planReady = shots.length > 0;
+  const promptReady = planReady && promptQualityReport.total > 0 && promptQualityReport.ready;
+  const pendingCount = metrics.pending || 0;
+  const completedCount = metrics.completed || 0;
+  const failedCount = metrics.failed || 0;
+  const allGenerated = planReady && completedCount >= shots.length && pendingCount === 0 && failedCount === 0;
+  const rerunCount = clientPack.rerunPlan?.items?.length || 0;
+  const deliveryReady = !!clientPack.ready;
+  const selectedCount = clientPack.portfolio?.selectedShots?.length || 0;
+
+  const steps = [
+    {
+      id: 'brief',
+      label: '样片与 Brief',
+      done: briefReady,
+      active: !briefReady,
+      note: briefReady ? showcase.productName : '等待商品信息',
+    },
+    {
+      id: 'model',
+      label: '模型与模板',
+      done: briefReady && modelReady && templateReady,
+      active: briefReady && !(modelReady && templateReady),
+      note: modelReady ? (showcase.imageModelCustom || showcase.imageModel) : '未选模型',
+    },
+    {
+      id: 'plan',
+      label: '展示方案',
+      done: planReady,
+      active: briefReady && modelReady && !planReady,
+      note: planReady ? `${shots.length} 张方案` : '未生成方案',
+    },
+    {
+      id: 'prompt',
+      label: 'Prompt 质检',
+      done: promptReady,
+      active: planReady && !promptReady,
+      note: planReady ? `${promptQualityReport.readyCount}/${promptQualityReport.total} 通过` : '等待方案',
+    },
+    {
+      id: 'generate',
+      label: '批量出图',
+      done: allGenerated,
+      active: promptReady && !allGenerated,
+      note: planReady ? `${completedCount}/${shots.length} 已成图` : '等待方案',
+    },
+    {
+      id: 'delivery',
+      label: '交付包',
+      done: deliveryReady,
+      active: allGenerated && !deliveryReady,
+      note: selectedCount ? `${selectedCount} 张精选` : '等待成图',
+    },
+  ].map(step => ({
+    ...step,
+    status: step.done ? 'done' : step.active ? 'active' : 'pending',
+  }));
+
+  let next = {
+    action: 'download-client-pack',
+    label: '导出客户作品集',
+    title: deliveryReady ? '交付包已可导出' : '整理交付包',
+    detail: deliveryReady ? '作品集、报价说明和交付清单已具备导出条件。' : '成图已就绪后，可以先导出作品集给客户预览。',
+    disabled: false,
+  };
+  if (!briefReady) {
+    next = {
+      action: 'apply-sample-pack',
+      label: '一键生成样片包',
+      title: '先确定商品样板',
+      detail: '套用样片包会自动填充商品信息、服务说明和展示方案。',
+      disabled: false,
+    };
+  } else if (!planReady) {
+    next = {
+      action: 'build-plan',
+      label: '生成六图方案',
+      title: '生成展示方案',
+      detail: '当前 Brief 已可用，下一步生成主图、海报、场景、细节等展示图方案。',
+      disabled: false,
+    };
+  } else if (!promptReady) {
+    next = {
+      action: 'optimize-prompts',
+      label: '优化 Prompt',
+      title: '先过 Prompt 质检',
+      detail: '补齐主体完整、文字安全、光影材质和平台适配信息后再批量出图。',
+      disabled: false,
+    };
+  } else if (pendingCount > 0) {
+    next = {
+      action: 'wait-queue',
+      label: '等待队列完成',
+      title: '出图队列运行中',
+      detail: `还有 ${pendingCount} 张图在队列中，完成后再做质检和交付。`,
+      disabled: true,
+    };
+  } else if (!allGenerated) {
+    next = {
+      action: completedCount ? 'generate-missing' : 'generate-all',
+      label: completedCount ? '生成缺图' : '批量生成',
+      title: '进入批量出图',
+      detail: completedCount ? '补齐未成图方案，保持整套作品集完整。' : '使用当前模型把全部展示方案加入生成队列。',
+      disabled: false,
+    };
+  } else if (rerunCount > 0) {
+    next = {
+      action: 'queue-reruns',
+      label: '重跑风险图',
+      title: '先处理风险图',
+      detail: `质检发现 ${rerunCount} 张需要重跑或复核，建议先清理后再交付。`,
+      disabled: false,
+    };
+  }
+
+  return { steps, next };
+}
+
+function renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport) {
+  const guide = buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport);
+  return `
+    <div data-product-flow-guide="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div class="text-xs font-semibold text-accent">接单流程</div>
+          <h2 class="mt-1 text-lg font-bold text-gray-100">${escapeHtml(guide.next.title)}</h2>
+          <p class="mt-1 text-xs leading-relaxed text-gray-500">${escapeHtml(guide.next.detail)}</p>
+        </div>
+        <button id="btnProductFlowNext" data-product-flow-next="${escapeHtml(guide.next.action)}" class="shrink-0 rounded-lg border border-accent/35 bg-accent/15 px-4 py-2 text-sm font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:border-line disabled:bg-bg-800 disabled:text-gray-500" ${guide.next.disabled ? 'disabled' : ''}>${escapeHtml(guide.next.label)}</button>
+      </div>
+      <div class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">
+        ${guide.steps.map((step, index) => `
+          <div data-product-flow-step="${escapeHtml(step.id)}" data-product-flow-status="${escapeHtml(step.status)}" class="min-h-[92px] rounded-lg border px-3 py-3 ${workflowStepClass(step.status)}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wide">${String(index + 1).padStart(2, '0')}</span>
+              <span class="rounded-full border border-current/25 px-2 py-0.5 text-[10px]">${step.status === 'done' ? '完成' : step.status === 'active' ? '当前' : '待处理'}</span>
+            </div>
+            <div class="mt-2 text-xs font-semibold">${escapeHtml(step.label)}</div>
+            <div class="mt-1 line-clamp-2 text-[11px] leading-relaxed opacity-75">${escapeHtml(step.note)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderShowcaseExamplePanel(showcase) {
   const selected = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
   const selectedPack = getProductSamplePack(showcase.samplePackId || PRODUCT_SAMPLE_PACKS[0].id);
@@ -723,6 +888,8 @@ export function renderProductImageView() {
           <button id="btnProductGenerateAll" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition">批量生成</button>
         </div>
       </div>
+
+      ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">

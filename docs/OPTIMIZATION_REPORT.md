@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图工作台接单流程引导
+- 商品图工作台顶部新增“接单流程”引导条，把当前项目状态压缩成 `样片与 Brief -> 模型与模板 -> 展示方案 -> Prompt 质检 -> 批量出图 -> 交付包` 六步，用户进入页面后能直接看到自己卡在哪一步。
+- 新增统一“下一步”按钮，会根据状态自动分发到已有动作：一键生成样片包、生成展示方案、优化 Prompt、批量生成/生成缺图、重跑风险图或导出客户作品集，避免用户在三栏工作台里来回找按钮。
+- 流程引导使用 `data-product-flow-guide`、`data-product-flow-step` 和 `data-product-flow-next` 作为稳定契约，E2E 新增首步状态和下一步按钮跳转断言。
+- 验证：`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test` 和 `npm.cmd run build` 已通过。安全说明：本轮未写入、输出或提交任何 API Key。
+- 当前商品图阶段进度：阶段 1/5 “商品图工作台流程体检”完成；剩余阶段为商品图模板分层、出图结果质检增强、交付包优化、端到端验收。
+
 ## ✅ 2026-05-11：任务队列工厂化与事件机制修复
 
 - `TaskQueue` 任务创建统一接入 `js/utils/taskFactory.js`，移除队列内部重复任务结构定义；商品图任务所需的 `productShotId`、`source`、`referenceImages`、`meta`、LoRA、种子锁等字段由统一工厂保真生成，降低后续短剧/漫剧/商品图多入口批量任务字段漂移风险。

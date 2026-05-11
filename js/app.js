@@ -633,6 +633,29 @@ function handleProductDownloadClientPack() {
   showToast('客户作品集已导出');
 }
 
+function handleProductFlowNext(e, target) {
+  const action = target.dataset.productFlowNext || '';
+  const handlers = {
+    'apply-sample-pack': handleProductApplySamplePack,
+    'build-plan': handleProductBuildPlan,
+    'optimize-prompts': handleProductOptimizePrompts,
+    'generate-missing': handleProductGenerateMissing,
+    'generate-all': handleProductGenerateAll,
+    'queue-reruns': handleProductQueueQualityReruns,
+    'download-client-pack': handleProductDownloadClientPack,
+  };
+  if (action === 'wait-queue') {
+    showToast('出图队列正在运行，完成后再继续质检和交付');
+    return;
+  }
+  const handler = handlers[action];
+  if (!handler) {
+    showToast('当前流程步骤暂不可执行', false);
+    return;
+  }
+  handler(e, target);
+}
+
 function handleProductCopyClientOffer() {
   const project = getCurrentProject();
   if (!project) return;
@@ -1029,6 +1052,7 @@ const CLICK_HANDLERS = {
   '#btnProductDemoBrief': handleProductDemoBrief,
   '#btnProductApplyExample': handleProductApplyExample,
   '#btnProductApplySamplePack': handleProductApplySamplePack,
+  '#btnProductFlowNext': handleProductFlowNext,
   '.product-use-sample-pack': handleProductUseSamplePack,
   '.product-copy-sample-pack-prompt': handleProductCopySamplePackPrompt,
   '#btnProductBuildPlan': handleProductBuildPlan,
