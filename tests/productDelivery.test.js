@@ -6,7 +6,9 @@ import {
   buildProductDeliveryManifest,
   buildProductPortfolioSelection,
   buildProductServiceOffer,
+  buildProductStorefrontPage,
   renderProductClientDeliveryMarkdown,
+  renderProductStorefrontMarkdown,
 } from '../js/product/ProductDelivery.js';
 import {
   applyProductSamplePack,
@@ -74,8 +76,10 @@ describe('ProductDelivery', () => {
     const brief = buildProductDeliveryBrief(showcase, portfolio);
     const offer = buildProductServiceOffer(showcase, portfolio);
     const quote = buildProductClientQuoteSheet(showcase, portfolio, brief, offer);
+    const storefront = buildProductStorefrontPage(showcase, portfolio, brief, offer, quote);
     const pack = buildProductClientDeliveryPackage(project);
     const markdown = renderProductClientDeliveryMarkdown(project);
+    const storefrontMarkdown = renderProductStorefrontMarkdown(project);
 
     expect(portfolio.ready).toBe(true);
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
@@ -85,9 +89,17 @@ describe('ProductDelivery', () => {
     expect(quote.deliveryScope.length).toBeGreaterThanOrEqual(3);
     expect(quote.clientInputs.length).toBeGreaterThanOrEqual(4);
     expect(quote.proofPoints.join('\n')).toContain('imge-2');
+    expect(storefront.status).toBe('ready');
+    expect(storefront.readyToPublish).toBe(true);
+    expect(storefront.galleryShots.length).toBeGreaterThanOrEqual(6);
+    expect(storefront.proofGallery.length).toBeGreaterThanOrEqual(4);
+    expect(storefront.metrics.commercialReadyRate).toBeGreaterThan(0);
+    expect(storefront.shareCopy).toContain(offer.headline);
     expect(brief.status).toBe('ready');
     expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
     expect(pack.ready).toBe(true);
+    expect(pack.storefrontPage.status).toBe('ready');
+    expect(pack.manifest.summary.storefrontReady).toBe(true);
     expect(pack.deliveryBrief.statusLabel).toBe('可发客户');
     expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
     expect(markdown).toContain('客户交付包');
@@ -98,6 +110,8 @@ describe('ProductDelivery', () => {
     expect(markdown).toContain('质检摘要');
     expect(markdown).toContain('交付决策');
     expect(markdown).toContain('服务套餐');
+    expect(storefrontMarkdown).toContain('商品图接单橱窗页');
+    expect(storefrontMarkdown).toContain('发布检查');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 });

@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：商品图接单橱窗页 V1
+- 新增 `buildProductStorefrontPage()`，把服务标题、橱窗主图、精选作品、真实 imge-2 样图背书、套餐、客户需提供资料和发布检查统一成可复用的接单橱窗页数据。
+- 新增 `renderProductStorefrontMarkdown()` 与“复制橱窗文案”入口，用户可以直接拿到可发朋友圈/小红书/报价沟通的 Markdown 文案，不再只停留在内部交付清单。
+- 客户交付包和 manifest 同步记录 `storefrontPage`、`storefrontStatus`、`storefrontReady`、`commercialDecision` 与商业可用率，后续真实接单流程模拟可以直接读取橱窗页状态。
+- 商品图工作台新增 `data-product-storefront-page` 前端预览卡，显示橱窗状态、精选作品数、真实背书数、发布检查和橱窗候选图；E2E 增加橱窗 DOM 契约。
+- 验证：`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productImageWorkflow.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 已通过。本轮未写入、输出或提交任何 API Key。
+
 ## ✅ 2026-05-11：商品图商业质量评分 V2 与展示图库 V2
 - 新增 `commercialDecision` 商业决策层：每张商品图会综合真实成图状态、占位图风险、Prompt 质检、imge-2 benchmark、线稿/说明图风险和交付决策，输出 `showcase_ready` / `review_required` / `not_recommended`，并附带商业分、优势和风险说明。
 - `evaluateProductOutputs()` 新增 `commercialCounts`、`averageCommercialScore`、`commercialReadyRate`，让成品管理不只看“能否交付”，还能判断哪些图适合直接拿去接单展示，哪些必须先复核或重跑。

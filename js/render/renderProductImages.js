@@ -46,6 +46,7 @@ import {
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
   buildProductServicePoster,
+  buildProductStorefrontPage,
   getProductPortfolioPreset,
   getProductServicePosterTemplate,
 } from '../product/ProductDelivery.js';
@@ -354,6 +355,15 @@ function deliveryBriefClass(status) {
     needs_more_outputs: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
     needs_rerun: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
     blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function storefrontStatusClass(status) {
+  return {
+    ready: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+    review: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+    blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+    draft: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
   }[status] || 'border-line bg-bg-800 text-gray-400';
 }
 
@@ -770,6 +780,8 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const nextActions = Array.isArray(brief.nextActions) ? brief.nextActions : [];
   const topRisks = Array.isArray(qualitySummary.topRisks) ? qualitySummary.topRisks : [];
   const quoteSheet = pack.quoteSheet || {};
+  const storefront = pack.storefrontPage || buildProductStorefrontPage(showcase, pack.portfolio, brief, pack.serviceOffer, quoteSheet);
+  const storefrontMetrics = storefront.metrics || {};
   const quoteHighlights = Array.isArray(quoteSheet.quoteHighlights) ? quoteSheet.quoteHighlights : [];
   const quoteScope = Array.isArray(quoteSheet.deliveryScope) ? quoteSheet.deliveryScope : [];
   const quoteRules = Array.isArray(quoteSheet.revisionRules) ? quoteSheet.revisionRules : [];
@@ -797,6 +809,11 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
     </div>
   `).join('');
   const selected = pack.portfolio.selectedShots.slice(0, 6);
+  const storefrontShots = (storefront.galleryShots || []).slice(0, 4);
+  const storefrontProof = (storefront.proofGallery || []).slice(0, 3);
+  const storefrontChecklist = (storefront.publishChecklist || []).map(item => `
+    <span class="rounded-full border px-2 py-1 text-[10px] ${item.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${item.passed ? 'OK' : 'Fix'} ${escapeHtml(item.label)}</span>
+  `).join('');
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -891,6 +908,53 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             <div class="mt-2 space-y-1 text-[11px] leading-relaxed text-gray-400">
               ${(quoteRules.slice(0, 3).length ? quoteRules.slice(0, 3) : ['失败图、阻断图和文字风险图先重跑或人工复核后再交付。']).map(item => `<div>· ${escapeHtml(item)}</div>`).join('')}
             </div>
+          </div>
+        </div>
+      </div>
+      <div data-product-storefront-page="${escapeHtml(storefront.status || 'draft')}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="text-xs font-semibold text-gray-100">接单橱窗页</div>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${storefrontStatusClass(storefront.status)}">${escapeHtml(storefront.statusLabel || '待生成素材')}</span>
+              <button id="btnProductCopyStorefront" class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent transition hover:bg-accent/20">复制文案</button>
+            </div>
+            <div class="mt-1 text-sm font-semibold text-gray-100">${escapeHtml(storefront.hero?.title || pack.serviceOffer.headline)}</div>
+            <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(storefront.hero?.subtitle || pack.serviceOffer.subheadline)}</p>
+          </div>
+          <div class="shrink-0 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">作品</div>
+              <div class="text-base font-bold text-emerald-300">${storefrontMetrics.selectedShots || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">背书</div>
+              <div class="text-base font-bold text-sky-300">${storefrontMetrics.proofShots || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">检查</div>
+              <div class="text-base font-bold text-accent">${storefrontMetrics.checklistPassed || 0}/${storefrontMetrics.checklistTotal || 0}</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          ${storefrontChecklist || '<span class="text-[10px] text-gray-500">暂无橱窗发布检查。</span>'}
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          ${storefrontShots.length ? storefrontShots.map(item => `
+            <div data-product-storefront-shot="${escapeHtml(item.id)}" class="overflow-hidden rounded-lg border border-line/50 bg-bg-900/45">
+              <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-[4/3] w-full object-cover" />
+              <div class="px-2 py-2">
+                <div class="truncate text-[11px] font-semibold text-gray-100">${escapeHtml(item.title)}</div>
+                <div class="mt-0.5 text-[10px] text-gray-500">${escapeHtml(item.purpose)} · ${item.qualityScore}</div>
+              </div>
+            </div>
+          `).join('') : '<div class="col-span-2 rounded-lg border border-line/50 bg-bg-900/45 px-3 py-4 text-[11px] text-gray-500">暂无可放入橱窗的精选作品，先生成商品图。</div>'}
+        </div>
+        <div class="mt-3 rounded-lg border border-line/50 bg-bg-900/35 p-3">
+          <div class="text-[11px] font-semibold text-gray-200">真实样图背书</div>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            ${storefrontProof.map(item => `<span data-product-storefront-proof="${escapeHtml(item.id)}" class="rounded-full border border-line/60 bg-bg-800/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item.categoryLabel)} · ${escapeHtml(item.title)}</span>`).join('') || '<span class="text-[10px] text-gray-500">暂无真实样图背书。</span>'}
           </div>
         </div>
       </div>

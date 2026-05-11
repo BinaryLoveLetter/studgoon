@@ -471,6 +471,118 @@ export function buildProductClientQuoteSheet(showcase = {}, portfolio = null, de
   };
 }
 
+export function buildProductStorefrontPage(showcase = {}, portfolio = null, deliveryBrief = null, serviceOffer = null, quoteSheet = null) {
+  const resolvedPortfolio = portfolio || buildProductPortfolioSelection(showcase);
+  const resolvedDeliveryBrief = deliveryBrief || buildProductDeliveryBrief(showcase, resolvedPortfolio);
+  const resolvedServiceOffer = serviceOffer || buildProductServiceOffer(showcase, resolvedPortfolio);
+  const resolvedQuoteSheet = quoteSheet || buildProductClientQuoteSheet(showcase, resolvedPortfolio, resolvedDeliveryBrief, resolvedServiceOffer);
+  const outputReport = evaluateProductOutputs(showcase);
+  const selectedShots = Array.isArray(resolvedPortfolio.selectedShots) ? resolvedPortfolio.selectedShots : [];
+  const galleryShots = selectedShots.slice(0, 9).map((item, index) => {
+    const shot = item.shot || {};
+    const decision = item.quality?.deliveryDecision || {};
+    const commercial = item.quality?.commercialDecision || {};
+    return {
+      id: shot.id || `shot-${index + 1}`,
+      index: index + 1,
+      title: shot.title || getProductImageShotType(shot.typeId).title,
+      purpose: item.purpose || shot.channel || getProductImageShotType(shot.typeId).channel,
+      visualStyle: item.visualStyle?.name || getProductVisualStylePreset(shot.visualStylePresetId).name,
+      imageUrl: shot.imageUrl || '',
+      qualityScore: item.quality?.score || 0,
+      commercialStatus: commercial.status || (decision.level === 'deliverable' ? 'showcase_ready' : 'review_required'),
+      commercialLabel: commercial.label || decision.label || '待复核',
+      deliveryLabel: decision.label || '待复核',
+    };
+  });
+  const proofGallery = getProductBenchmarkGalleryItems()
+    .filter(item => item.readyForShowcase)
+    .slice(0, 6)
+    .map((item, index) => ({
+      id: item.id,
+      index: index + 1,
+      title: item.title,
+      categoryLabel: item.categoryLabel,
+      useCase: item.useCase,
+      imageUrl: item.imageUrl,
+      promptQualityScore: item.promptQualityScore,
+      model: item.model,
+    }));
+  const publishChecklist = [
+    { id: 'hero', label: '橱窗主图可用', passed: !!(galleryShots[0]?.imageUrl || proofGallery[0]?.imageUrl) },
+    { id: 'portfolio', label: '精选作品不少于 6 张', passed: galleryShots.length >= 6 },
+    { id: 'quote', label: '报价说明已生成', passed: !!resolvedQuoteSheet.recommendedPackage },
+    { id: 'quality', label: '交付风险已标记', passed: resolvedDeliveryBrief.status !== 'blocked' },
+    { id: 'proof', label: '真实样图背书可展示', passed: proofGallery.length >= 4 },
+  ];
+  const passedChecklist = publishChecklist.filter(item => item.passed).length;
+  const status = resolvedDeliveryBrief.status === 'blocked'
+    ? 'blocked'
+    : galleryShots.length >= 6 && passedChecklist >= 4
+      ? 'ready'
+      : galleryShots.length || proofGallery.length
+        ? 'review'
+        : 'draft';
+  const statusLabel = {
+    ready: '可发布',
+    review: '需补充后发布',
+    blocked: '暂不建议发布',
+    draft: '待生成素材',
+  }[status];
+  const highlights = [
+    resolvedServiceOffer.productLine,
+    ...(resolvedQuoteSheet.quoteHighlights || []).slice(0, 2),
+    `真实 imge-2 样图背书：${proofGallery.length} 张可展示候选`,
+  ].filter(Boolean);
+  const sections = [
+    { id: 'offer', title: '我能做什么', items: clampList(resolvedServiceOffer.sellWhat || [], 4) },
+    { id: 'workflow', title: '接单流程', items: clampList(resolvedServiceOffer.workflow || splitList(showcase.serviceProcess), 4) },
+    { id: 'client_inputs', title: '客户需要提供', items: clampList(resolvedQuoteSheet.clientInputs || [], 4) },
+    { id: 'proof', title: '真实样图背书', items: clampList(resolvedQuoteSheet.proofPoints || [], 3) },
+  ];
+  const shareCopy = [
+    resolvedServiceOffer.headline,
+    resolvedServiceOffer.subheadline,
+    '',
+    ...highlights.map(item => `- ${item}`),
+    '',
+    `推荐套餐：${resolvedServiceOffer.recommendedPackage.name}（${resolvedServiceOffer.recommendedPackage.priceLabel}）`,
+    `行动引导：${resolvedQuoteSheet.callToAction || resolvedServiceOffer.callToAction}`,
+  ].join('\n');
+
+  return {
+    version: 1,
+    status,
+    statusLabel,
+    readyToPublish: status === 'ready',
+    safeToShare: status === 'ready' || status === 'review',
+    hero: {
+      title: resolvedServiceOffer.headline,
+      subtitle: resolvedServiceOffer.subheadline,
+      productLine: resolvedServiceOffer.productLine,
+      imageUrl: galleryShots[0]?.imageUrl || proofGallery[0]?.imageUrl || '',
+      callToAction: resolvedQuoteSheet.callToAction || resolvedServiceOffer.callToAction,
+    },
+    metrics: {
+      selectedShots: galleryShots.length,
+      proofShots: proofGallery.length,
+      packageCount: resolvedServiceOffer.packages.length,
+      outputAuditRate: outputReport.metrics?.outputAuditRate || 0,
+      commercialReadyRate: outputReport.metrics?.commercialReadyRate || 0,
+      checklistPassed: passedChecklist,
+      checklistTotal: publishChecklist.length,
+    },
+    highlights,
+    galleryShots,
+    proofGallery,
+    packages: resolvedServiceOffer.packages,
+    sections,
+    publishChecklist,
+    riskNotes: resolvedDeliveryBrief.nextActions || [],
+    shareCopy,
+  };
+}
+
 export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const outputs = evaluateProductOutputs(showcase);
@@ -479,6 +591,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
+  const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
   const poster = buildProductServicePoster(showcase);
   const benchmarkSummary = getProductImageBenchmarkSummary();
   const shots = (Array.isArray(showcase.shots) ? showcase.shots : []).map((shot, index) => {
@@ -501,6 +614,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       promptTemplateId: shot.promptTemplateId || '',
       benchmark: quality.benchmark,
       deliveryDecision: quality.deliveryDecision,
+      commercialDecision: quality.commercialDecision,
       directDeliverable: quality.directDeliverable,
       imageUrl: shot.imageUrl || '',
       fileName: shot.imageUrl ? getProductOutputFileName(showcase, shot, index) : '',
@@ -557,11 +671,14 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       styleCoverage: outputs.metrics.styleCoverage,
       qualityCheckRate: outputs.metrics.qualityCheckRate,
       outputAuditRate: outputs.metrics.outputAuditRate,
+      commercialReadyRate: outputs.metrics.commercialReadyRate,
       directDeliverable: outputs.metrics.directDeliverable,
       reviewRequired: outputs.metrics.reviewRequired,
       rerunRequired: outputs.metrics.rerunRequired,
       blockedOutputs: outputs.metrics.blockedOutputs,
       selectedPortfolioShots: portfolio.selectedShots.length,
+      storefrontStatus: storefrontPage.status,
+      storefrontReady: storefrontPage.readyToPublish,
       rerunCandidates: rerunPlan.items.length,
     },
     portfolio: {
@@ -576,6 +693,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     benchmark: benchmarkSummary,
     serviceOffer,
     quoteSheet,
+    storefrontPage,
     rerunPlan,
     issues: outputs.issues,
     warnings: outputs.warnings,
@@ -592,6 +710,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
+  const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
   return {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -605,6 +724,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     deliveryBrief,
     serviceOffer,
     quoteSheet,
+    storefrontPage,
     rerunPlan,
     manifest,
     exportFiles: {
@@ -612,6 +732,62 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
       portfolio: `${showcase.productName || '商品图'}_客户作品集.md`,
     },
   };
+}
+
+export function renderProductStorefrontMarkdown(projectOrShowcase = {}, options = {}) {
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const page = pack.storefrontPage || {};
+  const metrics = page.metrics || {};
+  const galleryRows = (page.galleryShots || []).map(item =>
+    `| ${item.index} | ${item.title} | ${item.purpose} | ${item.visualStyle} | ${item.qualityScore} | ${item.commercialLabel} | ${item.imageUrl || '未成图'} |`
+  ).join('\n') || '| - | 暂无 | - | - | - | - | - |';
+  const proofRows = (page.proofGallery || []).map(item =>
+    `| ${item.index} | ${item.title} | ${item.categoryLabel} | ${item.useCase} | ${item.model} | ${item.promptQualityScore} |`
+  ).join('\n') || '| - | 暂无 | - | - | - | - |';
+  const sectionRows = (page.sections || []).map(section => [
+    `### ${section.title}`,
+    '',
+    ...(section.items || []).map(item => `- ${item}`),
+  ].join('\n')).join('\n\n');
+  const checklistRows = (page.publishChecklist || []).map(item => `- [${item.passed ? 'x' : ' '}] ${item.label}`).join('\n');
+  return [
+    `# ${page.hero?.title || pack.serviceOffer.headline || '商品图接单橱窗页'}`,
+    '',
+    '> 商品图接单橱窗页',
+    '',
+    page.hero?.subtitle || pack.serviceOffer.subheadline || '',
+    '',
+    `- 橱窗状态：${page.statusLabel || '待生成素材'}`,
+    `- 产品线：${page.hero?.productLine || pack.serviceOffer.productLine}`,
+    `- 精选作品：${metrics.selectedShots || 0} 张`,
+    `- 真实样图背书：${metrics.proofShots || 0} 张`,
+    `- 商业可用率：${metrics.commercialReadyRate || 0}%`,
+    '',
+    '## 橱窗亮点',
+    '',
+    (page.highlights || []).map(item => `- ${item}`).join('\n') || '- 待补充橱窗亮点',
+    '',
+    '## 精选作品',
+    '',
+    '| # | 标题 | 用途 | 风格 | 质量分 | 商业状态 | 文件 |',
+    '|---:|---|---|---|---:|---|---|',
+    galleryRows,
+    '',
+    '## 真实样图背书',
+    '',
+    '| # | 模板 | 品类 | 用途 | 模型 | Prompt 分 |',
+    '|---:|---|---|---|---|---:|',
+    proofRows,
+    '',
+    sectionRows,
+    '',
+    '## 发布检查',
+    '',
+    checklistRows || '- [ ] 待生成发布检查',
+    '',
+    `行动引导：${page.hero?.callToAction || pack.serviceOffer.callToAction}`,
+    '',
+  ].join('\n');
 }
 
 export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, options = {}) {
