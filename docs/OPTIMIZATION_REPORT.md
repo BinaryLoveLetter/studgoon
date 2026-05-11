@@ -1,5 +1,13 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：任务队列工厂化与事件机制修复
+
+- `TaskQueue` 任务创建统一接入 `js/utils/taskFactory.js`，移除队列内部重复任务结构定义；商品图任务所需的 `productShotId`、`source`、`referenceImages`、`meta`、LoRA、种子锁等字段由统一工厂保真生成，降低后续短剧/漫剧/商品图多入口批量任务字段漂移风险。
+- `TaskQueue` 变更通知改为复用 `js/utils/eventEmitter.js`，保留原有 `queue.onChange(fn)` 兼容接口和退订函数，前端制片控制台、等待队列完成、商品图任务面板无需改调用方式。
+- 新增 `tests/taskQueue.test.js`，覆盖商品图任务字段、metadata 兼容回落、队列 `onChange` 状态快照和退订行为；与上一轮 `taskQueueStore` 测试共同守住任务创建、持久化和事件通知契约。
+- 验证：`node --check js/automation.js`、`node --check js/utils/taskFactory.js` 通过；`npm.cmd test` 14 个文件 / 127 个测试通过；`npm.cmd run test:e2e` 3 个 Chromium 用例通过；`npm.cmd run build` 通过且未恢复旧有 Vite chunk 警告。
+- 安全说明：本轮未读取、写入、输出或提交任何真实 API Key；提交前继续执行敏感信息扫描。
+
 ## ✅ 2026-05-11：任务队列 IndexedDB 迁移与构建警告清理
 
 - 新增 `js/store/taskQueueStore.js`，把完整 `TaskQueue` 快照迁移到 IndexedDB `task_queues` store；旧 `studgoon_task_queue` 仅作为迁移来源和 IndexedDB 写入失败时的兜底，正常路径只保留 `studgoon_task_queue_meta` 摘要，降低大批量商品图/自动制片任务撑爆 localStorage 的风险。

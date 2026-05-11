@@ -19,6 +19,8 @@ import {
   savePersistedTaskQueue,
   saveTaskQueueMeta,
 } from './store/taskQueueStore.js';
+import { EventEmitter } from './utils/eventEmitter.js';
+import { createTask } from './utils/taskFactory.js';
 
 const MAX_RETRIES = 3;
 const CONCURRENT_LIMIT = 3;
@@ -37,7 +39,7 @@ class TaskQueue {
     this.tasks = [];
     this._seenKeys = new Set();
     this.running = 0;
-    this.listeners = new Set();
+    this.events = new EventEmitter();
     this.storageBackend = 'initializing';
     this.storageReady = false;
     this._mutationVersion = 0;
@@ -56,34 +58,7 @@ class TaskQueue {
   }
 
   _createTask(task) {
-    return {
-      id: task.id || `task_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      type: task.type || 'generate-image',
-      assetId: task.assetId,
-      charId: task.charId,
-      projId: task.projId,
-      productShotId: task.productShotId || '',
-      source: task.source || '',
-      prompt: task.prompt || '',
-      neg: task.neg || '',
-      model: task.model || '',
-      size: task.size || '1024x1024',
-      referenceImageUrl: task.referenceImageUrl || '',
-      referenceImages: task.referenceImages || [],
-      meta: task.meta || {},
-      loraId: task.loraId || '',
-      seedLock: !!task.seedLock,
-      lockedSeed: task.lockedSeed || null,
-      priority: task.priority ?? PRIORITY.NORMAL,
-      status: 'pending',
-      progress: 0,
-      retryCount: 0,
-      error: '',
-      createdAt: Date.now(),
-      startedAt: null,
-      completedAt: null,
-      resultUrl: '',
-    };
+    return createTask(task);
   }
 
   _rebuildSeenKeys() {
@@ -169,13 +144,13 @@ class TaskQueue {
   }
 
   onChange(fn) {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+    this.events.on('change', fn);
+    return () => this.events.off('change', fn);
   }
 
   _notify() {
     const status = this.getStatus();
-    this.listeners.forEach(fn => { try { fn(status); } catch (e) {} });
+    this.events.emit('change', status);
   }
 
   _recoverInterruptedTasks() {
