@@ -1,11 +1,39 @@
 import { expect, test } from '@playwright/test';
 
 function readProductContract(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    async function readTaskQueue() {
+      const readLegacy = () => JSON.parse(localStorage.getItem('studgoon_task_queue') || '[]');
+      if (!window.indexedDB) return readLegacy();
+
+      return new Promise(resolve => {
+        const request = indexedDB.open('studgoon_db');
+        request.onerror = () => resolve(readLegacy());
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('task_queues')) {
+            db.close();
+            resolve(readLegacy());
+            return;
+          }
+          const tx = db.transaction('task_queues', 'readonly');
+          const store = tx.objectStore('task_queues');
+          const getRequest = store.get('default');
+          getRequest.onsuccess = () => {
+            db.close();
+            resolve(getRequest.result?.tasks || readLegacy());
+          };
+          getRequest.onerror = () => {
+            db.close();
+            resolve(readLegacy());
+          };
+        };
+      });
+    }
     const index = JSON.parse(localStorage.getItem('studgoon_projects_index') || '[]');
     const entry = index.find(item => item.name === 'E2E 商品图展示');
     const project = entry ? JSON.parse(localStorage.getItem(`studgoon_project_${entry.id}`) || 'null') : null;
-    const queue = JSON.parse(localStorage.getItem('studgoon_task_queue') || '[]');
+    const queue = await readTaskQueue();
     const shots = project?.productShowcase?.shots || [];
     const productTasks = queue.filter(task => task.source === 'product-showcase');
     return {

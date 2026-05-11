@@ -1,5 +1,5 @@
 const DB_NAME = 'studgoon_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = {
   projects: 'projects',
@@ -8,6 +8,7 @@ const STORES = {
   generatedAudio: 'generated_audio',
   generatedVideo: 'generated_video',
   errorLog: 'error_log',
+  taskQueues: 'task_queues',
 };
 
 let _db = null;
@@ -50,6 +51,11 @@ function openDB() {
 
       if (!db.objectStoreNames.contains(STORES.errorLog)) {
         db.createObjectStore(STORES.errorLog, { keyPath: 'id', autoIncrement: true });
+      }
+
+      if (!db.objectStoreNames.contains(STORES.taskQueues)) {
+        const taskQueueStore = db.createObjectStore(STORES.taskQueues, { keyPath: 'id' });
+        taskQueueStore.createIndex('updatedAt', 'updatedAt', { unique: false });
       }
     };
 

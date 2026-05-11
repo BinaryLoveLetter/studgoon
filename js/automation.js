@@ -2,13 +2,24 @@ import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharac
 import { submitAndPoll, isMockMode, getApiStatus } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
+import { composeVideo, exportProjectAsVideoViaBackend, getComposeState } from './compose.js';
 import { evaluateProductionQuality } from './pipeline/ProductionQualityGate.js';
 import { evaluateProductionDelivery } from './pipeline/ProductionDeliveryCheck.js';
 import { ensureProductionComicDelivery } from './pipeline/ProductionComicDelivery.js';
 import { evaluateProductionReadiness } from './pipeline/ProductionReadinessReport.js';
+import {
+  PRE_PRODUCTION_FIX_STAGES,
+  getProductionQualityLoopStatus,
+  runProductionQualityLoop,
+} from './pipeline/QualityAutoFix.js';
 import { ensureProductShowcase } from './product/ProductImageWorkflow.js';
+import {
+  loadLegacyTaskQueue,
+  loadPersistedTaskQueue,
+  savePersistedTaskQueue,
+  saveTaskQueueMeta,
+} from './store/taskQueueStore.js';
 
-const TASK_QUEUE_KEY = 'studgoon_task_queue';
 const MAX_RETRIES = 3;
 const CONCURRENT_LIMIT = 3;
 const AUTO_RETRY_DELAY = 2000;
@@ -27,10 +38,14 @@ class TaskQueue {
     this._seenKeys = new Set();
     this.running = 0;
     this.listeners = new Set();
+    this.storageBackend = 'initializing';
+    this.storageReady = false;
+    this._mutationVersion = 0;
+    this._savePromise = Promise.resolve();
     this._load();
     this._recoverInterruptedTasks();
     this._rebuildSeenKeys();
-    this._tryRunNext();
+    this._hydrateFromIndexedDB();
   }
 
   _taskKey(task) {
@@ -83,15 +98,74 @@ class TaskQueue {
   }
 
   _load() {
-    try {
-      const raw = localStorage.getItem(TASK_QUEUE_KEY);
-      if (raw) this.tasks = JSON.parse(raw);
-    } catch (e) { this.tasks = []; }
+    this.tasks = loadLegacyTaskQueue();
+    this.storageBackend = this.tasks.length ? 'localStorage' : 'initializing';
   }
 
   _save() {
-    localStorage.setItem(TASK_QUEUE_KEY, JSON.stringify(this.tasks));
+    this._mutationVersion++;
+    const snapshot = this.tasks.map(task => ({ ...task }));
+    saveTaskQueueMeta(snapshot, this.storageBackend);
+    this._savePromise = this._savePromise
+      .catch(() => undefined)
+      .then(() => savePersistedTaskQueue(snapshot))
+      .then(result => {
+        this.storageBackend = result.storageBackend || this.storageBackend;
+        return result;
+      })
+      .catch(err => {
+        this.storageBackend = 'localStorage-fallback';
+        return { storageBackend: this.storageBackend, error: err?.message || String(err) };
+      });
     this._notify();
+  }
+
+  async whenStorageReady() {
+    await this._hydratePromise;
+    await this._savePromise.catch(() => undefined);
+    return {
+      storageBackend: this.storageBackend,
+      tasks: this.tasks,
+    };
+  }
+
+  async _hydrateFromIndexedDB() {
+    const startVersion = this._mutationVersion;
+    this._hydratePromise = loadPersistedTaskQueue()
+      .then(({ tasks, storageBackend }) => {
+        if (Array.isArray(tasks) && tasks.length > 0) {
+          this.tasks = this._mutationVersion === startVersion
+            ? tasks
+            : this._mergeTaskSnapshots(tasks, this.tasks);
+          this._recoverInterruptedTasks();
+          this._rebuildSeenKeys();
+        }
+        this.storageBackend = storageBackend || 'indexeddb';
+        this.storageReady = true;
+        saveTaskQueueMeta(this.tasks, this.storageBackend);
+        this._notify();
+        if (storageBackend === 'localStorage') {
+          this._save();
+        }
+        this._tryRunNext();
+      })
+      .catch(() => {
+        this.storageBackend = 'localStorage-fallback';
+        this.storageReady = true;
+        this._notify();
+      });
+    return this._hydratePromise;
+  }
+
+  _mergeTaskSnapshots(persistedTasks, liveTasks) {
+    const merged = new Map();
+    for (const task of persistedTasks || []) {
+      if (task?.id) merged.set(task.id, task);
+    }
+    for (const task of liveTasks || []) {
+      if (task?.id) merged.set(task.id, { ...(merged.get(task.id) || {}), ...task });
+    }
+    return [...merged.values()].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   }
 
   onChange(fn) {
@@ -226,6 +300,8 @@ class TaskQueue {
       failed,
       progress,
       recentTasks,
+      storageBackend: this.storageBackend,
+      storageReady: this.storageReady,
       isRunning: pending > 0 || running > 0,
       isComplete: pending === 0 && running === 0,
       hasFailed: failed > 0,
@@ -665,7 +741,6 @@ async function autoComposeDelivery(onProgress, options = {}) {
   if (!project) throw new Error('请先选择项目');
 
   onProgress?.('compose', '正在合成最终成片...', 96);
-  const { composeVideo, exportProjectAsVideoViaBackend, getComposeState } = await import('./compose.js');
   const composeState = getComposeState();
   const outputProfile = options.outputProfile || composeState.outputProfile || 'creator';
 
@@ -711,12 +786,6 @@ export async function oneClickPipeline(onProgress, options = {}) {
 
   const results = { characters: 0, scenes: 0, panels: 0, videos: 0, queued: 0, qualityLoop: null, blocked: false };
   const maxQualityIterations = options.maxQualityIterations ?? 6;
-  const {
-    PRE_PRODUCTION_FIX_STAGES,
-    getProductionQualityLoopStatus,
-    runProductionQualityLoop,
-  } = await import('./pipeline/QualityAutoFix.js');
-
   onProgress?.('quality', '正在执行质量门循环...', 2);
   const qualityLoop = await runProductionQualityLoop({
     maxIterations: maxQualityIterations,

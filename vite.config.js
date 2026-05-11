@@ -139,11 +139,12 @@ export default defineConfig({
               id.includes('/js/components/CharacterCard') ||
               id.includes('/js/components/CharacterBible')) return 'app-components-ui';
           
-          if (id.includes('/js/pipeline/') || id.includes('/js/agents/')) return 'app-pipeline';
+          if (id.includes('/js/pipeline/') ||
+              id.includes('/js/agents/') ||
+              id.includes('/js/automation.js')) return 'app-pipeline';
           if (id.includes('/js/store/')) return 'app-store';
           if (id.includes('/js/llm.js') ||
               id.includes('/js/compose.js') ||
-              id.includes('/js/automation.js') ||
               id.includes('/js/ai/')) return 'app-ai-media';
           if (id.includes('/js/comic/')) return 'app-comic';
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';

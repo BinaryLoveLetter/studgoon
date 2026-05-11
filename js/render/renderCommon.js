@@ -1,6 +1,7 @@
 import { addProject, getCurrentProject, getState, getData, getPlanInfo, setView } from '../state.js';
 import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
+import { composeVideo } from '../compose.js';
 import { renderAssetView, renderCharacterList, renderSeriesSidebar } from './renderAssets.js';
 import { renderScriptView } from './renderScripts.js';
 import { renderStoryboardView } from './renderStoryboards.js';
@@ -377,10 +378,8 @@ function setupStepNavigation(currentView) {
   if (nextBtn) {
     nextBtn.onclick = () => {
       if (info.num === 3) {
-        import('../compose.js').then(({ composeVideo }) => {
-          const proj = getCurrentProject();
-          if (proj) composeVideo(proj.id);
-        }).catch(() => {});
+        const proj = getCurrentProject();
+        if (proj) composeVideo(proj.id).catch(() => {});
         return;
       }
       if (info.next) {

@@ -1,5 +1,14 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：任务队列 IndexedDB 迁移与构建警告清理
+
+- 新增 `js/store/taskQueueStore.js`，把完整 `TaskQueue` 快照迁移到 IndexedDB `task_queues` store；旧 `studgoon_task_queue` 仅作为迁移来源和 IndexedDB 写入失败时的兜底，正常路径只保留 `studgoon_task_queue_meta` 摘要，降低大批量商品图/自动制片任务撑爆 localStorage 的风险。
+- `TaskQueue` 新增异步存储 hydration、写入串行化和 `storageBackend/storageReady` 状态；旧 localStorage 队列会自动导入 IndexedDB，运行中新增任务会与已持久化任务合并，避免页面刚启动时异步加载覆盖新任务。
+- E2E 商品图契约改为优先读取 IndexedDB 队列记录，兼容旧 localStorage 队列；新增 `tests/taskQueueStore.test.js` 覆盖旧队列迁移、IndexedDB 主写入和 localStorage fallback。
+- 清理 Vite 构建警告：移除 `compose.js` 动静态混用入口，并把 `automation.js` 与质量自动修复相关模块收敛到同一 `app-pipeline` chunk；本轮构建不再出现 chunk 循环或动态/静态混用警告。
+- 验证：`node --check` 覆盖 `js/automation.js`、`js/store/taskQueueStore.js`、`js/store/indexedDB.js`、`js/render/renderCommon.js` 和 `vite.config.js`；`npm.cmd test` 13 个文件/124 个测试通过；`npm.cmd run test:e2e` 3 个 Chromium 用例通过；`npm.cmd run build` 通过且无既有 chunk 警告。
+- 安全说明：本轮未读取、写入、输出或提交任何真实 API Key。
+
 ## ✅ 2026-05-11：后端隐性安全与持久化问题修复
 
 - 修复 JWT 会话校验：`verifyToken()` 现在必须命中未吊销 session，单纯签名合法但未落库的 JWT 会被拒绝，避免绕过登出/会话表。
