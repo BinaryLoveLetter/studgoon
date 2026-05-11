@@ -67,6 +67,15 @@ function readProductContract(page) {
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
+      hasBatchTaskBoard: !!document.querySelector('[data-product-batch-task-board="ready"]'),
+      batchTaskBoardTotal: Number(document.querySelector('[data-product-batch-task-board]')?.getAttribute('data-product-batch-task-total') || 0),
+      batchTaskBoardActive: Number(document.querySelector('[data-product-batch-task-board]')?.getAttribute('data-product-batch-task-active') || 0),
+      batchTaskBoardLinked: Number(document.querySelector('[data-product-batch-task-board]')?.getAttribute('data-product-batch-task-linked') || 0),
+      batchTaskRows: document.querySelectorAll('[data-product-batch-task-row]').length,
+      batchTaskCountPending: Number(document.querySelector('[data-product-batch-task-count="pending"]')?.textContent?.replace(/\D+/g, '') || 0),
+      batchTaskCountRunning: Number(document.querySelector('[data-product-batch-task-count="running"]')?.textContent?.replace(/\D+/g, '') || 0),
+      batchTaskCountCompleted: Number(document.querySelector('[data-product-batch-task-count="completed"]')?.textContent?.replace(/\D+/g, '') || 0),
+      batchTaskCountFailed: Number(document.querySelector('[data-product-batch-task-count="failed"]')?.textContent?.replace(/\D+/g, '') || 0),
       batchSafetyStatus: document.querySelector('[data-product-batch-safety]')?.getAttribute('data-product-batch-safety') || '',
       hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
       hasDeliveryBrief: !!document.querySelector('[data-product-delivery-brief]'),
@@ -178,6 +187,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-batch-task-board="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-batch-task-board]')).toHaveAttribute('data-product-batch-task-total', '0');
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-commercial-quality="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-delivery-brief]')).toBeVisible();
@@ -273,6 +284,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     visualStyleShots: 7,
     templateShots: 1,
     productTasks: 7,
+    hasBatchTaskBoard: true,
+    batchTaskBoardTotal: 7,
+    batchTaskBoardLinked: 7,
     productTaskModels: ['imge-2'],
     productTaskVisualStyles: ['manga_line_art'],
     productPromptScoreReady: true,

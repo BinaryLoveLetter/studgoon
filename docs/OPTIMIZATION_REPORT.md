@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：商品图批量任务看板 V3
+- 商品图“成品管理 / 批量出图指挥”新增 `data-product-batch-task-board` 批量任务看板，按当前商品图方案关联 `TaskQueue` 中的 `product-showcase` 任务，直接显示等待、生成中、完成、失败数量。
+- 看板新增方案覆盖数、活跃任务数、最近 5 个商品图任务、任务进度、使用模型/尺寸、队列存储后端和队列体积提示；结合上一轮 TaskQueue IndexedDB 诊断，可以在商品图工作台内直接判断是否处于 localStorage 兜底或大队列风险。
+- 原有“生成缺图 / 重跑风险图 / 复制重跑清单 / 批量安全阀”保留，新增看板只补足任务流转可见性，不改变真实出图 API 调用路径。
+- 更新商品图 E2E，覆盖批量任务看板初始 0 任务、提交后 7 个商品图任务、7 张方案覆盖和原有交付/质检契约。
+- 当前商品图批量商业交付稳定化 V3 进度：P0-1 TaskQueue IndexedDB 硬化、P0-2 商品图模板入口整理、P0-3 批量出图任务看板增强已完成（3/5）；剩余 P0-4 真实接单视角质检升级、P0-5 Vite chunk/circular import cleanup。验证：`node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`、`npm.cmd audit --registry=https://registry.npmjs.org/` 均已通过；`npm.cmd run build` 仍提示 app-comic chunk 超过 500 kB，归入剩余 P0-5。本轮未写入、输出或提交任何真实 API Key。
+
 ## ✅ 2026-05-12：商品图模板入口整理 V3
 - 商品图工作台新增首屏 `data-product-template-starter` 模板启动区，把“成套模板图、商品案例、单张 Prompt 模板、真实样例库”的职责集中说明并提供直接入口，解决模板图原本分散在左栏、样例库和 Brief 区导致难找的问题。
 - 左侧模板栏从可操作的重复“接单案例”改为 `data-product-template-map` 只读模板地图，显示当前成套模板图、商品案例、单张 Prompt 模板和真实实测覆盖，避免用户误以为“商品模板图 / 商品案例 / 模板提示词 / 接单展示样例库”是四套互相重复的功能。

@@ -64,6 +64,7 @@ import {
   getProductSamplePack,
   getProductShowcaseExample,
 } from '../product/ProductShowcaseExamples.js';
+import { getTaskQueue } from '../automation.js';
 import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { $ } from './renderCommon.js';
@@ -307,6 +308,31 @@ function shotStatusClass(status) {
   }[status] || 'bg-bg-700 text-gray-400 border-line';
 }
 
+function taskStatusLabel(status) {
+  return {
+    pending: '等待',
+    running: '生成中',
+    completed: '完成',
+    failed: '失败',
+  }[status] || status || '未知';
+}
+
+function taskStatusClass(status) {
+  return {
+    pending: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+    running: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
+    completed: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
+    failed: 'border-rose-500/25 bg-rose-500/10 text-rose-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function queueStorageLabel(status) {
+  if (status?.storageBackend === 'indexeddb') return 'IndexedDB';
+  if (status?.storageBackend === 'initializing') return '初始化';
+  if (status?.storageBackend) return 'localStorage 兜底';
+  return '未知';
+}
+
 function renderReference(showcase) {
   if (showcase.referenceImageUrl) {
     return `
@@ -385,6 +411,52 @@ function finalChecklistClass(status) {
     blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
     draft: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
   }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function buildProductBatchTaskBoard(showcase) {
+  const queue = getTaskQueue();
+  const queueStatus = queue.getStatus ? queue.getStatus() : {};
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const shotById = new Map(shots.map(shot => [shot.id, shot]));
+  const tasks = (Array.isArray(queue.tasks) ? queue.tasks : [])
+    .filter(task => task?.source === 'product-showcase' && shotById.has(task.productShotId));
+  const statusCounts = tasks.reduce((acc, task) => {
+    const status = task.status || 'pending';
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {});
+  const active = (statusCounts.pending || 0) + (statusCounts.running || 0);
+  const linkedShotIds = new Set(tasks.map(task => task.productShotId).filter(Boolean));
+  const missingQueueShots = shots.filter(shot => !linkedShotIds.has(shot.id) && shot.status !== 'completed');
+  const recentTasks = [...tasks]
+    .sort((a, b) => (b.startedAt || b.createdAt || 0) - (a.startedAt || a.createdAt || 0))
+    .slice(0, 5)
+    .map(task => ({
+      ...task,
+      shotTitle: shotById.get(task.productShotId)?.title || '商品图任务',
+    }));
+  const nextAction = statusCounts.failed
+    ? `处理 ${statusCounts.failed} 个失败任务`
+    : active
+      ? `等待 ${active} 个队列任务完成`
+      : missingQueueShots.length
+        ? `还有 ${missingQueueShots.length} 张方案尚未入队`
+        : tasks.length
+          ? '当前批次已完成队列流转'
+          : '还没有提交商品图任务';
+
+  return {
+    tasks,
+    recentTasks,
+    total: tasks.length,
+    active,
+    linkedShots: linkedShotIds.size,
+    missingQueueShots,
+    statusCounts,
+    queueStatus,
+    storageLabel: queueStorageLabel(queueStatus),
+    nextAction,
+  };
 }
 
 function toDisplayText(value) {
@@ -1211,6 +1283,30 @@ function renderProductOutputManager(showcase, outputReport) {
       <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : check.level === 'warn' ? 'border-amber-500/25 bg-amber-500/10 text-amber-300' : 'border-rose-500/25 bg-rose-500/10 text-rose-300'}">${check.passed ? '通过' : check.level === 'warn' ? '复核' : '阻止'}</span>
     </div>
   `).join('');
+  const taskBoard = buildProductBatchTaskBoard(showcase);
+  const taskStatusItems = [
+    { id: 'pending', label: '等待', value: taskBoard.statusCounts.pending || 0 },
+    { id: 'running', label: '生成中', value: taskBoard.statusCounts.running || 0 },
+    { id: 'completed', label: '完成', value: taskBoard.statusCounts.completed || 0 },
+    { id: 'failed', label: '失败', value: taskBoard.statusCounts.failed || 0 },
+  ];
+  const storageToneClass = taskBoard.queueStatus.storageFallbackRisk
+    ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+    : taskBoard.queueStatus.storageLargeQueue
+      ? 'border-sky-500/30 bg-sky-500/10 text-sky-300'
+      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+  const recentTaskRows = taskBoard.recentTasks.map(task => `
+    <div data-product-batch-task-row="${escapeHtml(task.id)}" data-product-batch-task-status="${escapeHtml(task.status || 'pending')}" class="flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+      <div class="min-w-0">
+        <div class="truncate text-[11px] font-semibold text-gray-200">${escapeHtml(task.shotTitle)}</div>
+        <div class="mt-0.5 truncate text-[10px] text-gray-500">${escapeHtml(task.model || '默认模型')} · ${escapeHtml(task.size || '1024x1024')}</div>
+      </div>
+      <div class="shrink-0 text-right">
+        <span class="rounded-full border px-2 py-0.5 text-[10px] ${taskStatusClass(task.status)}">${escapeHtml(taskStatusLabel(task.status))}</span>
+        <div class="mt-1 text-[10px] text-gray-500">${Math.max(0, Math.min(100, Number(task.progress || 0)))}%</div>
+      </div>
+    </div>
+  `).join('');
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -1253,6 +1349,32 @@ function renderProductOutputManager(showcase, outputReport) {
           <div class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
             <div class="text-[10px] text-gray-500">可交付</div>
             <div class="text-lg font-bold text-emerald-400">${batchSummary.groups.readyIds.length}</div>
+          </div>
+        </div>
+        <div data-product-batch-task-board="ready" data-product-batch-task-total="${taskBoard.total}" data-product-batch-task-active="${taskBoard.active}" data-product-batch-task-linked="${taskBoard.linkedShots}" data-product-batch-task-storage="${escapeHtml(taskBoard.queueStatus.storageBackend || '')}" class="mt-3 rounded-lg border border-line/60 bg-bg-900/35 p-3">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-gray-100">批量任务看板</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] ${storageToneClass}">${escapeHtml(taskBoard.storageLabel)} · ${taskBoard.queueStatus.storageApproxKb || 0} KB</span>
+              </div>
+              <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(taskBoard.nextAction)} · 覆盖 ${taskBoard.linkedShots}/${(showcase.shots || []).length} 张方案</p>
+            </div>
+            <div class="shrink-0 text-left sm:text-right text-[10px] leading-relaxed text-gray-500">
+              <div>${taskBoard.queueStatus.storageReady ? '队列已同步' : '队列同步中'}</div>
+              <div>${taskBoard.queueStatus.storageFallbackRisk ? 'localStorage 兜底风险' : taskBoard.queueStatus.storageLargeQueue ? '大队列注意分批' : '队列存储正常'}</div>
+            </div>
+          </div>
+          <div class="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+            ${taskStatusItems.map(item => `
+              <div data-product-batch-task-count="${escapeHtml(item.id)}" class="rounded-lg border border-line/50 bg-bg-800/45 px-3 py-2">
+                <div class="text-[10px] text-gray-500">${escapeHtml(item.label)}</div>
+                <div class="mt-1 text-base font-bold ${item.id === 'failed' && item.value ? 'text-rose-300' : item.id === 'completed' ? 'text-emerald-300' : item.id === 'running' ? 'text-sky-300' : 'text-amber-300'}">${item.value}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="mt-3 space-y-2">
+            ${recentTaskRows || '<div class="rounded-lg border border-line/50 bg-bg-800/40 px-3 py-4 text-center text-[11px] text-gray-500">暂无商品图队列任务。</div>'}
           </div>
         </div>
         <div data-product-batch-safety="${escapeHtml(safety.status || 'ready')}" class="mt-3 rounded-lg border border-line/60 bg-bg-900/35 p-3">
