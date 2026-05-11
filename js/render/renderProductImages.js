@@ -20,6 +20,7 @@ import {
   getProductVisualStylePreset,
 } from '../product/ProductVisualStylePresets.js';
 import {
+  getProductBenchmarkGalleryItems,
   getProductImageBenchmarkSummary,
   getProductPromptTemplateBenchmark,
 } from '../product/ProductBenchmark.js';
@@ -642,6 +643,64 @@ function renderProductTemplateGallery(showcase) {
   `;
 }
 
+function renderProductBenchmarkGallery() {
+  const summary = getProductImageBenchmarkSummary();
+  const items = getProductBenchmarkGalleryItems();
+  const directCount = items.filter(item => item.readyForShowcase).length;
+  return `
+    <div data-product-benchmark-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <div class="text-xs font-semibold text-accent">真实出图验收</div>
+          <h2 class="mt-1 text-sm font-semibold text-gray-100">接单展示样例库</h2>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">来自 ${escapeHtml(summary.model)} live benchmark，可作为报价沟通和作品集筛选的基础样例。</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
+            <div class="text-[10px] text-gray-500">成功</div>
+            <div class="text-sm font-bold text-emerald-300">${summary.success}/${summary.total}</div>
+          </div>
+          <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
+            <div class="text-[10px] text-gray-500">Prompt</div>
+            <div class="text-sm font-bold text-accent">${summary.promptReady}/${summary.total}</div>
+          </div>
+          <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
+            <div class="text-[10px] text-gray-500">直展</div>
+            <div class="text-sm font-bold text-gray-100">${directCount}/${items.length}</div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3">
+        ${items.map(item => `
+          <article data-product-benchmark-gallery-item="${escapeHtml(item.id)}" data-product-benchmark-gallery-status="${escapeHtml(item.benchmarkStatus)}" class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/50">
+            <div class="relative aspect-[4/3] bg-bg-800">
+              <div class="absolute inset-0 flex items-center justify-center px-3 text-center text-[11px] leading-relaxed text-gray-500">本地样图未预览</div>
+              ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />` : ''}
+              <div class="absolute left-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(item.benchmarkStatus)}">${escapeHtml(item.benchmarkLabel)}</div>
+              <div class="absolute right-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${item.reviewRequired ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}">${escapeHtml(item.reviewLabel)}</div>
+            </div>
+            <div class="space-y-2 p-3">
+              <div>
+                <div class="text-sm font-semibold text-gray-100">${escapeHtml(item.title)}</div>
+                <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(item.categoryLabel)} · ${escapeHtml(item.templateId)}</div>
+              </div>
+              <p class="min-h-[34px] text-[11px] leading-relaxed text-gray-400 line-clamp-2">${escapeHtml(item.notes[0] || '已通过真实出图验收，可进入接单展示候选。')}</p>
+              <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500">
+                <span>Prompt ${item.promptQualityScore}</span>
+                <span>${escapeHtml(item.model)}</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button class="product-use-template-layer px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition" data-template-id="${escapeHtml(item.templateId)}">套用模板</button>
+                <button class="product-add-template-layer-shot px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-[11px] text-gray-200 transition" data-template-id="${escapeHtml(item.templateId)}">添加单张</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderClientDeliveryPack(project, showcase, clientPack) {
   const pack = clientPack || buildProductClientDeliveryPackage(project);
   const brief = pack.deliveryBrief || {};
@@ -1087,6 +1146,7 @@ export function renderProductImageView() {
       </div>
 
       ${renderProductTemplateGallery(showcase)}
+      ${renderProductBenchmarkGallery()}
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
       ${renderProductAcceptancePanel(acceptanceReport)}
 

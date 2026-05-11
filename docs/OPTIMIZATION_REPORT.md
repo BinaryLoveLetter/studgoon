@@ -1,5 +1,11 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图接单展示样例库
+- 新增 `getProductBenchmarkGalleryItems()`，把 live benchmark 结果整理为可复用的接单展示样例对象，包含品类、用途模板、模型、样图路径、Prompt 分数、benchmark 状态和交付前复核标记。
+- 商品图工作台首屏新增 `data-product-benchmark-gallery` “接单展示样例库”，直接展示 10 个真实 imge-2 出图验收样例，并提供“套用模板 / 添加单张”入口，让真实样图不再只停留在本地报告里。
+- 食品近景和说明线稿继续保留复核提示；其余通过样例作为展示候选，后续可直接扩展为客户作品集筛选、报价展示或 HTML 样例页。
+- 样图仍读取 git 忽略目录 `local-artifacts/product-benchmark-imge-2-next/20260511-live10/`，代码、测试和文档只记录安全路径与环境变量名称，不提交真实图片或任何 API Key。
+
 ## ✅ 2026-05-11：商品图真实 API 批量验收回流
 - 使用 RunningHub 官方低价版 `imge-2` 对商品图 benchmark 10 个案例执行 live 出图，覆盖护肤白底主图、硬光海报、香水高级广告、食品质感近景、珠宝微距、数码白底主图、家居生活方式、服饰套装、说明线稿和服务说明扁平图。
 - 本轮真实出图结果为 10/10 成功，Prompt Quality 为 10/10；历史超时的 `flat_vector_service` 已单独复测并在完整批量验收中成功返回成图。

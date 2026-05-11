@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRODUCT_IMAGE_BENCHMARK_CASES,
+  getProductBenchmarkGalleryItems,
   getProductImageBenchmarkSummary,
   getProductPromptTemplateBenchmark,
   getProductShotBenchmarkProfile,
@@ -20,6 +21,28 @@ describe('ProductBenchmark', () => {
       promptReadyRate: 100,
     });
     expect(JSON.stringify(summary)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('builds a reusable client showcase gallery from live benchmark outputs', () => {
+    const gallery = getProductBenchmarkGalleryItems();
+    const food = gallery.find(item => item.id === 'food_texture_closeup');
+    const service = gallery.find(item => item.id === 'flat_vector_service');
+
+    expect(gallery).toHaveLength(10);
+    expect(gallery.every(item => item.imageUrl.startsWith('/local-artifacts/product-benchmark-imge-2-next/20260511-live10/'))).toBe(true);
+    expect(gallery.every(item => item.model === 'imge-2')).toBe(true);
+    expect(gallery.every(item => item.promptQualityScore === 100)).toBe(true);
+    expect(food).toMatchObject({
+      categoryLabel: '食品饮品',
+      reviewRequired: true,
+      reviewLabel: '交付前复核',
+    });
+    expect(service).toMatchObject({
+      title: '服务说明图',
+      benchmarkStatus: 'stable',
+      readyForShowcase: true,
+    });
+    expect(JSON.stringify(gallery)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
   it('classifies stable, review and rerun-required templates', () => {

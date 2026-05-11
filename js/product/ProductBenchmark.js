@@ -113,6 +113,39 @@ export const PRODUCT_IMAGE_BENCHMARK_CASES = [
   },
 ];
 
+const PRODUCT_BENCHMARK_CATEGORY_LABELS = {
+  skincare: '护肤美妆',
+  fragrance: '香水香氛',
+  packaged_food: '食品饮品',
+  jewelry: '首饰珠宝',
+  electronics: '数码电商',
+  home_living: '家居生活',
+  apparel: '服饰配件',
+  general: '服务说明',
+};
+
+const PRODUCT_BENCHMARK_TEMPLATE_LABELS = {
+  amazon_compliance_main: '白底主图',
+  hard_shadow_social_poster: '硬光海报',
+  luxury_reflection: '高级广告',
+  food_texture_closeup: '质感近景',
+  jewelry_macro_detail: '珠宝微距',
+  xiaohongshu_lifestyle: '生活方式图',
+  marketplace_bundle: '套装组合图',
+  instruction_line_detail: '说明线稿',
+  benefit_scene_detail: '服务说明图',
+};
+
+function toBenchmarkAssetPath(reportDir = '', outputFile = '') {
+  return [reportDir, outputFile].filter(Boolean).join('/').replace(/\\/g, '/');
+}
+
+function requiresManualReview(item = {}, templateBenchmark = {}) {
+  const notes = Array.isArray(item.notes) ? item.notes : [];
+  return templateBenchmark.status === 'review_required'
+    || notes.some(note => /manual|review|check|复核|检查/i.test(note));
+}
+
 export function getProductImageBenchmarkSummary() {
   const total = PRODUCT_IMAGE_BENCHMARK_CASES.length;
   const success = PRODUCT_IMAGE_BENCHMARK_CASES.filter(item => item.status === 'SUCCESS').length;
@@ -128,6 +161,37 @@ export function getProductImageBenchmarkSummary() {
     successRate: total ? Math.round((success / total) * 100) : 0,
     promptReadyRate: total ? Math.round((promptReady / total) * 100) : 0,
   };
+}
+
+export function getProductBenchmarkGalleryItems() {
+  const summary = getProductImageBenchmarkSummary();
+  return PRODUCT_IMAGE_BENCHMARK_CASES
+    .filter(item => item.status === 'SUCCESS' && item.outputFile)
+    .map((item, index) => {
+      const templateBenchmark = getProductPromptTemplateBenchmark(item.templateId);
+      const assetPath = toBenchmarkAssetPath(summary.reportDir, item.outputFile);
+      const reviewRequired = requiresManualReview(item, templateBenchmark);
+      return {
+        id: item.id,
+        index: index + 1,
+        title: PRODUCT_BENCHMARK_TEMPLATE_LABELS[item.templateId] || item.templateId,
+        categoryLabel: PRODUCT_BENCHMARK_CATEGORY_LABELS[item.categoryTemplateId] || item.categoryTemplateId,
+        templateId: item.templateId,
+        categoryTemplateId: item.categoryTemplateId,
+        visualStylePresetId: item.visualStylePresetId,
+        model: summary.model,
+        imageFile: item.outputFile,
+        assetPath,
+        imageUrl: assetPath ? `/${assetPath}` : '',
+        promptQualityScore: item.promptQualityScore,
+        benchmarkStatus: templateBenchmark.status,
+        benchmarkLabel: templateBenchmark.label,
+        reviewLabel: reviewRequired ? '交付前复核' : '展示候选',
+        reviewRequired,
+        readyForShowcase: !reviewRequired,
+        notes: Array.from(new Set([...(item.notes || []), ...(templateBenchmark.notes || [])])),
+      };
+    });
 }
 
 export function getProductPromptTemplateBenchmark(templateId = '') {

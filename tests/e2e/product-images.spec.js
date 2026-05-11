@@ -74,6 +74,9 @@ function readProductContract(page) {
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
       hasProductTemplateGallery: !!document.querySelector('[data-product-template-gallery="ready"]'),
+      hasProductBenchmarkGallery: !!document.querySelector('[data-product-benchmark-gallery="ready"]'),
+      productBenchmarkGalleryItems: document.querySelectorAll('[data-product-benchmark-gallery-item]').length,
+      productBenchmarkGalleryStatuses: [...document.querySelectorAll('[data-product-benchmark-gallery-item]')].map(item => item.getAttribute('data-product-benchmark-gallery-status')),
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
@@ -118,6 +121,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-template-gallery="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: '商品模板图' })).toBeVisible();
+  await expect(page.locator('[data-product-benchmark-gallery="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(10);
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
   await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
   await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
@@ -248,10 +253,13 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,
     hasProductTemplateGallery: true,
+    hasProductBenchmarkGallery: true,
+    productBenchmarkGalleryItems: 10,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);
   expect(afterGenerate.deliveryDecisionBadges.length).toBeGreaterThan(0);
   expect(afterGenerate.deliveryDecisionBadges).toEqual(expect.arrayContaining(['blocked']));
+  expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));
 });
