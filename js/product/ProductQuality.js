@@ -17,6 +17,10 @@ function resolveProductShowcase(projectOrShowcase = {}) {
   return projectOrShowcase || {};
 }
 
+function uniqueItems(items = []) {
+  return [...new Set(items.map(item => toText(item)).filter(Boolean))];
+}
+
 export function evaluateProductShotQuality(shot = {}, showcase = {}) {
   const promptLength = toText(shot.prompt).length;
   const hasImage = !!toText(shot.imageUrl);
@@ -141,14 +145,65 @@ export function evaluateProductShotQuality(shot = {}, showcase = {}) {
   }
 
   score = Math.max(0, Math.min(100, Math.round(score)));
+  const failedChecks = checks.filter(check => !check.passed).map(check => check.issue || check.label);
+  const blockers = [];
+  const rerunReasons = [];
+  const reviewNotes = [];
+
+  if (status === 'failed') blockers.push('生成失败');
+  if (!hasImage) blockers.push('没有成图');
+  if (status === 'pending' || status === 'running') blockers.push('仍在生成队列中');
+  if (hasMockImage) rerunReasons.push('疑似占位图，不能作为接单样图');
+  if (benchmark.status === 'rerun_required') rerunReasons.push(...benchmark.warnings);
+  if (score < 50 && status === 'completed') rerunReasons.push('成图质量分低于 50');
+  if (score >= 50 && score < 70) reviewNotes.push('成图质量分低于交付线');
+  if (benchmark.status === 'review_required') reviewNotes.push(...benchmark.warnings);
+  if (benchmark.status === 'untested') reviewNotes.push('该模板暂无真实 imge-2 基准样图');
+  if (isLineArt) reviewNotes.push('线稿/说明图需要人工检查结构是否可读');
+  if (!promptQuality.ready) reviewNotes.push('Prompt 质检未完全通过');
+  reviewNotes.push(...failedChecks.slice(0, 3));
+
+  const deliveryDecision = (() => {
+    const uniqueBlockers = uniqueItems(blockers);
+    const uniqueRerunReasons = uniqueItems(rerunReasons);
+    const uniqueReviewNotes = uniqueItems(reviewNotes);
+    const level = uniqueBlockers.length
+      ? 'blocked'
+      : uniqueRerunReasons.length
+        ? 'rerun'
+        : uniqueReviewNotes.length
+          ? 'review'
+          : 'deliverable';
+    const label = {
+      deliverable: '可直接交付',
+      review: '需人工复核',
+      rerun: '建议重跑',
+      blocked: '暂不可交付',
+    }[level];
+    return {
+      level,
+      label,
+      directDeliverable: level === 'deliverable',
+      needsReview: level === 'review',
+      needsRerun: level === 'rerun',
+      blocked: level === 'blocked',
+      blockers: uniqueBlockers,
+      rerunReasons: uniqueRerunReasons,
+      reviewNotes: uniqueReviewNotes,
+      risks: uniqueItems([...uniqueBlockers, ...uniqueRerunReasons, ...uniqueReviewNotes]),
+    };
+  })();
+
   return {
     score,
     ready: score >= 70 && status === 'completed' && hasImage && !hasMockImage,
+    directDeliverable: deliveryDecision.directDeliverable,
     downloadable: status === 'completed' && hasImage,
     hasMockImage,
     issues,
     warnings,
     checks,
+    deliveryDecision,
     promptQuality,
     benchmark,
     label: score >= 85 ? '优秀' : score >= 70 ? '可交付' : score >= 50 ? '需复核' : '需重做',
@@ -173,9 +228,39 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
   const mockImages = shotReports.filter(report => report.hasMockImage).length;
   const templateShots = shots.filter(shot => toText(shot.promptTemplateId)).length;
   const readyShots = shotReports.filter(report => report.ready).length;
+  const decisionCounts = shotReports.reduce((counts, report) => {
+    const level = report.deliveryDecision?.level || 'blocked';
+    counts[level] = (counts[level] || 0) + 1;
+    return counts;
+  }, { deliverable: 0, review: 0, rerun: 0, blocked: 0 });
   const passedChecks = shotReports.reduce((sum, report) => sum + report.checks.filter(check => check.passed).length, 0);
   const totalChecks = shotReports.reduce((sum, report) => sum + report.checks.length, 0);
   const qualityCheckRate = totalChecks ? Math.round((passedChecks / totalChecks) * 100) : 0;
+  const outputAuditRate = total ? Math.round(((decisionCounts.deliverable + decisionCounts.review * 0.5) / total) * 100) : 0;
+  const riskCounts = new Map();
+  for (const report of shotReports) {
+    for (const risk of report.deliveryDecision?.risks || []) {
+      riskCounts.set(risk, (riskCounts.get(risk) || 0) + 1);
+    }
+  }
+  const topRisks = Array.from(riskCounts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+  const priorityItems = shotReports
+    .filter(report => report.deliveryDecision?.level !== 'deliverable')
+    .sort((a, b) => {
+      const weight = { blocked: 3, rerun: 2, review: 1, deliverable: 0 };
+      return (weight[b.deliveryDecision?.level] || 0) - (weight[a.deliveryDecision?.level] || 0)
+        || a.score - b.score;
+    })
+    .slice(0, 6)
+    .map(report => ({
+      shotId: report.shotId,
+      title: report.title,
+      score: report.score,
+      decision: report.deliveryDecision,
+    }));
   const averageShotScore = total
     ? Math.round(shotReports.reduce((sum, report) => sum + report.score, 0) / total)
     : 0;
@@ -209,9 +294,16 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
     ].filter(Boolean),
     warnings: [
       readyShots < 4 ? '接单案例建议至少保留 4 张可交付成图' : '',
+      decisionCounts.deliverable < Math.min(4, Math.max(1, total)) ? '直接可交付成图不足，建议先处理重跑/复核项' : '',
       styleCoverage < 3 ? '风格覆盖不足，建议包含主图、海报、场景和细节' : '',
       templateShots === 0 ? '可套用模板提示词提高案例复用效率' : '',
     ].filter(Boolean),
+    audit: {
+      decisionCounts,
+      topRisks,
+      priorityItems,
+      outputAuditRate,
+    },
     metrics: {
       total,
       completed,
@@ -222,9 +314,14 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
       templateShots,
       mockImages,
       readyShots,
+      directDeliverable: decisionCounts.deliverable,
+      reviewRequired: decisionCounts.review,
+      rerunRequired: decisionCounts.rerun,
+      blockedOutputs: decisionCounts.blocked,
       styleCoverage,
       averageShotScore,
       qualityCheckRate,
+      outputAuditRate,
     },
   };
 }

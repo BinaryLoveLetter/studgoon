@@ -327,6 +327,15 @@ function qualityBadgeClass(level) {
   }[level] || 'bg-bg-700 text-gray-400 border-line';
 }
 
+function deliveryDecisionClass(level) {
+  return {
+    deliverable: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
+    review: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+    rerun: 'border-rose-500/25 bg-rose-500/10 text-rose-300',
+    blocked: 'border-line bg-bg-800 text-gray-400',
+  }[level] || 'border-line bg-bg-800 text-gray-400';
+}
+
 function toDisplayText(value) {
   return String(value ?? '').trim();
 }
@@ -688,6 +697,13 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
 function renderProductOutputManager(showcase, outputReport) {
   const batchSummary = buildProductBatchActionSummary(showcase);
   const firstIssue = [...outputReport.issues, ...outputReport.warnings][0] || '成品状态正常，可按需下载或复制 Prompt。';
+  const audit = outputReport.audit || { decisionCounts: {}, topRisks: [], priorityItems: [], outputAuditRate: 0 };
+  const decisionCounts = {
+    deliverable: audit.decisionCounts?.deliverable || 0,
+    review: audit.decisionCounts?.review || 0,
+    rerun: audit.decisionCounts?.rerun || 0,
+    blocked: audit.decisionCounts?.blocked || 0,
+  };
   const modelToneClass = {
     emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
     sky: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
@@ -767,6 +783,38 @@ function renderProductOutputManager(showcase, outputReport) {
         <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-700">
           <div class="h-full rounded-full bg-accent" style="width:${Math.max(0, Math.min(100, outputReport.metrics.qualityCheckRate || 0))}%"></div>
         </div>
+      </div>
+      <div data-product-output-audit="ready" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">输出质检决策</div>
+            <div class="mt-0.5 text-[10px] text-gray-500">按成图状态、占位图、基准模型、线稿风险和 Prompt 质检综合判定。</div>
+          </div>
+          <span class="${audit.outputAuditRate >= 80 ? 'text-emerald-300' : audit.outputAuditRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${audit.outputAuditRate || 0}%</span>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2">
+          <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
+            <div class="text-[10px] text-emerald-300/80">直交</div>
+            <div class="text-lg font-bold text-emerald-300">${decisionCounts.deliverable}</div>
+          </div>
+          <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
+            <div class="text-[10px] text-amber-300/80">复核</div>
+            <div class="text-lg font-bold text-amber-300">${decisionCounts.review}</div>
+          </div>
+          <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
+            <div class="text-[10px] text-rose-300/80">重跑</div>
+            <div class="text-lg font-bold text-rose-300">${decisionCounts.rerun}</div>
+          </div>
+          <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
+            <div class="text-[10px] text-gray-500">阻断</div>
+            <div class="text-lg font-bold text-gray-200">${decisionCounts.blocked}</div>
+          </div>
+        </div>
+        ${audit.topRisks?.length ? `
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            ${audit.topRisks.slice(0, 4).map(item => `<span class="rounded-full border border-line/60 bg-bg-900/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item.label)} × ${item.count}</span>`).join('')}
+          </div>
+        ` : ''}
       </div>
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         ${escapeHtml(firstIssue)}
@@ -858,6 +906,7 @@ function renderShotCard(shot) {
   const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
   const passedChecks = quality.checks.filter(check => check.passed).length;
   const benchmark = quality.benchmark;
+  const decision = quality.deliveryDecision || {};
   return `
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
@@ -883,6 +932,7 @@ function renderShotCard(shot) {
         <p class="mt-2 text-[11px] leading-relaxed text-gray-500 line-clamp-3">${escapeHtml(shot.prompt || '')}</p>
         <div class="mt-2 flex flex-wrap gap-1">
           <span data-product-benchmark="${escapeHtml(benchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(benchmark.status)}">${escapeHtml(benchmark.label)}</span>
+          <span data-product-delivery-decision="${escapeHtml(decision.level || 'blocked')}" class="rounded-full border px-2 py-0.5 text-[10px] ${deliveryDecisionClass(decision.level)}">${escapeHtml(decision.label || '暂不可交付')}</span>
           ${quality.checks.slice(0, 5).map(check => `
             <span class="rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${check.passed ? '✓' : '!'} ${escapeHtml(check.label)}</span>
           `).join('')}

@@ -67,7 +67,9 @@ function readProductContract(page) {
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
+      hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
+      deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
     };
   });
@@ -134,6 +136,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
@@ -230,8 +233,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
     hasBatchCommander: true,
+    hasOutputAudit: true,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);
+  expect(afterGenerate.deliveryDecisionBadges.length).toBeGreaterThan(0);
+  expect(afterGenerate.deliveryDecisionBadges).toEqual(expect.arrayContaining(['blocked']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));
 });

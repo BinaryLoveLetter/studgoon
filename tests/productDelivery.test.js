@@ -35,6 +35,8 @@ describe('ProductDelivery', () => {
     expect(manifest.samplePackId).toBe('skincare_client_demo');
     expect(manifest.summary.total).toBe(8);
     expect(manifest.summary.downloadable).toBe(5);
+    expect(manifest.summary.outputAuditRate).toBeGreaterThanOrEqual(0);
+    expect(manifest.summary.directDeliverable + manifest.summary.reviewRequired + manifest.summary.rerunRequired + manifest.summary.blockedOutputs).toBe(8);
     expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
     expect(manifest.portfolio.recommendedPackageId).toBeTruthy();
     expect(manifest.serviceOffer.packages.length).toBeGreaterThanOrEqual(3);
@@ -42,6 +44,9 @@ describe('ProductDelivery', () => {
     expect(manifest.shots[0]).toMatchObject({
       model: DEFAULT_PRODUCT_IMAGE_MODEL,
       status: 'completed',
+      deliveryDecision: expect.objectContaining({
+        level: expect.any(String),
+      }),
     });
     expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });

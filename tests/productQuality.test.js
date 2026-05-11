@@ -36,10 +36,49 @@ describe('ProductQuality', () => {
 
     expect(outputReport.metrics.failed).toBe(1);
     expect(outputReport.metrics.mockImages).toBe(1);
+    expect(outputReport.audit.decisionCounts.blocked).toBeGreaterThan(0);
+    expect(outputReport.audit.decisionCounts.rerun).toBeGreaterThan(0);
+    expect(outputReport.audit.priorityItems.length).toBeGreaterThan(0);
+    expect(outputReport.audit.topRisks.length).toBeGreaterThan(0);
     expect(outputReport.issues.join(' ')).toContain('疑似占位图');
     expect(rerunPlan.ready).toBe(false);
     expect(rerunPlan.items.map(item => item.index)).toEqual(expect.arrayContaining([1, 2, 3]));
     expect(rerunPlan.items.some(item => item.promptPatch.includes('full product visible'))).toBe(true);
+  });
+
+  it('classifies output delivery decisions for direct delivery, review and rerun', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'electronics_marketplace_demo');
+    const [stable, lineArt, placeholder] = showcase.shots;
+
+    stable.promptTemplateId = 'amazon_compliance_main';
+    stable.visualStylePresetId = 'studio_packshot_high_key';
+    stable.status = 'completed';
+    stable.imageUrl = 'stable.png';
+
+    lineArt.promptTemplateId = 'instruction_line_detail';
+    lineArt.visualStylePresetId = 'clean_instruction_line_art';
+    lineArt.status = 'completed';
+    lineArt.imageUrl = 'line-art.png';
+
+    placeholder.status = 'completed';
+    placeholder.imageUrl = 'https://placehold.co/1024x1024';
+
+    const stableQuality = evaluateProductShotQuality(stable, showcase);
+    const lineArtQuality = evaluateProductShotQuality(lineArt, showcase);
+    const placeholderQuality = evaluateProductShotQuality(placeholder, showcase);
+    const outputReport = evaluateProductOutputs(showcase);
+
+    expect(stableQuality.deliveryDecision.level).toBe('deliverable');
+    expect(stableQuality.directDeliverable).toBe(true);
+    expect(lineArtQuality.deliveryDecision.level).toBe('review');
+    expect(lineArtQuality.deliveryDecision.reviewNotes.join(' ')).toContain('线稿');
+    expect(placeholderQuality.deliveryDecision.level).toBe('rerun');
+    expect(outputReport.metrics.directDeliverable).toBeGreaterThan(0);
+    expect(outputReport.metrics.reviewRequired).toBeGreaterThan(0);
+    expect(outputReport.metrics.rerunRequired).toBeGreaterThan(0);
+    expect(outputReport.metrics.outputAuditRate).toBeGreaterThan(0);
   });
 
   it('summarizes batch generation groups for missing, risk and ready shots', () => {

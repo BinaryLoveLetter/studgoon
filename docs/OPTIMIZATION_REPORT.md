@@ -1,5 +1,13 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图出图结果质检增强
+- 商品图单图质量评估新增 `deliveryDecision` 决策层，把每张图统一判定为“可直接交付 / 需人工复核 / 建议重跑 / 暂不可交付”，决策会综合成图状态、占位图、实测 benchmark、线稿风险、Prompt 质检和交付检查项。
+- 成品管理新增“输出质检决策”面板，聚合直交、复核、重跑、阻断数量，并展示高频风险原因，用户不需要只看总分猜哪些图该先处理。
+- 交付清单 manifest 同步写入每张图的 `deliveryDecision`、`directDeliverable` 和整体输出审核指标，方便后续作品集/报价包继续复用同一套质检结论。
+- 新增/更新 `tests/productQuality.test.js`、`tests/productDelivery.test.js` 和商品图 E2E，覆盖直交/复核/重跑/阻断分类、manifest 字段和工作台输出质检面板。
+- 验证：`node --check js/product/ProductQuality.js`、`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productQuality.test.js tests/productDelivery.test.js` 和 `npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 已通过。安全说明：本轮未写入、输出或提交任何 API Key。
+- 当前商品图阶段进度：阶段 3/5 “出图结果质检增强”完成；剩余阶段为交付包优化、端到端验收。
+
 ## ✅ 2026-05-11：商品图模板分层选择
 - 商品图 Prompt 模板新增面向接单场景的分层元数据：成交入口、视觉吸引、内容传播、说服转化、活动转化；每层包含推荐模板、适用渠道、尺寸集合和模板数量。
 - 工作台 Brief 区新增“模板分层”卡片，用户可以先按用途层级浏览模板，再从层级内直接切换具体模板或按推荐模板添加单张方案。
