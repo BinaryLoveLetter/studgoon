@@ -910,7 +910,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           <div class="text-lg font-bold ${pack.ready ? 'text-emerald-400' : brief.status === 'blocked' ? 'text-rose-400' : 'text-amber-400'}">${escapeHtml(brief.statusLabel || (pack.ready ? '可发布' : '待补齐'))}</div>
         </div>
       </div>
-      <div data-product-final-checklist="${escapeHtml(finalChecklist.status || 'draft')}" data-product-final-checklist-safe="${finalChecklist.safeToDeliver ? 'true' : 'false'}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+      <div data-product-final-checklist="${escapeHtml(finalChecklist.status || 'draft')}" data-product-final-checklist-safe="${finalChecklist.readyToSend ? 'true' : 'false'}" data-product-final-checklist-not-blocked="${finalChecklist.notBlocked ? 'true' : 'false'}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -920,7 +920,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             </div>
             <p class="mt-1 text-[11px] leading-relaxed text-gray-400">发给客户前统一核对资料、成图、质检、作品集、报价、橱窗、接单模拟和导出安全。</p>
           </div>
-          <div class="shrink-0 grid grid-cols-3 gap-2 text-center">
+          <div class="shrink-0 grid grid-cols-4 gap-2 text-center">
             <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
               <div class="text-[10px] text-gray-500">得分</div>
               <div class="text-base font-bold text-accent">${finalChecklist.score || 0}</div>
@@ -932,6 +932,10 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
               <div class="text-[10px] text-gray-500">阻断</div>
               <div class="text-base font-bold ${finalChecklist.metrics?.blockingChecks ? 'text-rose-300' : 'text-emerald-300'}">${finalChecklist.metrics?.blockingChecks || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">可发</div>
+              <div class="text-base font-bold ${finalChecklist.readyToSend ? 'text-emerald-300' : finalChecklist.notBlocked ? 'text-amber-300' : 'text-rose-300'}">${finalChecklist.readyToSend ? '是' : '否'}</div>
             </div>
           </div>
         </div>

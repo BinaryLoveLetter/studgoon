@@ -1,6 +1,6 @@
 import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, updateCharacter, updateAsset, getPromptTemplates, closeModal, addConsistencyAnchor } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
-import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
+import { getApiStatus, isMockMode, getAllProviders, detectProviderFromUrl, getApiConfig, getClientCredentialStorageStatus, getProviderInfo, getAllVideoProviders, getVideoConfig, getVideoStatus, getAllTTSProviders, getTTSConfig, getTTSStatus } from '../api.js';
 import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConfig } from '../llm.js';
 import { getComposeState } from '../compose.js';
 import { getBackendConfig, loginBackend, registerBackend, testBackendHealth } from '../backendClient.js';
@@ -340,6 +340,7 @@ export function renderModal() {
   } else if (state.modalOpen === 'settings' || state.modalOpen === 'api-config' || state.modalOpen === 'llm-config') {
     const apiStatus = getApiStatus();
     const apiConfig = getApiConfig();
+    const credentialStatus = getClientCredentialStorageStatus();
     const apiProviders = getAllProviders();
     const currentApiProvider = apiStatus.provider || 'runninghub';
     const apiProviderOpts = apiProviders.map(p =>
@@ -421,6 +422,11 @@ export function renderModal() {
         </label>
         <p class="text-[11px] text-gray-500">后端代理会从服务端环境变量读取供应商密钥；浏览器只保存后端地址和登录凭证。</p>`;
     } else if (settingsTab === 'comfyui') {
+      const credentialNoticeClass = credentialStatus.level === 'warn'
+        ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
+        : credentialStatus.level === 'safe'
+          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200'
+          : 'border-line/40 bg-bg-800/45 text-gray-400';
       tabContent = `
         <div class="flex items-center gap-3 p-3 rounded-xl ${apiStatus.isReady ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-amber-500/10 border border-amber-500/20'} mb-4">
           <div class="w-3 h-3 rounded-full ${apiStatus.isReady ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></div>
@@ -449,6 +455,9 @@ export function renderModal() {
           ${inputField('modalApiUrl', 'API URL', { value: apiConfig.customApiUrl || '', placeholder: 'https://api.example.com' })}
           <div id="detectedProviderHint" class="p-2 rounded-lg bg-bg-700 border border-line text-xs text-gray-400 hidden"></div>
           ${inputField('modalApiKeyCustom', 'API Key', { type: 'password', value: apiConfig.customApiKey || '', placeholder: '输入 API Key' })}
+        </div>
+        <div data-client-credential-storage="${escapeHtml(credentialStatus.status)}" class="rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${credentialNoticeClass}">
+          ${escapeHtml(credentialStatus.message)}
         </div>
         ${gridRow([
           inputField('modalApiMode', '模式', { type: 'select', value: modeOpts }),
@@ -479,6 +488,11 @@ export function renderModal() {
       const otherProviders = apiProviders.filter(p => !p.recommended);
       const currentProviderInfo = apiProviders.find(p => p.id === currentApiProvider) || apiProviders[0];
       const currentModels = currentProviderInfo?.models || [];
+      const credentialNoticeClass = credentialStatus.level === 'warn'
+        ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
+        : credentialStatus.level === 'safe'
+          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200'
+          : 'border-line/40 bg-bg-800/45 text-gray-400';
       const modelOpts = currentModels.length > 0
         ? (() => {
             if (currentProviderInfo?.id === 'runninghub') {
@@ -540,6 +554,7 @@ export function renderModal() {
 
         <div class="space-y-3">
           ${currentProviderInfo?.authType !== 'none' ? inputField('modalImageApiKey', apiStatus.backendProxy ? `${currentProviderInfo?.authLabel || 'API Key'}（可选）` : (currentProviderInfo?.authLabel || 'API Key'), { type: 'password', value: currentApiProvider === 'runninghub' ? (apiConfig.runninghubApiKey || '') : (apiConfig.customApiKey || ''), placeholder: apiStatus.backendProxy ? '后端代理已配置，可留空' : (currentProviderInfo?.authPlaceholder || '输入 API Key') }) : ''}
+          ${currentProviderInfo?.authType !== 'none' ? `<div data-client-credential-storage="${escapeHtml(credentialStatus.status)}" class="rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${credentialNoticeClass}">${escapeHtml(credentialStatus.message)}</div>` : ''}
           ${modelOpts ? inputField('modalImageModel', '生图模型', { type: 'select', value: `<option value="">默认模型</option>${modelOpts}` }) : ''}
           <div id="rhModelInfo" class="${currentApiProvider === 'runninghub' && currentModels.length > 0 ? '' : 'hidden'} p-2 rounded-lg bg-bg-800/50 border border-line/20">
             <div class="text-[11px] text-gray-400" id="rhModelDesc">${(() => {

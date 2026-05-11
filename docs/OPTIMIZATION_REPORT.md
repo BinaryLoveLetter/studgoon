@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：交付安全与密钥存储语义收紧
+- 收紧商品图最终交付检查：新增 `notBlocked` 与 `readyToSend`，现在“无阻断但仍需人工复核”不再被误判为可直接发客户；manifest 同步输出 `finalChecklistNotBlocked`、`finalChecklistReady` 和敏感扫描命中数。
+- 新增交付包递归敏感信息扫描与脱敏输出，覆盖商品 Brief、服务说明、全部 shot 的 Prompt/反向词/图片地址、报价、橱窗、接单模拟和重跑计划；命中疑似凭据时会阻断 `export_safety`，扫描报告只保留路径和模式，不保留原值。
+- 客户交付包与 manifest 增加敏感文本脱敏保护，避免用户误把凭据写进 Prompt 或商品信息后被原样带入导出材料。
+- 前端生图设置新增 `getClientCredentialStorageStatus()` 与可视化提示：浏览器保存的供应商 Key 标为 warning，后端代理托管密钥标为 safe；后端代理存在且用户留空 Key 时会清理本地已保存的生图密钥。
+- 验证：`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`node --check js/api.js`、`node --check js/render/renderModal.js`、`node --check js/handlers/handlersModal.js`、`npm.cmd test -- tests/productDelivery.test.js tests/backendProxySecrets.test.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`、`npm.cmd audit --registry=https://registry.npmjs.org/` 均已通过。本轮未写入、输出或提交任何真实 API Key。
+
 ## ✅ 2026-05-12：商品图交付前最终检查清单 V1
 - 新增 `buildProductFinalDeliveryChecklist()`，在发给客户前统一检查商品资料、模型与 Prompt、全部成图、输出质检、客户作品集、商业展示、报价规则、接单橱窗、真实接单模拟和导出安全 10 个交付闸门。
 - 客户交付包和 manifest 同步写入 `finalChecklist`、`finalChecklistStatus`、`finalChecklistReady`、`finalChecklistScore`、`finalChecklistBlocked`，让 JSON 清单、客户作品集、工作台预览和复制文案使用同一份最终结论。

@@ -18,6 +18,11 @@ import {
   saveBackendConfig,
   testBackendHealth,
 } from '../js/backendClient.js';
+import {
+  getApiConfig,
+  getClientCredentialStorageStatus,
+  saveApiConfig,
+} from '../js/api.js';
 import { getLlmStatus } from '../js/llm.js';
 
 describe('backend proxy secret isolation', () => {
@@ -129,6 +134,47 @@ describe('backend proxy secret isolation', () => {
       hasAuthToken: false,
     });
     expect(localStorage.getItem('studgoon_backend_config')).not.toContain('do-not-store');
+  });
+
+  it('reports browser-stored image provider keys as a warning', () => {
+    saveApiConfig({
+      provider: 'runninghub',
+      runninghubApiKey: 'client-image-key',
+      apiMode: 'live',
+    });
+
+    const status = getClientCredentialStorageStatus();
+
+    expect(status.status).toBe('client_stored');
+    expect(status.level).toBe('warn');
+    expect(status.hasClientStoredKey).toBe(true);
+    expect(status.fields).toContain('runninghubApiKey');
+  });
+
+  it('clears explicit empty image keys when backend proxy is configured', () => {
+    saveBackendConfig({
+      backendUrl: 'http://127.0.0.1:8787',
+    });
+    saveApiConfig({
+      provider: 'runninghub',
+      runninghubApiKey: 'client-image-key',
+      apiMode: 'live',
+    });
+
+    saveApiConfig({
+      provider: 'runninghub',
+      runninghubApiKey: '',
+      customApiKey: '',
+      apiMode: 'live',
+    });
+
+    const status = getClientCredentialStorageStatus();
+
+    expect(getApiConfig().runninghubApiKey).toBe('');
+    expect(status.status).toBe('server_managed');
+    expect(status.level).toBe('safe');
+    expect(status.backendProxy).toBe(true);
+    expect(status.hasClientStoredKey).toBe(false);
   });
 
   it('supports health, register, and login calls against the backend API', async () => {

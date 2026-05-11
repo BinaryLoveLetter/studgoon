@@ -763,6 +763,112 @@ function buildFinalChecklistItem({ id, label, group, passed, evidence, action, w
   };
 }
 
+const DELIVERY_SECRET_PATTERNS = [
+  {
+    id: 'bearer_token',
+    pattern: /\bbearer\s+[A-Za-z0-9._~+/=-]{20,}\b/gi,
+  },
+  {
+    id: 'api_key_assignment',
+    pattern: /\b(?:api[_-]?key|access[_-]?token|secret|token)\b\s*[:=]\s*['"]?[A-Za-z0-9._~+/=-]{12,}/gi,
+  },
+  {
+    id: 'openai_style_key',
+    pattern: /\bsk-[A-Za-z0-9_-]{12,}\b/g,
+  },
+  {
+    id: 'hex_token',
+    pattern: /\b[a-f0-9]{32,}\b/gi,
+  },
+];
+
+function maskSecretMatch(value = '') {
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  return text ? `[masked:${text.length}]` : '[masked]';
+}
+
+function appendSecretScanValue(value, path, result) {
+  if (value === null || value === undefined) return;
+  const type = typeof value;
+  if (type !== 'string' && type !== 'number' && type !== 'boolean') return;
+  const text = String(value);
+  if (!text.trim()) return;
+  result.checkedFields += 1;
+  for (const item of DELIVERY_SECRET_PATTERNS) {
+    item.pattern.lastIndex = 0;
+    let match;
+    while ((match = item.pattern.exec(text)) !== null) {
+      result.matches.push({
+        path,
+        patternId: item.id,
+        preview: maskSecretMatch(match[0]),
+      });
+      if (match[0].length === 0) break;
+    }
+  }
+}
+
+function walkSecretScanPayload(value, path, result, seen) {
+  if (value === null || value === undefined) return;
+  if (typeof value !== 'object') {
+    appendSecretScanValue(value, path, result);
+    return;
+  }
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => walkSecretScanPayload(item, `${path}[${index}]`, result, seen));
+    return;
+  }
+  for (const [key, child] of Object.entries(value)) {
+    const childPath = path ? `${path}.${key}` : key;
+    walkSecretScanPayload(child, childPath, result, seen);
+  }
+}
+
+export function scanProductDeliveryPayloadForSecrets(payload = {}) {
+  const result = {
+    safe: true,
+    checkedFields: 0,
+    matches: [],
+  };
+  walkSecretScanPayload(payload, '', result, new WeakSet());
+  result.safe = result.matches.length === 0;
+  return result;
+}
+
+function getGlobalSecretPattern(pattern) {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+  return new RegExp(pattern.source, flags);
+}
+
+export function redactProductDeliverySecretText(value = '') {
+  let text = String(value);
+  for (const item of DELIVERY_SECRET_PATTERNS) {
+    text = text.replace(getGlobalSecretPattern(item.pattern), `[redacted:${item.id}]`);
+  }
+  return text;
+}
+
+export function redactProductDeliveryPayloadSecrets(value, seen = new WeakMap()) {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') return redactProductDeliverySecretText(value);
+  if (typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  if (Array.isArray(value)) {
+    const copy = [];
+    seen.set(value, copy);
+    value.forEach(item => copy.push(redactProductDeliveryPayloadSecrets(item, seen)));
+    return copy;
+  }
+  const copy = {};
+  seen.set(value, copy);
+  for (const [key, child] of Object.entries(value)) {
+    copy[key] = redactProductDeliveryPayloadSecrets(child, seen);
+  }
+  return copy;
+}
+
 export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, options = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const outputs = options.outputs || evaluateProductOutputs(showcase);
@@ -800,15 +906,51 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
   const commercialReady = (metrics.commercialReadyRate || 0) >= 75
     && (metrics.averageCommercialScore || 0) >= 75
     && selectedCount >= Math.min(6, targetDeliverableCount);
-  const safeText = JSON.stringify({
-    productName: showcase.productName || '',
+  const secretScan = options.secretScan || scanProductDeliveryPayloadForSecrets({
+    product: {
+      name: showcase.productName || '',
+      category: showcase.category || '',
+      brandStyle: showcase.brandStyle || '',
+      audience: showcase.audience || '',
+      sellingPoints: showcase.sellingPoints || '',
+      packageDetails: showcase.packageDetails || '',
+      colorPalette: showcase.colorPalette || '',
+      referenceImageUrl: showcase.referenceImageUrl || '',
+    },
+    servicePoster: {
+      title: showcase.serviceTitle || '',
+      subtitle: showcase.serviceSubtitle || '',
+      deliverables: showcase.serviceDeliverables || '',
+      process: showcase.serviceProcess || '',
+      proof: showcase.serviceProof || '',
+      callToAction: showcase.serviceCallToAction || '',
+    },
+    shots: (Array.isArray(showcase.shots) ? showcase.shots : []).map((shot, index) => ({
+      index: index + 1,
+      id: shot.id || '',
+      title: shot.title || '',
+      channel: shot.channel || '',
+      typeId: shot.typeId || '',
+      styleId: shot.styleId || '',
+      visualStylePresetId: shot.visualStylePresetId || '',
+      promptTemplateId: shot.promptTemplateId || '',
+      prompt: shot.prompt || '',
+      negativePrompt: shot.neg || '',
+      imageUrl: shot.imageUrl || '',
+      referenceImageUrl: shot.referenceImageUrl || '',
+      model: shot.model || showcase.imageModelCustom || showcase.imageModel || '',
+    })),
     serviceOffer,
     quoteSheet,
     storefrontPage,
     orderSimulation,
+    deliveryBrief,
+    rerunPlan,
   });
-  const sensitivePattern = /(api[_-]?key|bearer\s+[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9]{12,}|[a-f0-9]{32,})/i;
-  const safePayload = !sensitivePattern.test(safeText);
+  const safePayload = secretScan.safe;
+  const secretEvidence = safePayload
+    ? `已扫描 ${secretScan.checkedFields} 个交付字段，未发现敏感凭据文本`
+    : `发现 ${secretScan.matches.length} 处疑似敏感凭据：${secretScan.matches.slice(0, 3).map(item => `${item.path || 'payload'}/${item.patternId}`).join('、')}`;
   const checks = [
     buildFinalChecklistItem({
       id: 'brief',
@@ -896,7 +1038,7 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
       label: '导出材料安全',
       group: '交付',
       passed: deliveryBrief.status === 'ready' && safePayload,
-      evidence: safePayload ? '交付包结构已生成，未发现敏感凭据文本' : '交付材料中疑似存在敏感凭据文本',
+      evidence: secretEvidence,
       action: '确认交付清单、客户作品集、报价说明和橱窗文案均不包含密钥或私密配置。',
       weight: 4,
     }),
@@ -910,7 +1052,9 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
   ].filter(Boolean);
   const totalWeight = checks.reduce((sum, check) => sum + check.weight, 0);
   const passedWeight = checks.reduce((sum, check) => sum + (check.passed ? check.weight : 0), 0);
-  const safeToDeliver = failedChecks.length === 0;
+  const notBlocked = failedChecks.length === 0;
+  const readyToSend = notBlocked && manualReviewItems.length === 0;
+  const safeToDeliver = readyToSend;
   const status = failedChecks.length
     ? 'blocked'
     : manualReviewItems.length
@@ -931,8 +1075,11 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
     version: 1,
     status,
     statusLabel,
+    notBlocked,
+    readyToSend,
     safeToDeliver,
     manualReviewRequired: manualReviewItems.length > 0,
+    secretScan,
     score: totalWeight ? Math.round((passedWeight / totalWeight) * 100) : 0,
     passRate: checks.length ? Math.round((passedChecks.length / checks.length) * 100) : 0,
     checks,
@@ -949,6 +1096,9 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
       totalShots: metrics.total || 0,
       outputAuditRate: metrics.outputAuditRate || 0,
       commercialReadyRate: metrics.commercialReadyRate || 0,
+      notBlocked,
+      readyToSend,
+      secretScanMatches: secretScan.matches.length,
       orderSimulationStatus: orderSimulation.status,
       storefrontStatus: storefrontPage.status,
     },
@@ -1018,7 +1168,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       negativePrompt: shot.neg || '',
     };
   });
-  return {
+  const manifest = {
     version: 1,
     generatedAt: new Date().toISOString(),
     projectId: projectOrShowcase.id || '',
@@ -1073,9 +1223,11 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       orderSimulationStatus: orderSimulation.status,
       orderSimulationReady: orderSimulation.status === 'ready',
       finalChecklistStatus: finalChecklist.status,
-      finalChecklistReady: finalChecklist.safeToDeliver,
+      finalChecklistNotBlocked: finalChecklist.notBlocked,
+      finalChecklistReady: finalChecklist.readyToSend,
       finalChecklistScore: finalChecklist.score,
       finalChecklistBlocked: finalChecklist.metrics.blockingChecks,
+      finalChecklistSecretFindings: finalChecklist.metrics.secretScanMatches,
       rerunCandidates: rerunPlan.items.length,
     },
     portfolio: {
@@ -1098,6 +1250,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     warnings: outputs.warnings,
     shots,
   };
+  return redactProductDeliveryPayloadSecrets(manifest);
 }
 
 export function buildProductClientDeliveryPackage(projectOrShowcase = {}, options = {}) {
@@ -1129,7 +1282,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     storefrontPage,
     orderSimulation,
   });
-  return {
+  const pack = {
     version: 1,
     generatedAt: new Date().toISOString(),
     projectId: projectOrShowcase.id || '',
@@ -1138,6 +1291,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     category: showcase.category || '',
     samplePackId: showcase.samplePackId || '',
     ready: deliveryBrief.status === 'ready',
+    readyToSend: finalChecklist.readyToSend,
     portfolio,
     deliveryBrief,
     serviceOffer,
@@ -1152,6 +1306,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
       portfolio: `${showcase.productName || '商品图'}_客户作品集.md`,
     },
   };
+  return redactProductDeliveryPayloadSecrets(pack);
 }
 
 export function renderProductStorefrontMarkdown(projectOrShowcase = {}, options = {}) {
@@ -1268,7 +1423,8 @@ export function renderProductFinalDeliveryChecklistMarkdown(projectOrShowcase = 
     `- 最终状态：${checklist.statusLabel || checklist.status}`,
     `- 检查得分：${checklist.score || 0}`,
     `- 检查通过率：${checklist.passRate || 0}%`,
-    `- 可交付：${checklist.safeToDeliver ? '是' : '否'}`,
+    `- 无阻断项：${checklist.notBlocked ? '是' : '否'}`,
+    `- 可直接发客户：${checklist.readyToSend ? '是' : '否'}`,
     `- 需人工复核：${checklist.manualReviewRequired ? '是' : '否'}`,
     `- 商品：${pack.productName || '未命名商品'}`,
     `- 推荐套餐：${pack.serviceOffer?.recommendedPackage?.name || '待推荐'}`,

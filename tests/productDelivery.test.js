@@ -13,6 +13,7 @@ import {
   renderProductFinalDeliveryChecklistMarkdown,
   renderProductOrderSimulationMarkdown,
   renderProductStorefrontMarkdown,
+  scanProductDeliveryPayloadForSecrets,
 } from '../js/product/ProductDelivery.js';
 import {
   applyProductSamplePack,
@@ -113,7 +114,9 @@ describe('ProductDelivery', () => {
     expect(simulation.stages.every(stage => stage.status === 'done')).toBe(true);
     expect(simulation.conversation.length).toBe(7);
     expect(simulation.orderBrief.packageName).toBe(offer.recommendedPackage.name);
-    expect(finalChecklist.safeToDeliver).toBe(true);
+    expect(finalChecklist.notBlocked).toBe(true);
+    expect(finalChecklist.readyToSend).toBe(false);
+    expect(finalChecklist.safeToDeliver).toBe(false);
     expect(finalChecklist.status).toBe('review');
     expect(finalChecklist.checks).toHaveLength(10);
     expect(finalChecklist.blockingChecks).toHaveLength(0);
@@ -125,8 +128,11 @@ describe('ProductDelivery', () => {
     expect(pack.manifest.summary.storefrontReady).toBe(true);
     expect(pack.orderSimulation.status).toBe('ready');
     expect(pack.manifest.summary.orderSimulationReady).toBe(true);
-    expect(pack.finalChecklist.safeToDeliver).toBe(true);
-    expect(pack.manifest.summary.finalChecklistReady).toBe(true);
+    expect(pack.finalChecklist.notBlocked).toBe(true);
+    expect(pack.finalChecklist.readyToSend).toBe(false);
+    expect(pack.finalChecklist.safeToDeliver).toBe(false);
+    expect(pack.manifest.summary.finalChecklistNotBlocked).toBe(true);
+    expect(pack.manifest.summary.finalChecklistReady).toBe(false);
     expect(pack.manifest.summary.finalChecklistStatus).toBe('review');
     expect(pack.deliveryBrief.statusLabel).toBe('可发客户');
     expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
@@ -146,5 +152,126 @@ describe('ProductDelivery', () => {
     expect(finalChecklistMarkdown).toContain('商品图交付前最终检查清单');
     expect(finalChecklistMarkdown).toContain('最终状态');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('marks the final checklist ready only when no blockers or manual reviews remain', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'fragrance_luxury_demo');
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `ready-${index}.png`;
+    });
+
+    const outputs = {
+      ready: true,
+      score: 96,
+      issues: [],
+      warnings: [],
+      metrics: {
+        total: showcase.shots.length,
+        downloadable: showcase.shots.length,
+        completed: showcase.shots.length,
+        failed: 0,
+        pending: 0,
+        averageShotScore: 92,
+        styleCoverage: 100,
+        qualityCheckRate: 100,
+        outputAuditRate: 100,
+        directDeliverable: showcase.shots.length,
+        reviewRequired: 0,
+        rerunRequired: 0,
+        blockedOutputs: 0,
+        commercialReadyRate: 100,
+        averageCommercialScore: 92,
+      },
+    };
+    const portfolio = buildProductPortfolioSelection(showcase);
+    const rerunPlan = { items: [], summary: '无需重跑' };
+    const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
+    const serviceOffer = buildProductServiceOffer(showcase, portfolio);
+    const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
+    const storefrontPage = {
+      ...buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet),
+      status: 'ready',
+      statusLabel: '可发布',
+      readyToPublish: true,
+      metrics: {
+        checklistPassed: 5,
+        checklistTotal: 5,
+      },
+    };
+    const orderSimulation = buildProductOrderSimulation(project, {
+      outputs,
+      portfolio,
+      rerunPlan,
+      deliveryBrief,
+      serviceOffer,
+      quoteSheet,
+      storefrontPage,
+    });
+
+    const checklist = buildProductFinalDeliveryChecklist(project, {
+      outputs,
+      portfolio,
+      rerunPlan,
+      deliveryBrief,
+      serviceOffer,
+      quoteSheet,
+      storefrontPage,
+      orderSimulation,
+    });
+
+    expect(checklist.status).toBe('ready');
+    expect(checklist.notBlocked).toBe(true);
+    expect(checklist.readyToSend).toBe(true);
+    expect(checklist.safeToDeliver).toBe(true);
+    expect(checklist.manualReviewRequired).toBe(false);
+  });
+
+  it('blocks delivery when exported product payload contains secret-like text without exposing the value', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'fragrance_luxury_demo');
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `secret-scan-${index}.png`;
+    });
+    const secretLikeText = ['Bear', 'er demo_token_value_for_delivery_scan_1234567890'].join('');
+    showcase.shots[0].prompt = `${showcase.shots[0].prompt} ${secretLikeText}`;
+
+    const checklist = buildProductFinalDeliveryChecklist(project);
+    const pack = buildProductClientDeliveryPackage(project);
+    const exportSafety = checklist.checks.find(check => check.id === 'export_safety');
+    const serialized = JSON.stringify(checklist);
+    const exported = JSON.stringify(pack);
+
+    expect(exportSafety.passed).toBe(false);
+    expect(checklist.status).toBe('blocked');
+    expect(checklist.notBlocked).toBe(false);
+    expect(checklist.readyToSend).toBe(false);
+    expect(checklist.secretScan.safe).toBe(false);
+    expect(checklist.secretScan.matches.length).toBeGreaterThan(0);
+    expect(serialized).not.toContain(secretLikeText);
+    expect(serialized).toContain('[masked:');
+    expect(exported).not.toContain(secretLikeText);
+    expect(exported).toContain('[redacted:bearer_token]');
+  });
+
+  it('scans nested delivery payload fields for secret-like values', () => {
+    const value = ['api', 'Key=demo_value_for_scanner_1234567890'].join('');
+    const scan = scanProductDeliveryPayloadForSecrets({
+      product: {
+        sellingPoints: value,
+      },
+    });
+
+    expect(scan.safe).toBe(false);
+    expect(scan.checkedFields).toBe(1);
+    expect(scan.matches[0]).toMatchObject({
+      path: 'product.sellingPoints',
+      patternId: expect.any(String),
+    });
+    expect(JSON.stringify(scan)).not.toContain(value);
   });
 });

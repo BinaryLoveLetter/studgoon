@@ -536,8 +536,23 @@ export function getApiConfig() {
   };
 }
 
+function getStoredApiConfig() {
+  const raw = localStorage.getItem(API_CONFIG_KEY);
+  if (!raw) return {};
+  try {
+    return decryptConfigSync(JSON.parse(raw)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
 export function saveApiConfig(config) {
-  const current = getApiConfig();
+  const stored = getStoredApiConfig();
+  const current = {
+    ...getApiConfig(),
+    runninghubApiKey: stored.runninghubApiKey || '',
+    customApiKey: stored.customApiKey || '',
+  };
   const merged = {
     ...current,
     ...config,
@@ -545,7 +560,53 @@ export function saveApiConfig(config) {
     scannedModels: config.scannedModels || current.scannedModels || [],
     lastScanTime: config.lastScanTime || current.lastScanTime || null,
   };
+  if (hasBackendProxy()) {
+    if (Object.prototype.hasOwnProperty.call(config, 'runninghubApiKey') && !config.runninghubApiKey) {
+      merged.runninghubApiKey = '';
+    }
+    if (Object.prototype.hasOwnProperty.call(config, 'customApiKey') && !config.customApiKey) {
+      merged.customApiKey = '';
+    }
+  }
   localStorage.setItem(API_CONFIG_KEY, JSON.stringify(encryptConfigSync(merged)));
+}
+
+export function getClientCredentialStorageStatus() {
+  const stored = getStoredApiConfig();
+  const envConfig = getEnvConfig();
+  const backendProxy = hasBackendProxy();
+  const fields = [];
+  if (stored.runninghubApiKey) fields.push('runninghubApiKey');
+  if (stored.customApiKey) fields.push('customApiKey');
+  const hasClientStoredKey = fields.length > 0;
+  const hasBuildTimeClientKey = !!envConfig.customApiKey;
+  let status = 'not_configured';
+  let level = 'neutral';
+  let message = '未检测到浏览器端保存的生图密钥。';
+
+  if (hasClientStoredKey) {
+    status = 'client_stored';
+    level = 'warn';
+    message = '浏览器端已保存供应商密钥；该值只做本地混淆，生产接单建议迁移到后端环境变量。';
+  } else if (hasBuildTimeClientKey) {
+    status = 'build_time_client_key';
+    level = 'warn';
+    message = '检测到前端构建环境注入了供应商密钥；生产环境不建议把密钥打进浏览器包。';
+  } else if (backendProxy) {
+    status = 'server_managed';
+    level = 'safe';
+    message = '当前由后端代理读取供应商密钥，浏览器端无需保存 API Key。';
+  }
+
+  return {
+    backendProxy,
+    hasClientStoredKey,
+    hasBuildTimeClientKey,
+    fields,
+    status,
+    level,
+    message,
+  };
 }
 
 export function isMockMode() {

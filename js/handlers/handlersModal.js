@@ -81,9 +81,9 @@ export function handleSettingsModal(state) {
 
     saveApiConfig({
       provider,
-      runninghubApiKey: isRunningHub ? apiKey : '',
+      ...(isRunningHub || apiKey ? { runninghubApiKey: isRunningHub ? apiKey : '' } : {}),
       customApiUrl: isRunningHub ? '' : (customApiUrl || providerInfo?.baseUrl || ''),
-      customApiKey: isRunningHub ? '' : apiKey,
+      ...(!isRunningHub || apiKey ? { customApiKey: isRunningHub ? '' : apiKey } : {}),
       corsProxy: val('modalApiCorsProxy'),
       apiMode,
     });
@@ -142,9 +142,9 @@ export function handleSettingsModal(state) {
 
     saveApiConfig({
       provider,
-      runninghubApiKey: isRunningHub ? apiKey : '',
+      ...(isRunningHub || apiKey ? { runninghubApiKey: isRunningHub ? apiKey : '' } : {}),
       customApiUrl: isRunningHub ? '' : (customApiUrl || providerInfo?.baseUrl || ''),
-      customApiKey: isRunningHub ? '' : apiKey,
+      ...(!isRunningHub || apiKey ? { customApiKey: isRunningHub ? '' : apiKey } : {}),
       apiMode: apiKey || isRunningHub || backendProxy ? 'live' : 'mock',
       imageModel: model || providerInfo?.defaultModel || '',
     });
