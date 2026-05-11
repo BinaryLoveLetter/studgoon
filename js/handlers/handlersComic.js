@@ -9,7 +9,6 @@ import {
   createComicPage, createComicPanel, createDialogueBubble,
   getPanelLayouts,
 } from '../comic/comicConfig.js';
-import { exportComicAsImage, exportComicAsPDF, exportAllComicPages } from '../comic/comicExport.js';
 import { buildProductionComicPages } from '../pipeline/ProductionComicDelivery.js';
 
 function _findSelectedPage() {
@@ -298,6 +297,7 @@ export async function handleComicExportPNG() {
   showLoading('📷 正在渲染高清PNG…');
   try {
     const pageIndex = pages.findIndex(p => p.id === getSelectedPageId());
+    const { exportComicAsImage } = await import('../comic/comicExport.js');
     await exportComicAsImage(pageIndex >= 0 ? pageIndex : 0);
     hideLoading();
     showToast('✓ PNG导出成功');
@@ -312,6 +312,7 @@ export async function handleComicExportPDF() {
 
   showLoading('📄 正在渲染PDF…');
   try {
+    const { exportComicAsPDF } = await import('../comic/comicExport.js');
     await exportComicAsPDF();
     hideLoading();
     showToast('✓ PDF导出成功');
@@ -326,6 +327,7 @@ export async function handleComicExportAllPNG() {
 
   showToast('📷 正在批量导出所有页面...');
   try {
+    const { exportAllComicPages } = await import('../comic/comicExport.js');
     const results = await exportAllComicPages();
     for (const { blob, name } of results) {
       const url = URL.createObjectURL(blob);

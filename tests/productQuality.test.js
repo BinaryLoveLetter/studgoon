@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProductBatchActionSummary,
   buildProductBatchSafetyPlan,
+  buildProductClientPerspectiveReport,
   buildProductRerunPlan,
   evaluateProductOutputs,
   evaluateProductShotQuality,
@@ -185,5 +186,104 @@ describe('ProductQuality', () => {
     expect(quality.downloadable).toBe(true);
     expect(quality.score).toBeGreaterThan(60);
     expect(getProductOutputFileName(showcase, shot, 2)).toBe('香水-礼盒-测试-款_高级海报--_1024x1536_03.png');
+  });
+
+  it('evaluates client perspective checks for visual appeal, brief fidelity and platform fit', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    showcase.productName = '草本精华面膜';
+    showcase.brief = '高端护肤面膜，主打天然草本、清爽保湿、适合小红书种草推广';
+    const shot = createProductShot(showcase, 'hero_white', {
+      prompt: 'ecommerce product photography of 草本精华面膜, clean white background, professional studio lighting, composition centered, premium luxury skincare aesthetic, gold accents, softbox lighting, commercial use',
+      neg: 'low quality, blurry, watermark, fake logo',
+      status: 'completed',
+      imageUrl: 'mask-hero.png',
+      visualStylePresetId: 'studio_packshot_high_key',
+      promptTemplateId: 'beauty_hero_white_bg',
+      platformId: 'xiaohongshu',
+    });
+
+    const quality = evaluateProductShotQuality(shot, showcase);
+
+    expect(quality.clientChecks).toBeDefined();
+    expect(quality.clientChecks).toHaveLength(3);
+    expect(quality.clientScore).toBeGreaterThanOrEqual(40);
+    expect(quality.clientScore).toBeLessThanOrEqual(100);
+
+    const visualAppeal = quality.clientChecks.find(c => c.id === 'visual_appeal');
+    expect(visualAppeal).toBeDefined();
+    expect(visualAppeal.passed).toBe(true);
+
+    const briefFidelity = quality.clientChecks.find(c => c.id === 'brief_fidelity');
+    expect(briefFidelity).toBeDefined();
+    expect(briefFidelity.passed).toBe(true);
+
+    const platformFit = quality.clientChecks.find(c => c.id === 'platform_fit');
+    expect(platformFit).toBeDefined();
+
+    const weakShot = createProductShot(showcase, 'detail_macro', {
+      prompt: 'a bottle',
+      neg: '',
+      status: 'completed',
+      imageUrl: 'weak.png',
+      visualStylePresetId: 'food_texture_closeup',
+      platformId: 'jd',
+    });
+    const weakQuality = evaluateProductShotQuality(weakShot, showcase);
+
+    expect(weakQuality.clientChecks.every(c => !c.passed)).toBe(true);
+    expect(weakQuality.clientScore).toBe(40);
+  });
+
+  it('generates client perspective report with tier classification and actionable suggestions', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    showcase.productName = '测试香水';
+    showcase.brief = '法国进口香水，玫瑰花香，适合送礼';
+    showcase.platform = 'xiaohongshu';
+    applyProductSamplePack(showcase, 'jewelry_premium_demo');
+
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `perfume-${index}.png`;
+      shot.platformId = 'xiaohongshu';
+      const nameWords = (showcase.productName || '').split(/[\s,，]+/).filter(Boolean);
+      shot.prompt = `ecommerce product photography of ${nameWords.join(' ')}, white background, professional studio lighting, composition, commercial use, social media lifestyle aesthetic`;
+      shot.neg = 'low quality, blurry, watermark';
+      shot.visualStylePresetId = 'studio_packshot_high_key';
+      shot.promptTemplateId = 'beauty_hero_white_bg';
+    });
+
+    const perspective = buildProductClientPerspectiveReport(showcase);
+
+    expect(perspective.overallTier).toBeDefined();
+    expect(['excellent', 'good', 'needs_work']).toContain(perspective.overallTier);
+    expect(perspective.averageClientScore).toBeGreaterThanOrEqual(0);
+    expect(perspective.clientReadyRate).toBeGreaterThanOrEqual(0);
+    expect(perspective.tierCounts.total).toBe(showcase.shots.length);
+    expect(perspective.tierCounts.excellent + perspective.tierCounts.good + perspective.tierCounts.needsWork).toBe(showcase.shots.length);
+    expect(perspective.shotPerspectives).toHaveLength(showcase.shots.length);
+    expect(perspective.topIssues.length).toBeGreaterThanOrEqual(0);
+    expect(perspective.summary).toBeDefined();
+
+    const firstPerspective = perspective.shotPerspectives[0];
+    expect(firstPerspective.clientScore).toBeGreaterThanOrEqual(40);
+    expect(firstPerspective.passedCount).toBeGreaterThanOrEqual(0);
+    expect(firstPerspective.totalCount).toBe(3);
+    expect(firstPerspective.suggestions.length).toBeGreaterThanOrEqual(0);
+  });
+
+  it('reports empty client perspective when no shots exist', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+
+    const perspective = buildProductClientPerspectiveReport(showcase);
+
+    expect(perspective.tierCounts.total).toBe(0);
+    expect(perspective.averageClientScore).toBe(0);
+    expect(perspective.clientReadyRate).toBe(0);
+    expect(perspective.shotPerspectives).toHaveLength(0);
+    expect(perspective.summary).toContain('先生成展示方案');
   });
 });

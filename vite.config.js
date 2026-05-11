@@ -146,6 +146,7 @@ export default defineConfig({
           if (id.includes('/js/llm.js') ||
               id.includes('/js/compose.js') ||
               id.includes('/js/ai/')) return 'app-ai-media';
+          if (id.includes('/js/comic/comicExport.js')) return 'app-comic-export';
           if (id.includes('/js/comic/')) return 'app-comic';
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
           if (id.includes('/js/utils/eventEmitter') || 

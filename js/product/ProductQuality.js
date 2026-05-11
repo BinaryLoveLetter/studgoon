@@ -194,6 +194,53 @@ export function evaluateProductShotQuality(shot = {}, showcase = {}) {
     if (check.passed) score += 2;
     else warnings.push(check.issue);
   }
+
+  const productName = toText(showcase.productName || '');
+  const briefText = toText(showcase.brief || showcase.productDescription || '');
+  const briefWords = briefText.split(/[,，;；\s\n]+/).filter(w => w.length >= 2).slice(0, 5);
+  const platformId = toText(shot.platformId || showcase.platform || '');
+  const clientCheckDefinitions = [
+    {
+      id: 'visual_appeal',
+      label: '视觉吸引力',
+      passed: /composition|color palette|lighting|atmosphere|mood|golden (hour|ratio)|rule of thirds|depth of field|bokeh|dramatic|cinematic|professional|premium|luxury|elegant|stunning|magazine/i.test(prompt),
+      issue: '缺少构图/色彩/光影/氛围描述，视觉冲击力可能不足',
+    },
+    {
+      id: 'brief_fidelity',
+      label: '产品还原度',
+      passed: (() => {
+        const targetWords = [productName, ...briefWords].filter(Boolean);
+        return targetWords.length > 0 && targetWords.some(word => prompt.includes(word));
+      })(),
+      issue: 'Prompt 中缺少产品名称或 Brief 关键词，成图可能与原产品不一致',
+    },
+    {
+      id: 'platform_fit',
+      label: '平台适配',
+      passed: (() => {
+        const platformPatterns = {
+          taobao: /ecommerce|white background|packshot|detail page|listing/i,
+          jd: /ecommerce|white background|packshot|premium|studio/i,
+          xiaohongshu: /social media|lifestyle|flat lay|aesthetic|种草|recommend/i,
+          douyin: /social media|trendy|viral|短视频|short video/i,
+          amazon: /amazon|ecommerce|white background|listing|compliance/i,
+        };
+        const pattern = platformPatterns[platformId] || /ecommerce|social media|advertising|marketing/i;
+        return !!platformId && pattern.test(prompt);
+      })(),
+      issue: 'Prompt 中缺少对应平台风格关键词，成图可能不适配目标渠道',
+    },
+  ];
+  const clientChecks = [];
+  for (const check of clientCheckDefinitions) {
+    clientChecks.push({ id: check.id, label: check.label, passed: !!check.passed, issue: check.passed ? '' : check.issue });
+    if (check.passed) score += 2;
+    else warnings.push(check.issue);
+  }
+  const clientScore = Math.max(0, Math.min(100, Math.round(
+    40 + clientChecks.filter(c => c.passed).length * 20
+  )));
   if (toText(shot.promptTemplateId)) score += 3;
   if (toText(shot.categoryTemplateId)) score += 3;
   if (toText(shot.platformId)) score += 2;
@@ -283,6 +330,8 @@ export function evaluateProductShotQuality(shot = {}, showcase = {}) {
     issues,
     warnings,
     checks,
+    clientChecks,
+    clientScore,
     deliveryDecision,
     commercialDecision,
     promptQuality,
@@ -750,4 +799,82 @@ export function getProductOutputFileName(showcase = {}, shot = {}, index = 0) {
     .slice(0, 120)
     .replace(/[._-]+$/g, '');
   return `${safeName || '商品图成品'}.png`;
+}
+
+export function buildProductClientPerspectiveReport(projectOrShowcase = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const outputReport = evaluateProductOutputs(showcase);
+
+  const shotPerspectives = shots.map(shot => {
+    const quality = evaluateProductShotQuality(shot, showcase);
+    const clientChecks = quality.clientChecks || [];
+    const passedCount = clientChecks.filter(c => c.passed).length;
+    const failedChecks = clientChecks.filter(c => !c.passed);
+
+    const tierId = passedCount === 3 ? 'excellent' : passedCount >= 2 ? 'good' : 'needs_work';
+    const tierLabel = { excellent: '客户优选', good: '可接单', needs_work: '需优化' }[tierId];
+
+    const suggestions = failedChecks.map(c => {
+      if (c.id === 'visual_appeal') return '增加构图、光影、氛围等视觉描述，提升画面冲击力';
+      if (c.id === 'brief_fidelity') return '在 Prompt 中明确包含产品名称和关键特征，确保客户能认出自己的产品';
+      if (c.id === 'platform_fit') return '根据目标平台（淘宝/小红书/抖音等）添加对应风格关键词';
+      return c.issue;
+    });
+
+    return {
+      shotId: shot.id,
+      title: shot.title || getProductImageShotType(shot.typeId).title,
+      clientScore: quality.clientScore || 0,
+      clientTier: tierId,
+      clientTierLabel: tierLabel,
+      clientChecks,
+      passedCount,
+      totalCount: clientChecks.length,
+      suggestions,
+      readyForClient: tierId !== 'needs_work',
+    };
+  });
+
+  const excellentCount = shotPerspectives.filter(p => p.clientTier === 'excellent').length;
+  const goodCount = shotPerspectives.filter(p => p.clientTier === 'good').length;
+  const needsWorkCount = shotPerspectives.filter(p => p.clientTier === 'needs_work').length;
+  const totalCount = shotPerspectives.length;
+  const averageClientScore = totalCount
+    ? Math.round(shotPerspectives.reduce((sum, p) => sum + p.clientScore, 0) / totalCount)
+    : 0;
+  const clientReadyRate = totalCount
+    ? Math.round(((excellentCount + goodCount) / totalCount) * 100)
+    : 0;
+
+  const topIssues = shotPerspectives
+    .flatMap(p => p.clientChecks.filter(c => !c.passed).map(c => ({ issue: c.issue || c.label, shotTitle: p.title })))
+    .slice(0, 6);
+
+  const overallTier = clientReadyRate >= 85 ? 'excellent' : clientReadyRate >= 60 ? 'good' : 'needs_work';
+  const overallLabel = {
+    excellent: '整体客户视角优秀，可直接用于接单展示',
+    good: '大部分成图客户视角合格，少量需优化后即可接单',
+    needs_work: '客户视角较弱，建议先优化 Prompt 再批量出图',
+  }[overallTier];
+
+  return {
+    overallTier,
+    overallLabel,
+    averageClientScore,
+    clientReadyRate,
+    tierCounts: {
+      excellent: excellentCount,
+      good: goodCount,
+      needsWork: needsWorkCount,
+      total: totalCount,
+    },
+    shotPerspectives,
+    topIssues,
+    summary: totalCount === 0
+      ? '暂无商品图，先生成展示方案'
+      : needsWorkCount === 0
+        ? '所有成图客户视角达标，可直接接单'
+        : `${needsWorkCount} 张成图客户视角需优化，优先处理视觉吸引力、产品还原度和平台适配`,
+  };
 }

@@ -54,6 +54,7 @@ import {
 } from '../product/ProductDelivery.js';
 import {
   buildProductBatchActionSummary,
+  buildProductClientPerspectiveReport,
   evaluateProductOutputs,
   evaluateProductShotQuality,
   getProductOutputFileName,
@@ -1263,6 +1264,8 @@ function renderProductOutputManager(showcase, outputReport) {
   };
   const commercialReadyRate = outputReport.metrics?.commercialReadyRate ?? audit.commercialReadyRate ?? 0;
   const averageCommercialScore = outputReport.metrics?.averageCommercialScore || 0;
+  const clientPerspective = buildProductClientPerspectiveReport(showcase);
+  const clientTierCounts = clientPerspective.tierCounts || { excellent: 0, good: 0, needsWork: 0, total: 0 };
   const modelToneClass = {
     emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
     sky: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
@@ -1485,6 +1488,38 @@ function renderProductOutputManager(showcase, outputReport) {
             <div class="text-lg font-bold text-rose-300">${commercialCounts.not_recommended}</div>
           </div>
         </div>
+      </div>
+      <div data-product-client-perspective="${clientPerspective.overallTier || 'needs_work'}" data-product-client-perspective-rate="${clientPerspective.clientReadyRate || 0}" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">Client Perspective</div>
+            <div class="mt-0.5 text-[10px] text-gray-500">从客户视角评估成图的视觉吸引力、产品还原度和平台适配性</div>
+          </div>
+          <span class="${clientPerspective.clientReadyRate >= 80 ? 'text-emerald-300' : clientPerspective.clientReadyRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${clientPerspective.clientReadyRate || 0}%</span>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2">
+          <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
+            <div class="text-[10px] text-gray-500">Avg Score</div>
+            <div class="text-lg font-bold ${clientPerspective.averageClientScore >= 80 ? 'text-emerald-300' : clientPerspective.averageClientScore >= 60 ? 'text-amber-300' : 'text-rose-300'}">${clientPerspective.averageClientScore || 0}</div>
+          </div>
+          <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
+            <div class="text-[10px] text-emerald-300/80">Excellent</div>
+            <div class="text-lg font-bold text-emerald-300">${clientTierCounts.excellent}</div>
+          </div>
+          <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
+            <div class="text-[10px] text-amber-300/80">Good</div>
+            <div class="text-lg font-bold text-amber-300">${clientTierCounts.good}</div>
+          </div>
+          <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
+            <div class="text-[10px] text-rose-300/80">Needs Work</div>
+            <div class="text-lg font-bold text-rose-300">${clientTierCounts.needsWork}</div>
+          </div>
+        </div>
+        ${clientPerspective.topIssues?.length ? `
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            ${clientPerspective.topIssues.slice(0, 3).map(item => `<span class="rounded-full border border-amber-500/20 bg-amber-500/5 px-2 py-1 text-[10px] text-amber-300/80">${escapeHtml(item.shotTitle)}: ${escapeHtml(item.issue)}</span>`).join('')}
+          </div>
+        ` : ''}
       </div>
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         ${escapeHtml(firstIssue)}
