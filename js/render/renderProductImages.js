@@ -31,6 +31,7 @@ import {
 } from '../product/ProductImageCatalog.js';
 import {
   buildProductPromptQualityReport,
+  buildProductEndToEndAcceptance,
   ensureProductShowcase,
   evaluateProductShowcase,
   getProductRealSampleAssetUrl,
@@ -358,6 +359,15 @@ function workflowStepClass(status) {
   }[status] || 'border-line bg-bg-800/45 text-gray-400';
 }
 
+function acceptanceStatusClass(status) {
+  return {
+    accepted: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+    running: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
+    blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+    needs_work: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
 function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport) {
   const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
   const metrics = outputReport.metrics || {};
@@ -480,6 +490,42 @@ function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQua
   }
 
   return { steps, next };
+}
+
+function renderProductAcceptancePanel(acceptance) {
+  const stages = Array.isArray(acceptance.stages) ? acceptance.stages : [];
+  const nextActions = Array.isArray(acceptance.nextActions) ? acceptance.nextActions : [];
+  return `
+    <div data-product-e2e-acceptance="${escapeHtml(acceptance.status || 'needs_work')}" data-product-e2e-score="${acceptance.score || 0}" class="rounded-xl border ${acceptanceStatusClass(acceptance.status)} p-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div class="text-xs font-semibold">端到端验收</div>
+          <h2 class="mt-1 text-lg font-bold">${escapeHtml(acceptance.statusLabel || '待补齐验收项')}</h2>
+          <p class="mt-1 text-xs leading-relaxed text-gray-300">${acceptance.metrics?.readyStages || 0}/${acceptance.metrics?.totalStages || stages.length} 项通过 · Prompt ${acceptance.metrics?.promptQualityScore || 0} · 输出质检 ${acceptance.metrics?.outputAuditRate || 0}%</p>
+        </div>
+        <div class="shrink-0 text-left lg:text-right">
+          <div class="text-[10px] text-gray-400">验收分</div>
+          <div class="text-3xl font-bold">${acceptance.score || 0}</div>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-8">
+        ${stages.map(stage => `
+          <div data-product-e2e-stage="${escapeHtml(stage.id)}" data-product-e2e-stage-ready="${stage.ready ? 'true' : 'false'}" class="min-h-[84px] rounded-lg border border-current/20 bg-bg-900/35 px-3 py-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-semibold">${escapeHtml(stage.label)}</span>
+              <span class="rounded-full border border-current/25 px-1.5 py-0.5 text-[10px]">${stage.ready ? '通过' : '待补'}</span>
+            </div>
+            <div class="mt-2 line-clamp-2 text-[10px] leading-relaxed text-gray-300">${escapeHtml(stage.evidence || '')}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="mt-3 flex flex-wrap gap-1.5">
+        ${(nextActions.length ? nextActions : ['当前验收项已闭环，可以导出客户作品集。']).map(item =>
+          `<span class="rounded-full border border-current/20 bg-bg-900/45 px-2 py-1 text-[10px] text-gray-300">${escapeHtml(item)}</span>`
+        ).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport) {
@@ -1013,6 +1059,7 @@ export function renderProductImageView() {
   const outputReport = evaluateProductOutputs(project);
   const clientPack = buildProductClientDeliveryPackage(project);
   const promptQualityReport = buildProductPromptQualityReport(project);
+  const acceptanceReport = buildProductEndToEndAcceptance(project);
   const apiConfig = getApiConfig();
   const apiStatus = getApiStatus();
   const shots = showcase.shots || [];
@@ -1045,6 +1092,7 @@ export function renderProductImageView() {
       </div>
 
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport)}
+      ${renderProductAcceptancePanel(acceptanceReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">

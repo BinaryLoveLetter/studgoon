@@ -70,6 +70,9 @@ function readProductContract(page) {
       hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
       hasDeliveryBrief: !!document.querySelector('[data-product-delivery-brief]'),
       deliveryBriefStatus: document.querySelector('[data-product-delivery-brief]')?.getAttribute('data-product-delivery-brief') || '',
+      hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
+      endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
+      endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
@@ -140,6 +143,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-delivery-brief]')).toBeVisible();
+  await expect(page.locator('[data-product-e2e-acceptance]')).toHaveAttribute('data-product-e2e-acceptance', 'needs_work');
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
@@ -239,6 +243,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasOutputAudit: true,
     hasDeliveryBrief: true,
     deliveryBriefStatus: 'blocked',
+    hasEndToEndAcceptance: true,
+    endToEndAcceptanceStatus: 'running',
+    endToEndAcceptanceStages: 8,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);

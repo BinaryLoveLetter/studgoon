@@ -43,9 +43,13 @@ import {
 import {
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   applyProductServicePosterTemplate,
+  buildProductClientDeliveryPackage as buildDeliveryPackageForAcceptance,
   buildProductServicePoster,
   getProductPortfolioPreset,
 } from './ProductDelivery.js';
+import {
+  evaluateProductOutputs as evaluateProductOutputsForAcceptance,
+} from './ProductQuality.js';
 
 export {
   PRODUCT_IMAGE_BENCHMARK_CASES,
@@ -514,6 +518,151 @@ export function evaluateProductShowcase(project) {
       servicePosterItems: poster.deliverables.length,
       categoryTemplateId: categoryTemplate.id,
       platformId: getProductPlatformGuide(showcase.platformId).id,
+    },
+  };
+}
+
+function resolveAcceptanceShowcase(projectOrShowcase = {}) {
+  const subject = projectOrShowcase || {};
+  if (subject?.productShowcase || (!('productName' in subject) && ('id' in subject || 'name' in subject))) {
+    return ensureProductShowcase(subject);
+  }
+  return subject;
+}
+
+export function buildProductEndToEndAcceptance(projectOrShowcase = {}) {
+  const showcase = resolveAcceptanceShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const promptReport = buildProductPromptQualityReport({ productShowcase: showcase });
+  const outputReport = evaluateProductOutputsForAcceptance(showcase);
+  const clientPack = buildDeliveryPackageForAcceptance(showcase);
+  const poster = buildProductServicePoster(showcase);
+  const metrics = outputReport.metrics || {};
+  const decisionCounts = clientPack.deliveryBrief?.qualitySummary?.decisionCounts || {};
+  const briefReady = !!(toText(showcase.productName) && toText(showcase.category) && toText(showcase.sellingPoints));
+  const serviceReady = poster.deliverables.length >= 4 && poster.process.length >= 3 && !!toText(poster.title) && !!toText(poster.callToAction);
+  const modelReady = !!toText(showcase.imageModelCustom || showcase.imageModel);
+  const planReady = shots.length >= 6;
+  const promptReady = planReady && promptReport.total === shots.length && promptReport.ready;
+  const generationReady = shots.length > 0 && metrics.completed >= shots.length && metrics.pending === 0 && metrics.failed === 0;
+  const outputAuditReady = generationReady
+    && (decisionCounts.blocked || 0) === 0
+    && (decisionCounts.rerun || 0) === 0
+    && (metrics.outputAuditRate || 0) >= 60;
+  const deliveryReady = !!clientPack.ready;
+  const exportReady = deliveryReady
+    && clientPack.manifest?.version === 1
+    && !!clientPack.exportFiles?.manifest
+    && !!clientPack.exportFiles?.portfolio
+    && Array.isArray(clientPack.deliveryBrief?.clientSummary)
+    && clientPack.deliveryBrief.clientSummary.length >= 4;
+
+  const stages = [
+    {
+      id: 'brief',
+      label: '商品 Brief',
+      weight: 12,
+      ready: briefReady,
+      evidence: briefReady ? `${showcase.productName} / ${showcase.category}` : '商品名、品类或卖点未补齐',
+      action: '补齐商品名、品类、卖点和包装信息',
+    },
+    {
+      id: 'service_poster',
+      label: '服务说明',
+      weight: 10,
+      ready: serviceReady,
+      evidence: serviceReady ? `${poster.deliverables.length} 项交付 / ${poster.process.length} 步流程` : '服务说明图信息不足',
+      action: '补齐服务范围、合作流程、适用场景和行动引导',
+    },
+    {
+      id: 'plan',
+      label: '展示方案',
+      weight: 14,
+      ready: modelReady && planReady,
+      evidence: planReady ? `${shots.length} 张展示方案 / ${showcase.imageModelCustom || showcase.imageModel || '未选模型'}` : '展示方案不足 6 张',
+      action: '选择模型与模板后生成至少 6 张展示方案',
+    },
+    {
+      id: 'prompt_quality',
+      label: 'Prompt 质检',
+      weight: 14,
+      ready: promptReady,
+      evidence: `${promptReport.readyCount}/${promptReport.total} 通过，评分 ${promptReport.score}`,
+      action: '运行 Prompt 优化，补齐主体、文字安全、光影材质和平台适配',
+    },
+    {
+      id: 'generation',
+      label: '批量出图',
+      weight: 18,
+      ready: generationReady,
+      evidence: `${metrics.completed || 0}/${shots.length} 已成图，失败 ${metrics.failed || 0}，队列 ${metrics.pending || 0}`,
+      action: metrics.failed ? '重试失败任务' : metrics.pending ? '等待队列完成' : '批量生成剩余商品图',
+    },
+    {
+      id: 'output_audit',
+      label: '输出质检',
+      weight: 14,
+      ready: outputAuditReady,
+      evidence: `直交 ${decisionCounts.deliverable || 0} / 复核 ${decisionCounts.review || 0} / 重跑 ${decisionCounts.rerun || 0} / 阻断 ${decisionCounts.blocked || 0}`,
+      action: '先处理重跑、阻断和高频风险图',
+    },
+    {
+      id: 'delivery_pack',
+      label: '客户交付包',
+      weight: 12,
+      ready: deliveryReady,
+      evidence: `${clientPack.deliveryBrief?.statusLabel || '待补齐'} / 精选 ${clientPack.portfolio?.selectedShots?.length || 0} 张`,
+      action: '补齐作品集覆盖并清空重跑计划',
+    },
+    {
+      id: 'export_contract',
+      label: '导出契约',
+      weight: 6,
+      ready: exportReady,
+      evidence: exportReady ? 'Manifest 与客户 Markdown 可导出' : '导出文件或交付摘要未完整',
+      action: '确认交付清单、作品集文件名和摘要信息',
+    },
+  ];
+
+  const readyWeight = stages.reduce((sum, stage) => sum + (stage.ready ? stage.weight : 0), 0);
+  const totalWeight = stages.reduce((sum, stage) => sum + stage.weight, 0);
+  const blockers = stages.filter(stage => !stage.ready).map(stage => stage.evidence);
+  const nextActions = stages.filter(stage => !stage.ready).slice(0, 3).map(stage => stage.action);
+  const ready = stages.every(stage => stage.ready);
+  const status = ready
+    ? 'accepted'
+    : metrics.pending > 0
+      ? 'running'
+      : metrics.failed > 0 || (decisionCounts.blocked || 0) > 0
+        ? 'blocked'
+        : 'needs_work';
+  const statusLabel = {
+    accepted: '端到端验收通过',
+    running: '等待出图队列',
+    blocked: '验收阻断',
+    needs_work: '待补齐验收项',
+  }[status];
+
+  return {
+    version: 1,
+    ready,
+    status,
+    statusLabel,
+    score: totalWeight ? Math.round((readyWeight / totalWeight) * 100) : 0,
+    stages,
+    blockers,
+    nextActions,
+    metrics: {
+      readyStages: stages.filter(stage => stage.ready).length,
+      totalStages: stages.length,
+      totalShots: shots.length,
+      completedShots: metrics.completed || 0,
+      pendingShots: metrics.pending || 0,
+      failedShots: metrics.failed || 0,
+      promptQualityScore: promptReport.score || 0,
+      outputAuditRate: metrics.outputAuditRate || 0,
+      selectedPortfolioShots: clientPack.portfolio?.selectedShots?.length || 0,
+      rerunCandidates: clientPack.rerunPlan?.items?.length || 0,
     },
   };
 }

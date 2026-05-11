@@ -6,6 +6,7 @@ import {
   buildProductDeliveryManifest,
   buildProductClientDeliveryPackage,
   buildDefaultProductShotPlan,
+  buildProductEndToEndAcceptance,
   buildProductImagePrompt,
   buildProductPromptQualityReport,
   buildProductPortfolioSelection,
@@ -447,6 +448,33 @@ describe('ProductImageWorkflow', () => {
     expect(markdown).toContain('客户交付包');
     expect(markdown).toContain('服务套餐');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('builds an end-to-end acceptance contract for product image delivery', () => {
+    const draftProject = makeProject();
+    const draftAcceptance = buildProductEndToEndAcceptance(draftProject);
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'fragrance_luxury_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `fragrance-${index}.png`;
+    });
+
+    const acceptance = buildProductEndToEndAcceptance(project);
+
+    expect(draftAcceptance.ready).toBe(false);
+    expect(draftAcceptance.status).toBe('needs_work');
+    expect(draftAcceptance.stages.find(stage => stage.id === 'brief').ready).toBe(false);
+    expect(acceptance.ready).toBe(true);
+    expect(acceptance.status).toBe('accepted');
+    expect(acceptance.score).toBe(100);
+    expect(acceptance.metrics.readyStages).toBe(acceptance.metrics.totalStages);
+    expect(acceptance.metrics.completedShots).toBe(showcase.shots.length);
+    expect(acceptance.stages.every(stage => stage.ready)).toBe(true);
+    expect(acceptance.nextActions).toEqual([]);
+    expect(JSON.stringify(acceptance)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
   it('plans reruns for failed, mock and weak product shots', () => {

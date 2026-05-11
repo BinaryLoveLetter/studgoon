@@ -1,5 +1,13 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图端到端验收闭环
+- 商品图工作流新增 `buildProductEndToEndAcceptance()`，统一检查商品 Brief、服务说明图、展示方案、Prompt 质检、批量出图、输出质检、客户交付包和导出契约 8 个验收项，形成可复用的端到端验收结果。
+- 工作台顶部新增 `data-product-e2e-acceptance` 验收面板，直接展示验收状态、验收分、通过项数量、Prompt 分、输出质检率和下一步动作，用户可以一眼判断当前商品图接单流程卡在哪一步。
+- 验收口径允许“无阻断/无重跑但需要人工复核”的商业交付包通过闭环验收，同时继续阻断失败图、队列未完成、重跑图、阻断图和导出契约不完整的情况。
+- 新增/更新 `tests/productImageWorkflow.test.js` 和商品图 E2E，覆盖完整样片包验收通过、空项目待补齐、前端验收面板状态和入队后等待队列状态。
+- 验证：`node --check js/product/ProductImageWorkflow.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productImageWorkflow.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test` 和 `npm.cmd run build` 已通过。安全说明：本轮未写入、输出或提交任何 API Key。
+- 当前商品图阶段进度：阶段 5/5 “端到端验收”完成；本轮商品图五项优化计划已全部完成。
+
 ## ✅ 2026-05-11：商品图客户交付包优化
 - 商品图交付模块新增 `buildProductDeliveryBrief()`，把作品集覆盖、推荐套餐、输出质检率、直交/复核/重跑/阻断数量、高频风险和下一步动作合并成统一交付摘要，manifest 与客户交付包共用同一套结论。
 - 客户 Markdown 作品集新增“交付摘要 / 质检摘要 / 高频风险 / 下一步处理”区块，并在精选作品集表格中补充“交付决策”列，方便直接发给客户或用于报价展示。
