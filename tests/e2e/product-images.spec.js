@@ -67,6 +67,7 @@ function readProductContract(page) {
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
+      batchSafetyStatus: document.querySelector('[data-product-batch-safety]')?.getAttribute('data-product-batch-safety') || '',
       hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
       hasDeliveryBrief: !!document.querySelector('[data-product-delivery-brief]'),
       deliveryBriefStatus: document.querySelector('[data-product-delivery-brief]')?.getAttribute('data-product-delivery-brief') || '',
@@ -159,6 +160,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
   await expect(page.locator('#btnProductOptimizePrompts')).toBeVisible();
+  await expect(page.locator('[data-product-batch-safety]')).toBeVisible();
   await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
   await expect(page.locator('#productImageModelSelect')).toContainText('GPT Image 2');
   await expect(page.locator('#productImageModelSelect')).toContainText('悠船 V6');
@@ -248,6 +250,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
     hasBatchCommander: true,
+    batchSafetyStatus: 'blocked',
     hasOutputAudit: true,
     hasDeliveryBrief: true,
     deliveryBriefStatus: 'blocked',

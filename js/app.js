@@ -29,6 +29,7 @@ import {
 } from './product/ProductDelivery.js';
 import {
   buildProductBatchActionSummary,
+  buildProductBatchSafetyPlan,
   getProductOutputFileName,
 } from './product/ProductQuality.js';
 import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
@@ -547,14 +548,26 @@ function queueProductShots(shotIds = null, options = {}) {
   const project = getCurrentProject();
   if (!project) return 0;
   const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
-  if (!showcase.productName || !showcase.category || !showcase.sellingPoints) {
-    showToast('请先补齐商品名称、品类和卖点', false);
-    return 0;
-  }
   if (!showcase.shots.length) {
     showcase.shots = buildDefaultProductShotPlan(showcase);
   }
   const apiConfig = getApiConfig();
+  const queue = getTaskQueue();
+  const queueStatus = queue.getStatus ? queue.getStatus() : {};
+  const targetShotIds = Array.isArray(shotIds) && shotIds.length
+    ? shotIds
+    : showcase.shots
+      .filter(shot => options.regenerate || (!shot.imageUrl && shot.status !== 'running' && shot.status !== 'pending'))
+      .map(shot => shot.id);
+  const safety = buildProductBatchSafetyPlan(showcase, {
+    targetShotIds,
+    queueStatus,
+  });
+  if (!safety.safeToQueue && !options.forceUnsafe) {
+    showToast(`批量安全阀：${safety.recommendedAction}`, false);
+    render();
+    return 0;
+  }
   const tasks = createProductImageTasks(project, {
     shotIds,
     regenerate: options.regenerate,
@@ -564,9 +577,10 @@ function queueProductShots(shotIds = null, options = {}) {
     showToast('没有需要生成的商品图任务', false);
     return 0;
   }
-  getTaskQueue().addBatch(tasks);
+  queue.addBatch(tasks);
   forcePersist();
-  showToast(`已提交 ${tasks.length} 张商品图生成任务`);
+  const safetyNote = safety.warnings?.length ? '，成图后需复核' : '';
+  showToast(`已通过批量安全阀，提交 ${tasks.length} 张商品图生成任务${safetyNote}`);
   render();
   return tasks.length;
 }
@@ -628,13 +642,25 @@ function handleProductOneClickClientPack() {
     showcase.imageModel = 'imge-2';
     showcase.imageModelCustom = '';
   }
+  const queue = getTaskQueue();
+  const safety = buildProductBatchSafetyPlan(showcase, {
+    targetShotIds: showcase.shots.map(shot => shot.id),
+    queueStatus: queue.getStatus ? queue.getStatus() : {},
+  });
+  if (!safety.safeToQueue) {
+    forcePersist();
+    showToast(`批量安全阀：${safety.recommendedAction}`, false);
+    render();
+    return;
+  }
   const tasks = createProductImageTasks(project, {
     regenerate: true,
     model: showcase.imageModelCustom || showcase.imageModel || 'imge-2',
   });
-  getTaskQueue().addBatch(tasks);
+  queue.addBatch(tasks);
   forcePersist();
-  showToast(`已进入一键接单流程：${tasks.length} 张图已入队`);
+  const safetyNote = safety.warnings?.length ? '，成图后需复核' : '';
+  showToast(`已进入一键接单流程：${tasks.length} 张图已入队${safetyNote}`);
   render();
 }
 

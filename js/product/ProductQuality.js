@@ -403,6 +403,145 @@ function getProductBatchModelMode(model = '') {
   };
 }
 
+function toNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function buildProductBatchSafetyPlanForSummary(showcase = {}, summary = {}, options = {}) {
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const modelMode = summary.modelMode || getProductBatchModelMode(summary.model);
+  const maxBatchSize = toNumber(options.maxBatchSize, modelMode.id === 'low_cost' ? 12 : 8);
+  const maxQueueSize = toNumber(options.maxQueueSize, 24);
+  const promptThreshold = toNumber(options.promptThreshold, 80);
+  const queueStatus = options.queueStatus || {};
+  const activeQueueCount = toNumber(queueStatus.pending, 0) + toNumber(queueStatus.running, 0);
+  const defaultTargetIds = summary.groups?.missingIds?.length
+    ? summary.groups.missingIds
+    : summary.groups?.rerunIds?.length
+      ? summary.groups.rerunIds
+      : shots
+        .filter(shot => shot.status !== 'pending' && shot.status !== 'running')
+        .map(shot => shot.id);
+  const requestedIds = Array.isArray(options.targetShotIds) && options.targetShotIds.length
+    ? options.targetShotIds
+    : defaultTargetIds;
+  const targetIdSet = new Set(requestedIds.filter(Boolean));
+  const targetShots = shots.filter(shot => targetIdSet.has(shot.id));
+  const promptReports = targetShots.map(shot => ({
+    id: shot.id,
+    title: shot.title || getProductImageShotType(shot.typeId).title,
+    ...evaluateProductPromptQuality(showcase, shot),
+  }));
+  const weakPrompts = promptReports.filter(item => !item.ready || item.score < promptThreshold);
+  const reviewRiskShots = targetShots
+    .map(shot => ({
+      id: shot.id,
+      title: shot.title || getProductImageShotType(shot.typeId).title,
+      benchmark: getProductShotBenchmarkProfile(shot),
+    }))
+    .filter(item => item.benchmark.status === 'review_required');
+  const blockedBy = [];
+  const warnings = [];
+  const checks = [];
+  const addCheck = (id, label, passed, detail, level = 'block') => {
+    const check = { id, label, passed: !!passed, detail, level };
+    checks.push(check);
+    if (!check.passed && level === 'block') blockedBy.push(check);
+    if (!check.passed && level === 'warn') warnings.push(check);
+    return check;
+  };
+
+  addCheck(
+    'brief',
+    '商品 Brief',
+    !(summary.blockedBy || []).length,
+    (summary.blockedBy || []).length ? `缺少 ${(summary.blockedBy || []).join('、')}` : '商品名称、品类和卖点已补齐'
+  );
+  addCheck(
+    'target_count',
+    '单批数量',
+    targetShots.length > 0 && targetShots.length <= maxBatchSize,
+    targetShots.length
+      ? `本批 ${targetShots.length} 张，上限 ${maxBatchSize} 张`
+      : '没有可入队的商品图'
+  );
+  addCheck(
+    'queue_capacity',
+    '队列容量',
+    activeQueueCount + targetShots.length <= maxQueueSize,
+    `当前队列 ${activeQueueCount} 个，本批后 ${activeQueueCount + targetShots.length}/${maxQueueSize}`
+  );
+  addCheck(
+    'no_running_batch',
+    '运行中任务',
+    !(summary.groups?.pendingIds || []).length,
+    (summary.groups?.pendingIds || []).length
+      ? `仍有 ${summary.groups.pendingIds.length} 张处于队列中`
+      : '没有未完成的商品图任务'
+  );
+  addCheck(
+    'model_selected',
+    '模型选择',
+    !!toText(summary.model),
+    toText(summary.model) ? `当前模型：${summary.model}` : '未选择商品图模型'
+  );
+  addCheck(
+    'prompt_quality',
+    'Prompt 质量',
+    weakPrompts.length === 0,
+    weakPrompts.length
+      ? `${weakPrompts.length} 张低于 ${promptThreshold} 分，入队前会自动补强 Prompt`
+      : '目标 Prompt 已达到批量生成标准',
+    'warn'
+  );
+  addCheck(
+    'benchmark_review',
+    '样例风险',
+    reviewRiskShots.length === 0,
+    reviewRiskShots.length
+      ? `${reviewRiskShots.length} 张属于实测需复核模板，成图后先人工验收`
+      : '目标模板没有额外实测复核标记',
+    'warn'
+  );
+
+  const safeToQueue = blockedBy.length === 0;
+  const status = safeToQueue ? (warnings.length ? 'review' : 'ready') : 'blocked';
+  const recommendedAction = !safeToQueue
+    ? blockedBy.some(item => item.id === 'target_count' && targetShots.length > maxBatchSize)
+      ? `本批 ${targetShots.length} 张超过上限 ${maxBatchSize} 张，建议拆成小批次生成。`
+      : blockedBy[0]?.detail || '批量安全阀阻止本次入队。'
+    : warnings.length
+      ? '可以入队，但成图后需要按风险提示复核。'
+      : '可以安全入队。';
+
+  return {
+    version: 1,
+    safeToQueue,
+    status,
+    targetShotIds: targetShots.map(shot => shot.id),
+    targetCount: targetShots.length,
+    maxBatchSize,
+    maxQueueSize,
+    activeQueueCount,
+    projectedQueueCount: activeQueueCount + targetShots.length,
+    blockedBy,
+    warnings,
+    checks,
+    weakPrompts: weakPrompts.map(item => ({
+      id: item.id,
+      title: item.title,
+      score: item.score,
+    })),
+    reviewRiskShots: reviewRiskShots.map(item => ({
+      id: item.id,
+      title: item.title,
+      benchmarkStatus: item.benchmark.status,
+    })),
+    recommendedAction,
+  };
+}
+
 export function buildProductBatchActionSummary(projectOrShowcase = {}, options = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
@@ -465,7 +604,7 @@ export function buildProductBatchActionSummary(projectOrShowcase = {}, options =
     `negative patch: ${item.negativePatch}`,
   ].join('\n'));
 
-  return {
+  const summary = {
     ready: canGenerate && missingIds.length === 0 && rerunIds.length === 0,
     canGenerate,
     threshold,
@@ -491,6 +630,14 @@ export function buildProductBatchActionSummary(projectOrShowcase = {}, options =
     shotSummaries,
     rerunBrief: rerunBriefLines.join('\n\n') || '当前没有必须重跑的商品图。',
   };
+  summary.safety = buildProductBatchSafetyPlanForSummary(showcase, summary, options);
+  return summary;
+}
+
+export function buildProductBatchSafetyPlan(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const summary = options.summary || buildProductBatchActionSummary(showcase, options);
+  return buildProductBatchSafetyPlanForSummary(showcase, summary, options);
 }
 
 export function getProductOutputFileName(showcase = {}, shot = {}, index = 0) {

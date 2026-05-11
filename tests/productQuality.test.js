@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildProductBatchActionSummary,
+  buildProductBatchSafetyPlan,
   buildProductRerunPlan,
   evaluateProductOutputs,
   evaluateProductShotQuality,
@@ -99,6 +100,63 @@ describe('ProductQuality', () => {
     expect(summary.groups.rerunIds.length).toBeGreaterThan(0);
     expect(summary.metrics.missing).toBe(summary.groups.missingIds.length);
     expect(summary.rerunBrief).toContain('prompt patch');
+    expect(summary.safety.safeToQueue).toBe(true);
+    expect(summary.safety.status).toBe('ready');
+    expect(summary.safety.targetCount).toBe(summary.groups.missingIds.length);
+    expect(summary.safety.checks.some(check => check.id === 'target_count')).toBe(true);
+  });
+
+  it('blocks oversized product batches before they enter the task queue', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots = Array.from({ length: 14 }, (_, index) => createProductShot(showcase, 'hero_white', {
+      id: `shot-${index + 1}`,
+      title: `批量图 ${index + 1}`,
+      status: 'draft',
+      imageUrl: '',
+    }));
+
+    const safety = buildProductBatchSafetyPlan(project, {
+      targetShotIds: showcase.shots.map(shot => shot.id),
+      maxBatchSize: 6,
+      maxQueueSize: 20,
+      queueStatus: { pending: 2, running: 1 },
+    });
+
+    expect(safety.safeToQueue).toBe(false);
+    expect(safety.status).toBe('blocked');
+    expect(safety.targetCount).toBe(14);
+    expect(safety.projectedQueueCount).toBe(17);
+    expect(safety.blockedBy.map(item => item.id)).toContain('target_count');
+    expect(safety.recommendedAction).toContain('超过上限');
+  });
+
+  it('warns but allows benchmark-review templates in a safe small batch', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots = [
+      createProductShot(showcase, 'detail_macro', {
+        id: 'review-shot',
+        promptTemplateId: 'food_texture_closeup',
+        status: 'draft',
+        imageUrl: '',
+      }),
+    ];
+
+    const safety = buildProductBatchSafetyPlan(project, {
+      targetShotIds: ['review-shot'],
+      maxBatchSize: 6,
+      queueStatus: { pending: 0, running: 0 },
+    });
+
+    expect(safety.safeToQueue).toBe(true);
+    expect(safety.status).toBe('review');
+    expect(safety.reviewRiskShots).toHaveLength(1);
+    expect(safety.warnings.map(item => item.id)).toContain('benchmark_review');
   });
 
   it('builds shot quality reports and safe filenames without delivery dependencies', () => {

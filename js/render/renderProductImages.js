@@ -891,6 +891,21 @@ function renderProductOutputManager(showcase, outputReport) {
     sky: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
     amber: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
   }[batchSummary.modelMode.tone] || 'border-line bg-bg-800 text-gray-400';
+  const safety = batchSummary.safety || {};
+  const safetyToneClass = {
+    ready: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    review: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    blocked: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  }[safety.status] || 'border-line bg-bg-800 text-gray-400';
+  const safetyCheckRows = (safety.checks || []).slice(0, 5).map(check => `
+    <div class="flex items-start justify-between gap-3 rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+      <div class="min-w-0">
+        <div class="text-[11px] font-semibold text-gray-200">${escapeHtml(check.label)}</div>
+        <div class="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-gray-500">${escapeHtml(check.detail)}</div>
+      </div>
+      <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : check.level === 'warn' ? 'border-amber-500/25 bg-amber-500/10 text-amber-300' : 'border-rose-500/25 bg-rose-500/10 text-rose-300'}">${check.passed ? '通过' : check.level === 'warn' ? '复核' : '阻止'}</span>
+    </div>
+  `).join('');
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -933,6 +948,24 @@ function renderProductOutputManager(showcase, outputReport) {
           <div class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
             <div class="text-[10px] text-gray-500">可交付</div>
             <div class="text-lg font-bold text-emerald-400">${batchSummary.groups.readyIds.length}</div>
+          </div>
+        </div>
+        <div data-product-batch-safety="${escapeHtml(safety.status || 'ready')}" class="mt-3 rounded-lg border border-line/60 bg-bg-900/35 p-3">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-gray-100">批量安全阀</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] ${safetyToneClass}">${safety.status === 'blocked' ? '阻止入队' : safety.status === 'review' ? '允许但需复核' : '可入队'}</span>
+              </div>
+              <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(safety.recommendedAction || '可以安全入队。')}</p>
+            </div>
+            <div class="shrink-0 text-left sm:text-right text-[10px] leading-relaxed text-gray-500">
+              <div>本批 ${safety.targetCount || 0}/${safety.maxBatchSize || 0}</div>
+              <div>队列 ${safety.projectedQueueCount || 0}/${safety.maxQueueSize || 0}</div>
+            </div>
+          </div>
+          <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${safetyCheckRows || '<div class="text-[11px] text-gray-500">暂无安全阀检查项。</div>'}
           </div>
         </div>
       </div>

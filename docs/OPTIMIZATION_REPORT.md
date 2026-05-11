@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图批量生产安全阀
+- 新增 `buildProductBatchSafetyPlan()`，在批量入队前统一检查商品 Brief、目标数量、队列容量、运行中任务、模型选择、Prompt 质量和 imge-2 实测复核模板，形成可复用的安全阀结果。
+- `queueProductShots()` 和一键客户包入队现在会先走安全阀，超过单批上限、队列仍在运行、队列容量不足或基础信息缺失时直接阻止入队，避免误触一次性消耗大量出图额度。
+- 商品图“成品管理 / 批量出图指挥”新增 `data-product-batch-safety` 状态卡，展示本批数量、队列容量、检查项、阻止/复核/可入队状态，让用户批量生成前先看到风险。
+- 新增单测覆盖普通小批、超量阻止、实测需复核模板允许但提示复核；商品图 E2E 同步校验安全阀状态。本轮未写入、输出或提交任何 API Key。
+- 验证：`node --check js/product/ProductQuality.js`、`node --check js/product/ProductImageWorkflow.js`、`node --check js/app.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productQuality.test.js tests/productImageWorkflow.test.js tests/productDelivery.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 已通过。
+
 ## ✅ 2026-05-11：商品图客户报价材料增强
 - 新增 `buildProductClientQuoteSheet()`，把推荐套餐、交付范围、客户需提供资料、重跑/复核规则、加购项和真实样例背书整理成结构化报价单，随 manifest、客户交付包和 Markdown 导出一起生成。
 - 客户交付 Markdown 新增“报价说明 / 交付范围 / 客户需要提供 / 重跑复核规则 / 真实样例背书”区块，复制报价说明也改为使用同一份 quote sheet，避免 UI、导出和剪贴板文案不一致。

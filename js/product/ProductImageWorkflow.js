@@ -85,6 +85,7 @@ export {
 
 export {
   buildProductBatchActionSummary,
+  buildProductBatchSafetyPlan,
   buildProductRerunPlan,
   evaluateProductOutputs,
   evaluateProductShotQuality,
