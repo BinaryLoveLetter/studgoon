@@ -49,12 +49,12 @@ Phase 6: 性能与体验优化 (持续) ─────────────�
 修复当前代码中的问题，为后续升级打好基础
 
 ### 任务清单
-- [ ] **P0-1**: 清理 automation.js 中重复的 `_createTaskObject` 逻辑（状态：`js/utils/taskFactory.js` 已存在，但 `TaskQueue` 当前仍保留本地 `_createTask`，后续若重构队列再统一）
-- [ ] **P0-2**: 将 TaskQueue 从 localStorage 迁移到 IndexedDB（状态：项目数据层已接入 IndexedDB，任务队列 `studgoon_task_queue` 仍在 localStorage；非当前商品图阶段重点）
-- [ ] **P0-3**: 为 TaskQueue 添加事件发射器模式（状态：`js/utils/eventEmitter.js` 已存在并用于 Agent/V3，引擎 `TaskQueue` 当前仍以 `onChange` 对外广播）
+- [x] **P0-1**: 清理 automation.js 中重复的 `_createTaskObject` 逻辑（状态：`TaskQueue` 已统一调用 `js/utils/taskFactory.js` 的 `createTask`，商品图/短剧任务字段由工厂保真生成）
+- [x] **P0-2**: 将 TaskQueue 从 localStorage 迁移到 IndexedDB（状态：任务队列主存储已迁移到 IndexedDB `task_queues`，旧 `studgoon_task_queue` 仅用于迁移来源和写入失败兜底）
+- [x] **P0-3**: 为 TaskQueue 添加事件发射器模式（状态：`TaskQueue` 已复用 `js/utils/eventEmitter.js`，并保留 `queue.onChange(fn)` 兼容接口）
 - [x] **P0-4**: 统一错误处理机制（`js/utils/errorHandler.js` 已存在，`js/app.js` 启动时已调用 `setupGlobalErrorHandler`）
 
-> 2026-05-11 状态校准：本节是早期 V2 架构路线图的 Phase 0，不等同于 `OPTIMIZATION_REPORT.md` 中已经完成的“P0 五项最终验收门”。当前开发重心已切到商品图接单工作流；旧队列迁移类任务保留为后续架构债，不再当作本阶段遗漏任务。
+> 2026-05-11 状态校准：本节是早期 V2 架构路线图的 Phase 0，不等同于 `OPTIMIZATION_REPORT.md` 中已经完成的“P0 五项最终验收门”。截至 `a6723ca`，任务工厂、队列 IndexedDB 迁移和事件化均已落地；视频链路仍按用户要求暂停，不计入当前遗漏任务。
 
 ### 交付物
 - `js/utils/taskFactory.js` - 任务对象工厂
