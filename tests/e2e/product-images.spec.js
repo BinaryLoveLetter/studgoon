@@ -126,7 +126,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '商品模板图' })).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-commercial-benchmark-plan="ready"]')).toBeVisible();
-  await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(10);
+  await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(18);
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
   await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
   await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
@@ -263,7 +263,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductTemplateGallery: true,
     hasProductBenchmarkGallery: true,
     hasCommercialBenchmarkPlan: true,
-    productBenchmarkGalleryItems: 10,
+    productBenchmarkGalleryItems: 18,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);

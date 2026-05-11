@@ -13,15 +13,19 @@ describe('ProductBenchmark', () => {
   it('summarizes the live imge-2 product benchmark without credentials', () => {
     const summary = getProductImageBenchmarkSummary();
 
-    expect(PRODUCT_IMAGE_BENCHMARK_CASES).toHaveLength(10);
+    expect(PRODUCT_IMAGE_BENCHMARK_CASES).toHaveLength(18);
     expect(summary).toMatchObject({
       model: 'imge-2',
-      total: 10,
-      success: 10,
-      promptReady: 10,
+      total: 18,
+      success: 18,
+      promptReady: 18,
       successRate: 100,
       promptReadyRate: 100,
     });
+    expect(summary.reportDirs).toEqual(expect.arrayContaining([
+      'local-artifacts/product-benchmark-imge-2-next/20260511-live10',
+      'local-artifacts/product-commercial-quality-v1/live-v2/20260511-145938',
+    ]));
     expect(JSON.stringify(summary)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
@@ -31,17 +35,13 @@ describe('ProductBenchmark', () => {
     expect(PRODUCT_COMMERCIAL_BENCHMARK_TARGETS).toHaveLength(18);
     expect(plan).toMatchObject({
       total: 18,
-      liveTargets: 10,
-      showcaseReady: 7,
-      reviewRequired: 3,
-      needsLive: 8,
+      liveTargets: 18,
+      showcaseReady: 14,
+      reviewRequired: 4,
+      needsLive: 0,
     });
-    expect(plan.coverageRate).toBe(56);
-    expect(plan.nextLiveCaseIds).toEqual(expect.arrayContaining([
-      'coffee_tea_summer_refreshing',
-      'electronics_douyin_hook_cover',
-      'skincare_premium_vertical_ad',
-    ]));
+    expect(plan.coverageRate).toBe(100);
+    expect(plan.nextLiveCaseIds).toEqual([]);
     expect(plan.targets.find(item => item.id === 'flat_vector_service')).toMatchObject({
       status: 'review_required',
       manualReview: true,
@@ -53,9 +53,10 @@ describe('ProductBenchmark', () => {
     const gallery = getProductBenchmarkGalleryItems();
     const food = gallery.find(item => item.id === 'food_texture_closeup');
     const service = gallery.find(item => item.id === 'flat_vector_service');
+    const coffee = gallery.find(item => item.id === 'coffee_tea_summer_refreshing');
 
-    expect(gallery).toHaveLength(10);
-    expect(gallery.every(item => item.imageUrl.startsWith('/local-artifacts/product-benchmark-imge-2-next/20260511-live10/'))).toBe(true);
+    expect(gallery).toHaveLength(18);
+    expect(gallery.every(item => item.imageUrl.startsWith('/local-artifacts/'))).toBe(true);
     expect(gallery.every(item => item.model === 'imge-2')).toBe(true);
     expect(gallery.every(item => item.promptQualityScore === 100)).toBe(true);
     expect(food).toMatchObject({
@@ -65,6 +66,11 @@ describe('ProductBenchmark', () => {
     });
     expect(service).toMatchObject({
       title: '服务说明图',
+      benchmarkStatus: 'review_required',
+      readyForShowcase: false,
+    });
+    expect(coffee).toMatchObject({
+      categoryLabel: '咖啡茶饮',
       benchmarkStatus: 'stable',
       readyForShowcase: true,
     });
@@ -83,14 +89,20 @@ describe('ProductBenchmark', () => {
       total: 1,
     });
     expect(getProductPromptTemplateBenchmark('benefit_scene_detail')).toMatchObject({
-      status: 'stable',
+      status: 'review_required',
       success: 1,
       total: 1,
     });
     expect(getProductPromptTemplateBenchmark('douyin_hook_cover')).toMatchObject({
-      status: 'untested',
-      total: 0,
+      status: 'stable',
+      success: 1,
+      total: 1,
       plannedTotal: 1,
+    });
+    expect(getProductPromptTemplateBenchmark('white_main_clean')).toMatchObject({
+      status: 'review_required',
+      success: 1,
+      total: 1,
     });
   });
 

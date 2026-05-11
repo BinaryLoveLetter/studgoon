@@ -81,4 +81,46 @@ describe('product image benchmark script', () => {
     });
     expect(JSON.stringify(report)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
+
+  it('can reuse existing images and write an incremental live report', async () => {
+    const outRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'studgoon-product-benchmark-reuse-'));
+    const runDir = path.join(outRoot, 'reuse-test');
+    await fs.mkdir(runDir, { recursive: true });
+    await fs.writeFile(path.join(runDir, 'skincare_white_main.png'), 'fake image bytes');
+
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        scriptPath,
+        '--reuse-existing',
+        '--run-id=reuse-test',
+        '--only=skincare_white_main',
+        `--out=${outRoot}`,
+      ],
+      {
+        cwd: repoRoot,
+        env: {
+          ...process.env,
+          STUDGOON_IMAGE_RUNNINGHUB_API_KEY: 'test-key',
+        },
+      },
+    );
+
+    expect(stdout).toContain('skincare_white_main: REUSED');
+    const report = JSON.parse(await fs.readFile(path.join(runDir, 'report.json'), 'utf8'));
+
+    expect(report).toMatchObject({
+      mode: 'live',
+      total: 1,
+      targetTotal: 1,
+      success: 1,
+    });
+    expect(report.results[0]).toMatchObject({
+      id: 'skincare_white_main',
+      status: 'SUCCESS',
+      reusedExisting: true,
+      imageFile: 'skincare_white_main.png',
+    });
+    expect(JSON.stringify(report)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
 });

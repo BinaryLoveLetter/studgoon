@@ -249,6 +249,15 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+async function pathExists(filePath) {
+  try {
+    await fs.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function timestampSlug(date = new Date()) {
   return date.toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
 }
@@ -474,8 +483,25 @@ img{width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:6px;background:
   await fs.writeFile(path.join(outDir, 'contact-sheet.html'), html);
 }
 
+function buildReport({ dryRun, selectedCases, results }) {
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    mode: dryRun ? 'dry-run' : 'live',
+    model: 'imge-2',
+    endpoint: '/openapi/v2/rhart-image-g-2/text-to-image',
+    total: results.length,
+    targetTotal: selectedCases.length,
+    success: results.filter(item => item.success).length,
+    promptReady: results.filter(item => item.promptQualityScore >= 90).length,
+    selectedCaseIds: selectedCases.map(item => item.id),
+    results,
+  };
+}
+
 async function main() {
   const dryRun = getFlag('dry-run');
+  const reuseExisting = getFlag('reuse-existing');
   const apiKey = getApiKey();
   if (!dryRun && !apiKey) {
     throw new Error('Missing RUNNINGHUB_API_KEY or STUDGOON_IMAGE_RUNNINGHUB_API_KEY');
@@ -484,7 +510,8 @@ async function main() {
   const pollCount = getNumberArg('poll-count', DEFAULT_POLL_COUNT);
   const only = getArg('only', '');
   const outRoot = getArg('out', DEFAULT_OUT_DIR);
-  const outDir = path.resolve(outRoot, timestampSlug());
+  const runId = getArg('run-id', '');
+  const outDir = path.resolve(outRoot, runId || timestampSlug());
   await fs.mkdir(outDir, { recursive: true });
 
   const selectedCases = selectCases(limit, only);
@@ -499,6 +526,32 @@ async function main() {
       aspectRatio: prepared.aspectRatio,
       promptQualityScore: prepared.promptQuality.score,
     };
+    const existingImageFile = `${caseDef.id}.png`;
+    const existingImagePath = path.join(outDir, existingImageFile);
+    if (!dryRun && reuseExisting && await pathExists(existingImagePath)) {
+      const baseResult = {
+        id: caseDef.id,
+        categoryTemplateId: caseDef.categoryTemplateId,
+        platformId: caseDef.platformId,
+        templateId: caseDef.templateId,
+        status: 'SUCCESS',
+        success: true,
+        reusedExisting: true,
+        imageFile: existingImageFile,
+        imageUrl: '',
+        promptQualityScore: item.promptQualityScore,
+        aspectRatio: item.aspectRatio,
+        startedAt,
+        completedAt: new Date().toISOString(),
+        prompt: item.prompt,
+        negativePrompt: item.negativePrompt,
+        outputCount: 1,
+      };
+      results.push({ ...baseResult, review: classifyResult(baseResult) });
+      await writeReports(outDir, buildReport({ dryRun, selectedCases, results }));
+      console.log(`${caseDef.id}: REUSED`);
+      continue;
+    }
     if (dryRun) {
       const baseResult = {
         id: caseDef.id,
@@ -518,6 +571,7 @@ async function main() {
         negativePrompt: item.negativePrompt,
       };
       results.push({ ...baseResult, review: classifyResult(baseResult) });
+      await writeReports(outDir, buildReport({ dryRun, selectedCases, results }));
       console.log(`${caseDef.id}: DRY_RUN prompt ${item.promptQualityScore}`);
       continue;
     }
@@ -549,6 +603,7 @@ async function main() {
         outputCount: status.imageUrls.length,
       };
       results.push({ ...baseResult, review: classifyResult(baseResult) });
+      await writeReports(outDir, buildReport({ dryRun, selectedCases, results }));
       console.log(`${caseDef.id}: ${imageUrl ? 'SUCCESS' : status.status}`);
     } catch (error) {
       const baseResult = {
@@ -567,22 +622,12 @@ async function main() {
         negativePrompt: item.negativePrompt,
       };
       results.push({ ...baseResult, review: classifyResult(baseResult) });
+      await writeReports(outDir, buildReport({ dryRun, selectedCases, results }));
       console.log(`${caseDef.id}: ERROR`);
     }
   }
 
-  const report = {
-    version: 1,
-    generatedAt: new Date().toISOString(),
-    mode: dryRun ? 'dry-run' : 'live',
-    model: 'imge-2',
-    endpoint: '/openapi/v2/rhart-image-g-2/text-to-image',
-    total: results.length,
-    success: results.filter(item => item.success).length,
-    promptReady: results.filter(item => item.promptQualityScore >= 90).length,
-    selectedCaseIds: selectedCases.map(item => item.id),
-    results,
-  };
+  const report = buildReport({ dryRun, selectedCases, results });
   await writeReports(outDir, report);
   console.log(`REPORT_DIR ${outDir}`);
   console.log(`SUCCESS ${report.success}/${report.total}`);

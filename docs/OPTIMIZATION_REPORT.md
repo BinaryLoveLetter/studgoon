@@ -1,9 +1,9 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
-## ✅ 2026-05-11：商品图商业化 Benchmark V2 规划与模板回调优
-- 新增 `PRODUCT_COMMERCIAL_BENCHMARK_TARGETS` 与 `getProductCommercialBenchmarkPlan()`，把商品图商业化质量闭环拆成 18 个目标案例：已有 10 个 live imge-2 样例，新增 8 个待补测案例覆盖咖啡茶饮、短视频封面、食品白底主图、家居套装、服饰材质、节日礼盒和护肤高级广告。
-- `scripts/runProductImageBenchmark.mjs` 新增 8 个商业扩容案例；在当前环境中尝试使用运行时已有 API 变量做 live 烟测时，RunningHub 返回 `APIKEY_USER_NOT_FOUND`，因此未继续消耗额度，转为 dry-run 验证新增案例 Prompt 质量，8/8 均为 100 分。真实 Key 就绪后可直接用同一脚本去掉 `--dry-run` 执行 live 补测。
-- 商品图“真实出图验收”区新增 `data-product-commercial-benchmark-plan` 商业化覆盖计划，显示已实测、展示候选、交付前复核、待补测和覆盖率，避免用户误以为所有模板都已有真实低价版结果背书。
+## ✅ 2026-05-11：商品图商业化 Benchmark V2 live 扩容
+- 新增 `PRODUCT_COMMERCIAL_BENCHMARK_TARGETS` 与 `getProductCommercialBenchmarkPlan()`，把商品图商业化质量闭环拆成 18 个目标案例；本轮使用真实 RunningHub `imge-2` 完成新增 8 个商业案例 live 出图，整体 benchmark 从 10/10 扩展到 18/18 成功。
+- `scripts/runProductImageBenchmark.mjs` 新增 8 个商业扩容案例，并补充 `--run-id`、`--reuse-existing` 和增量报告写入；长任务即使本地超时，也能复用已落地图片继续补跑缺失案例。本轮 7 张复用、1 张补跑，最终报告保存在 git 忽略目录 `local-artifacts/product-commercial-quality-v1/live-v2/20260511-145938/`。
+- 商品图“真实出图验收”区新增 `data-product-commercial-benchmark-plan` 商业化覆盖计划，显示已实测 18/18、展示候选 14、交付前复核 4、待补测 0 和覆盖率 100%，避免用户误以为食品、线稿和服务说明图可以无需复核直接交付。
 - 回调优高风险模板 Prompt：材质细节、说明线稿、卖点场景图和夏日清爽图补强“产品仍可识别、无可读文字、无 UI 标签、无裁切”等约束，降低食品、线稿、服务说明类输出风险。
 - 验证：`node --check js/product/ProductBenchmark.js`、`node --check js/product/ProductPromptTemplates.js`、`node --check js/render/renderProductImages.js`、`node --check scripts/runProductImageBenchmark.mjs`、`npm.cmd test -- tests/productBenchmark.test.js tests/productImageBenchmarkScript.test.js tests/productPromptEngine.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js` 已通过。本轮未写入、输出或提交任何 API Key。
 

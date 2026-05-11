@@ -287,11 +287,11 @@ describe('ProductImageWorkflow', () => {
     expect(summary.successRate).toBe(100);
     expect(stableBenchmark.status).toBe('stable');
     expect(reviewBenchmark.status).toBe('review_required');
-    expect(serviceBenchmark.status).toBe('stable');
+    expect(serviceBenchmark.status).toBe('review_required');
     expect(tasks[0].meta.imageBenchmarkVersion).toBe(summary.version);
     expect(tasks[0].meta.imageBenchmark.status).toBe('stable');
-    expect(tasks[2].meta.imageBenchmark.status).toBe('stable');
-    expect(manifest.benchmark.success).toBe(10);
+    expect(tasks[2].meta.imageBenchmark.status).toBe('review_required');
+    expect(manifest.benchmark.success).toBe(18);
     expect(manifest.shots[1].benchmark.status).toBe('review_required');
     expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });

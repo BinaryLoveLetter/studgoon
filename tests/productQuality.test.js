@@ -101,7 +101,8 @@ describe('ProductQuality', () => {
     expect(summary.metrics.missing).toBe(summary.groups.missingIds.length);
     expect(summary.rerunBrief).toContain('prompt patch');
     expect(summary.safety.safeToQueue).toBe(true);
-    expect(summary.safety.status).toBe('ready');
+    expect(summary.safety.status).toBe('review');
+    expect(summary.safety.warnings.map(item => item.id)).toContain('benchmark_review');
     expect(summary.safety.targetCount).toBe(summary.groups.missingIds.length);
     expect(summary.safety.checks.some(check => check.id === 'target_count')).toBe(true);
   });
