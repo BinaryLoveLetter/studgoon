@@ -25,6 +25,7 @@ import {
   applyProductServicePosterTemplate,
   buildProductClientDeliveryPackage,
   buildProductDeliveryManifest,
+  renderProductOrderSimulationMarkdown,
   renderProductStorefrontMarkdown,
   renderProductClientDeliveryMarkdown,
 } from './product/ProductDelivery.js';
@@ -747,6 +748,14 @@ function handleProductCopyStorefront() {
   copyText(markdown).then(() => showToast('接单橱窗文案已复制')).catch(() => showToast('复制失败', false));
 }
 
+function handleProductCopyOrderSimulation() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const markdown = renderProductOrderSimulationMarkdown(project);
+  copyText(markdown).then(() => showToast('真实接单模拟已复制')).catch(() => showToast('复制失败', false));
+}
+
 function handleProductQueueRerunPlan() {
   const project = getCurrentProject();
   if (!project) return;
@@ -1141,6 +1150,7 @@ const CLICK_HANDLERS = {
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,
   '#btnProductCopyClientOffer': handleProductCopyClientOffer,
   '#btnProductCopyStorefront': handleProductCopyStorefront,
+  '#btnProductCopyOrderSimulation': handleProductCopyOrderSimulation,
   '#btnProductQueueRerunPlan': handleProductQueueRerunPlan,
   '#btnProductGenerateMissing': handleProductGenerateMissing,
   '#btnProductQueueQualityReruns': handleProductQueueQualityReruns,

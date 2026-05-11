@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：商品图真实接单流程模拟 V1
+- 新增 `buildProductOrderSimulation()`，把商品图项目从客户咨询、资料收集、报价确认、首轮出图、交付前复核、交付打包到复购建议拆成 7 个可检查阶段，并输出 `ready` / `running` / `blocked` / `draft` 状态、模拟得分、通过率、阻断原因和下一步动作。
+- 客户交付包和 manifest 同步写入 `orderSimulation`、`orderSimulationStatus`、`orderSimulationReady`，让报价单、橱窗页、交付清单和真实接单演练使用同一套质量结论，避免“能展示但不能成交”的断层。
+- 新增 `renderProductOrderSimulationMarkdown()` 与“复制模拟”入口，用户可以直接复制客户沟通话术、阶段表和后续动作，用于真实接单前排练报价与交付节奏。
+- 商品图工作台新增 `data-product-order-simulation` 模块，展示模拟状态、得分、阶段通过率、7 个阶段卡片和当前阻断/建议动作；E2E 已覆盖 DOM 契约、状态和阶段数。
+- 当前商品图商业交付闭环 V2 进度：P0-1 商业质量评分 V2、P0-2 展示图库 V2、P0-3 接单橱窗页、P0-4 真实接单流程模拟已完成；剩余 P0-5 交付前最终检查清单。验证：`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productImageWorkflow.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e` 已通过。本轮未写入、输出或提交任何 API Key。
+
 ## ✅ 2026-05-12：商品图接单橱窗页 V1
 - 新增 `buildProductStorefrontPage()`，把服务标题、橱窗主图、精选作品、真实 imge-2 样图背书、套餐、客户需提供资料和发布检查统一成可复用的接单橱窗页数据。
 - 新增 `renderProductStorefrontMarkdown()` 与“复制橱窗文案”入口，用户可以直接拿到可发朋友圈/小红书/报价沟通的 Markdown 文案，不再只停留在内部交付清单。

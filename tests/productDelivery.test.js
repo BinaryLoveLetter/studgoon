@@ -4,10 +4,12 @@ import {
   buildProductClientDeliveryPackage,
   buildProductClientQuoteSheet,
   buildProductDeliveryManifest,
+  buildProductOrderSimulation,
   buildProductPortfolioSelection,
   buildProductServiceOffer,
   buildProductStorefrontPage,
   renderProductClientDeliveryMarkdown,
+  renderProductOrderSimulationMarkdown,
   renderProductStorefrontMarkdown,
 } from '../js/product/ProductDelivery.js';
 import {
@@ -77,9 +79,11 @@ describe('ProductDelivery', () => {
     const offer = buildProductServiceOffer(showcase, portfolio);
     const quote = buildProductClientQuoteSheet(showcase, portfolio, brief, offer);
     const storefront = buildProductStorefrontPage(showcase, portfolio, brief, offer, quote);
+    const simulation = buildProductOrderSimulation(project, { portfolio, deliveryBrief: brief, serviceOffer: offer, quoteSheet: quote, storefrontPage: storefront });
     const pack = buildProductClientDeliveryPackage(project);
     const markdown = renderProductClientDeliveryMarkdown(project);
     const storefrontMarkdown = renderProductStorefrontMarkdown(project);
+    const simulationMarkdown = renderProductOrderSimulationMarkdown(project);
 
     expect(portfolio.ready).toBe(true);
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
@@ -95,11 +99,19 @@ describe('ProductDelivery', () => {
     expect(storefront.proofGallery.length).toBeGreaterThanOrEqual(4);
     expect(storefront.metrics.commercialReadyRate).toBeGreaterThan(0);
     expect(storefront.shareCopy).toContain(offer.headline);
+    expect(simulation.status).toBe('ready');
+    expect(simulation.safeToProceed).toBe(true);
+    expect(simulation.stages).toHaveLength(7);
+    expect(simulation.stages.every(stage => stage.status === 'done')).toBe(true);
+    expect(simulation.conversation.length).toBe(7);
+    expect(simulation.orderBrief.packageName).toBe(offer.recommendedPackage.name);
     expect(brief.status).toBe('ready');
     expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
     expect(pack.ready).toBe(true);
     expect(pack.storefrontPage.status).toBe('ready');
     expect(pack.manifest.summary.storefrontReady).toBe(true);
+    expect(pack.orderSimulation.status).toBe('ready');
+    expect(pack.manifest.summary.orderSimulationReady).toBe(true);
     expect(pack.deliveryBrief.statusLabel).toBe('可发客户');
     expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
     expect(markdown).toContain('客户交付包');
@@ -112,6 +124,8 @@ describe('ProductDelivery', () => {
     expect(markdown).toContain('服务套餐');
     expect(storefrontMarkdown).toContain('商品图接单橱窗页');
     expect(storefrontMarkdown).toContain('发布检查');
+    expect(simulationMarkdown).toContain('商品图真实接单流程模拟');
+    expect(simulationMarkdown).toContain('模拟沟通话术');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 });

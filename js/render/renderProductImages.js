@@ -45,6 +45,7 @@ import {
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
+  buildProductOrderSimulation,
   buildProductServicePoster,
   buildProductStorefrontPage,
   getProductPortfolioPreset,
@@ -364,6 +365,15 @@ function storefrontStatusClass(status) {
     review: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
     blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
     draft: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function orderSimulationClass(status) {
+  return {
+    ready: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+    running: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
+    blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+    draft: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
   }[status] || 'border-line bg-bg-800 text-gray-400';
 }
 
@@ -782,6 +792,14 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const quoteSheet = pack.quoteSheet || {};
   const storefront = pack.storefrontPage || buildProductStorefrontPage(showcase, pack.portfolio, brief, pack.serviceOffer, quoteSheet);
   const storefrontMetrics = storefront.metrics || {};
+  const simulation = pack.orderSimulation || buildProductOrderSimulation(project, {
+    portfolio: pack.portfolio,
+    deliveryBrief: brief,
+    serviceOffer: pack.serviceOffer,
+    quoteSheet,
+    storefrontPage: storefront,
+    rerunPlan: pack.rerunPlan,
+  });
   const quoteHighlights = Array.isArray(quoteSheet.quoteHighlights) ? quoteSheet.quoteHighlights : [];
   const quoteScope = Array.isArray(quoteSheet.deliveryScope) ? quoteSheet.deliveryScope : [];
   const quoteRules = Array.isArray(quoteSheet.revisionRules) ? quoteSheet.revisionRules : [];
@@ -813,6 +831,18 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const storefrontProof = (storefront.proofGallery || []).slice(0, 3);
   const storefrontChecklist = (storefront.publishChecklist || []).map(item => `
     <span class="rounded-full border px-2 py-1 text-[10px] ${item.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${item.passed ? 'OK' : 'Fix'} ${escapeHtml(item.label)}</span>
+  `).join('');
+  const simulationStages = (simulation.stages || []).map(stage => `
+    <div data-product-order-simulation-stage="${escapeHtml(stage.id)}" data-product-order-simulation-stage-status="${escapeHtml(stage.status)}" class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="truncate text-[11px] font-semibold text-gray-200">${stage.index}. ${escapeHtml(stage.label)}</span>
+        <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${stage.status === 'done' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : stage.status === 'blocked' ? 'border-rose-500/25 bg-rose-500/10 text-rose-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${escapeHtml(stage.status)}</span>
+      </div>
+      <div class="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">${escapeHtml(stage.evidence || stage.sellerAction || '')}</div>
+    </div>
+  `).join('');
+  const simulationNextActions = (simulation.nextActions || []).slice(0, 3).map(item => `
+    <span class="rounded-full border border-line/60 bg-bg-900/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item)}</span>
   `).join('');
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
@@ -956,6 +986,38 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           <div class="mt-2 flex flex-wrap gap-1.5">
             ${storefrontProof.map(item => `<span data-product-storefront-proof="${escapeHtml(item.id)}" class="rounded-full border border-line/60 bg-bg-800/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item.categoryLabel)} · ${escapeHtml(item.title)}</span>`).join('') || '<span class="text-[10px] text-gray-500">暂无真实样图背书。</span>'}
           </div>
+        </div>
+      </div>
+      <div data-product-order-simulation="${escapeHtml(simulation.status || 'draft')}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="text-xs font-semibold text-gray-100">真实接单流程模拟</div>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${orderSimulationClass(simulation.status)}">${escapeHtml(simulation.statusLabel || '待模拟')}</span>
+              <button id="btnProductCopyOrderSimulation" class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent transition hover:bg-accent/20">复制模拟</button>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-400">从客户咨询、资料收集、报价、首轮出图、复核、交付到复购建议，检查这套商品图能不能按真实接单推进。</p>
+          </div>
+          <div class="shrink-0 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">得分</div>
+              <div class="text-base font-bold text-accent">${simulation.score || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">通过率</div>
+              <div class="text-base font-bold text-emerald-300">${simulation.readinessRate || 0}%</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">阶段</div>
+              <div class="text-base font-bold text-sky-300">${(simulation.stages || []).filter(stage => stage.status === 'done').length}/${(simulation.stages || []).length}</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${simulationStages || '<div class="text-[11px] text-gray-500">暂无接单模拟阶段。</div>'}
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          ${simulationNextActions || '<span class="text-[10px] text-gray-500">当前模拟可继续推进。</span>'}
         </div>
       </div>
       <div class="mt-4 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4">

@@ -583,6 +583,173 @@ export function buildProductStorefrontPage(showcase = {}, portfolio = null, deli
   };
 }
 
+export function buildProductOrderSimulation(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const outputs = options.outputs || evaluateProductOutputs(showcase);
+  const portfolio = options.portfolio || buildProductPortfolioSelection(showcase);
+  const rerunPlan = options.rerunPlan || buildProductRerunPlan(showcase);
+  const deliveryBrief = options.deliveryBrief || buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
+  const serviceOffer = options.serviceOffer || buildProductServiceOffer(showcase, portfolio);
+  const quoteSheet = options.quoteSheet || buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
+  const storefrontPage = options.storefrontPage || buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
+  const platform = getProductPlatformGuide(showcase.platformId);
+  const category = getResolvedProductCategoryTemplate(showcase);
+  const benchmarkSummary = getProductImageBenchmarkSummary();
+  const packageOption = serviceOffer.recommendedPackage || PRODUCT_SERVICE_PACKAGES[0];
+  const selectedCount = portfolio.selectedShots?.length || 0;
+  const blockers = [
+    !toText(showcase.productName) ? '缺少商品名称，无法模拟客户需求' : '',
+    outputs.metrics?.pending ? `${outputs.metrics.pending} 张图仍在队列中` : '',
+    outputs.metrics?.blockedOutputs ? `${outputs.metrics.blockedOutputs} 张图仍处于阻断状态` : '',
+    rerunPlan.items?.length ? `${rerunPlan.items.length} 张图建议重跑或复核` : '',
+    storefrontPage.status === 'blocked' ? '橱窗页暂不建议发布' : '',
+  ].filter(Boolean);
+  const warnings = [
+    selectedCount < 6 ? '精选作品少于 6 张，客户说服力偏弱' : '',
+    storefrontPage.readyToPublish ? '' : '橱窗页还未达到可发布状态',
+    deliveryBrief.status === 'ready' ? '' : `当前交付状态：${deliveryBrief.statusLabel || deliveryBrief.status}`,
+  ].filter(Boolean);
+  const stageDefinitions = [
+    {
+      id: 'lead',
+      label: '客户咨询',
+      owner: '销售',
+      passed: storefrontPage.safeToShare,
+      clientMessage: `我想给${showcase.productName || '商品'}做一组${platform.name || '线上'}展示图，可以先看看案例吗？`,
+      sellerAction: '发送橱窗页、真实样图背书和服务范围，确认客户是否匹配当前能力。',
+      evidence: storefrontPage.safeToShare ? `橱窗状态：${storefrontPage.statusLabel}` : '橱窗页暂不可分享',
+    },
+    {
+      id: 'intake',
+      label: '资料收集',
+      owner: '客户',
+      passed: !!toText(showcase.productName) && !!toText(showcase.sellingPoints),
+      clientMessage: '我会提供商品图、卖点、目标平台和想要的风格。',
+      sellerAction: `收集 ${quoteSheet.clientInputs?.slice(0, 3).join(' / ') || '商品资料、平台和卖点'}。`,
+      evidence: `${category.name || showcase.category || '通用品类'} · ${platform.name || '通用平台'}`,
+    },
+    {
+      id: 'quote',
+      label: '报价确认',
+      owner: '销售',
+      passed: !!packageOption,
+      clientMessage: `先按${packageOption.name}做可以吗？`,
+      sellerAction: `推荐 ${packageOption.name}，交付约 ${packageOption.deliverableCount} 张图，并说明复核/重跑规则。`,
+      evidence: packageOption.priceLabel,
+    },
+    {
+      id: 'sample',
+      label: '首轮出图',
+      owner: '系统',
+      passed: (outputs.metrics?.completed || 0) >= Math.min(4, packageOption.deliverableCount),
+      clientMessage: '先出一轮样图，我看方向和质感。',
+      sellerAction: '使用当前 Prompt、模板和低价 imge-2 批量产出首轮候选图。',
+      evidence: `已成图 ${outputs.metrics?.completed || 0}/${outputs.metrics?.total || 0}`,
+    },
+    {
+      id: 'review',
+      label: '交付前复核',
+      owner: '运营',
+      passed: !outputs.metrics?.blockedOutputs && !rerunPlan.items?.length,
+      clientMessage: '帮我把明显有问题的图先筛掉。',
+      sellerAction: '按商业质量、文字风险、线稿结构、食品/说明图复核规则做筛选。',
+      evidence: `商业可用率 ${outputs.metrics?.commercialReadyRate || 0}%`,
+    },
+    {
+      id: 'delivery',
+      label: '交付打包',
+      owner: '系统',
+      passed: deliveryBrief.status === 'ready',
+      clientMessage: '确认后把图和说明一起发我。',
+      sellerAction: '导出客户作品集、交付清单、报价说明和橱窗页文案。',
+      evidence: deliveryBrief.statusLabel || '待补齐交付包',
+    },
+    {
+      id: 'followup',
+      label: '复购建议',
+      owner: '销售',
+      passed: deliveryBrief.status === 'ready' && storefrontPage.readyToPublish,
+      clientMessage: '后面详情页和小红书封面也可以继续做。',
+      sellerAction: '基于本次风格沉淀复购建议：详情页、社媒封面、活动海报、多风格对比。',
+      evidence: `${benchmarkSummary.success}/${benchmarkSummary.total} live benchmark`,
+    },
+  ];
+  const stages = stageDefinitions.map((stage, index) => ({
+    ...stage,
+    index: index + 1,
+    status: stage.passed ? 'done' : blockers.length ? 'blocked' : 'pending',
+  }));
+  const passedStages = stages.filter(stage => stage.status === 'done').length;
+  const status = blockers.length
+    ? 'blocked'
+    : passedStages === stages.length
+      ? 'ready'
+      : passedStages >= 3
+        ? 'running'
+        : 'draft';
+  const statusLabel = {
+    ready: '模拟可成交',
+    running: '模拟推进中',
+    blocked: '模拟被阻断',
+    draft: '待补齐模拟素材',
+  }[status];
+  const readinessRate = stages.length ? Math.round((passedStages / stages.length) * 100) : 0;
+  const score = Math.max(0, Math.min(100, Math.round(
+    readinessRate * 0.55
+    + (storefrontPage.readyToPublish ? 15 : 6)
+    + Math.min(15, selectedCount * 2)
+    + Math.min(10, Math.round((outputs.metrics?.commercialReadyRate || 0) / 10))
+    - blockers.length * 10
+  )));
+  const nextActions = blockers.length ? blockers : warnings.length ? warnings : [
+    '可以按当前橱窗页和报价说明模拟真实客户沟通。',
+    '下一步进入交付前最终检查清单。',
+  ];
+  const conversation = stages.map(stage => ({
+    stageId: stage.id,
+    client: stage.clientMessage,
+    seller: stage.sellerAction,
+  }));
+
+  return {
+    version: 1,
+    status,
+    statusLabel,
+    score,
+    readinessRate,
+    safeToProceed: status === 'ready' || status === 'running',
+    simulatedClient: {
+      name: `${category.name || showcase.category || '商品'}客户`,
+      channel: platform.name || '线上咨询',
+      targetProduct: showcase.productName || '未命名商品',
+      requestedPackageId: packageOption.id,
+    },
+    orderBrief: {
+      productName: showcase.productName || '',
+      category: category.name || showcase.category || '',
+      platform: platform.name || '',
+      packageName: packageOption.name,
+      deliverableCount: packageOption.deliverableCount,
+      selectedPortfolioShots: selectedCount,
+      completedShots: outputs.metrics?.completed || 0,
+      commercialReadyRate: outputs.metrics?.commercialReadyRate || 0,
+    },
+    stages,
+    conversation,
+    blockers,
+    warnings,
+    nextActions,
+    handoff: {
+      storefrontStatus: storefrontPage.status,
+      quoteReady: !!quoteSheet.recommendedPackage,
+      deliveryStatus: deliveryBrief.status,
+      recommendedPackage: packageOption,
+      clientInputs: quoteSheet.clientInputs || [],
+      revisionRules: quoteSheet.revisionRules || [],
+    },
+  };
+}
+
 export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const outputs = evaluateProductOutputs(showcase);
@@ -592,6 +759,15 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
+  const orderSimulation = buildProductOrderSimulation(projectOrShowcase, {
+    outputs,
+    portfolio,
+    rerunPlan,
+    deliveryBrief,
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+  });
   const poster = buildProductServicePoster(showcase);
   const benchmarkSummary = getProductImageBenchmarkSummary();
   const shots = (Array.isArray(showcase.shots) ? showcase.shots : []).map((shot, index) => {
@@ -679,6 +855,8 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       selectedPortfolioShots: portfolio.selectedShots.length,
       storefrontStatus: storefrontPage.status,
       storefrontReady: storefrontPage.readyToPublish,
+      orderSimulationStatus: orderSimulation.status,
+      orderSimulationReady: orderSimulation.status === 'ready',
       rerunCandidates: rerunPlan.items.length,
     },
     portfolio: {
@@ -694,6 +872,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     serviceOffer,
     quoteSheet,
     storefrontPage,
+    orderSimulation,
     rerunPlan,
     issues: outputs.issues,
     warnings: outputs.warnings,
@@ -711,6 +890,15 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
+  const orderSimulation = buildProductOrderSimulation(projectOrShowcase, {
+    outputs,
+    portfolio,
+    rerunPlan,
+    deliveryBrief,
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+  });
   return {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -725,6 +913,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     serviceOffer,
     quoteSheet,
     storefrontPage,
+    orderSimulation,
     rerunPlan,
     manifest,
     exportFiles: {
@@ -786,6 +975,49 @@ export function renderProductStorefrontMarkdown(projectOrShowcase = {}, options 
     checklistRows || '- [ ] 待生成发布检查',
     '',
     `行动引导：${page.hero?.callToAction || pack.serviceOffer.callToAction}`,
+    '',
+  ].join('\n');
+}
+
+export function renderProductOrderSimulationMarkdown(projectOrShowcase = {}, options = {}) {
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const simulation = pack.orderSimulation || buildProductOrderSimulation(projectOrShowcase, options);
+  const brief = simulation.orderBrief || {};
+  const stageRows = (simulation.stages || []).map(stage =>
+    `| ${stage.index} | ${stage.label} | ${stage.owner} | ${stage.status} | ${stage.evidence} |`
+  ).join('\n') || '| - | 暂无 | - | - | - |';
+  const conversationRows = (simulation.conversation || []).map(item => [
+    `### ${item.stageId}`,
+    '',
+    `客户：${item.client}`,
+    '',
+    `我方：${item.seller}`,
+  ].join('\n')).join('\n\n');
+  const nextRows = (simulation.nextActions || []).map(item => `- ${item}`).join('\n') || '- 暂无下一步动作';
+  return [
+    '# 商品图真实接单流程模拟',
+    '',
+    `- 模拟状态：${simulation.statusLabel || simulation.status}`,
+    `- 模拟得分：${simulation.score || 0}`,
+    `- 阶段通过率：${simulation.readinessRate || 0}%`,
+    `- 客户渠道：${simulation.simulatedClient?.channel || '线上咨询'}`,
+    `- 商品：${brief.productName || simulation.simulatedClient?.targetProduct || '未命名商品'}`,
+    `- 推荐套餐：${brief.packageName || '待推荐'}`,
+    `- 商业可用率：${brief.commercialReadyRate || 0}%`,
+    '',
+    '## 阶段表',
+    '',
+    '| # | 阶段 | 负责人 | 状态 | 证据 |',
+    '|---:|---|---|---|---|',
+    stageRows,
+    '',
+    '## 模拟沟通话术',
+    '',
+    conversationRows || '暂无模拟话术',
+    '',
+    '## 下一步',
+    '',
+    nextRows,
     '',
   ].join('\n');
 }
