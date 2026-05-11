@@ -34,7 +34,13 @@ import {
   getProductShotBenchmarkProfile,
 } from '../js/product/ProductBenchmark.js';
 import { PRODUCT_PROMPT_KNOWLEDGE_VERSION } from '../js/product/ProductPromptKnowledgeBase.js';
-import { DEFAULT_PRODUCT_IMAGE_MODEL, PRODUCT_PROMPT_TEMPLATES } from '../js/product/ProductPromptTemplates.js';
+import {
+  DEFAULT_PRODUCT_IMAGE_MODEL,
+  PRODUCT_PROMPT_TEMPLATES,
+  buildProductPromptTemplateLayers,
+  getProductPromptTemplateGroup,
+  listProductPromptTemplatesByGroup,
+} from '../js/product/ProductPromptTemplates.js';
 import { DEFAULT_PRODUCT_VISUAL_STYLE_ID, PRODUCT_VISUAL_STYLE_PRESETS } from '../js/product/ProductVisualStylePresets.js';
 import {
   PRODUCT_SAMPLE_PACKS,
@@ -241,6 +247,23 @@ describe('ProductImageWorkflow', () => {
     expect(PRODUCT_PROMPT_TEMPLATES.some(item => item.id === 'instruction_line_detail')).toBe(true);
     expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'hard_shadow_graphic_photo')).toBe(true);
     expect(PRODUCT_VISUAL_STYLE_PRESETS.some(item => item.id === 'clean_instruction_line_art')).toBe(true);
+  });
+
+  it('organizes prompt templates into booking layers', () => {
+    const layers = buildProductPromptTemplateLayers();
+    const ecommerce = layers.find(layer => layer.id === 'ecommerce');
+    const poster = layers.find(layer => layer.id === 'poster');
+
+    expect(layers.length).toBeGreaterThanOrEqual(5);
+    expect(ecommerce).toMatchObject({
+      recommendedTemplate: expect.objectContaining({ id: 'white_main_clean' }),
+      templateCount: listProductPromptTemplatesByGroup('ecommerce').length,
+    });
+    expect(ecommerce.stage).toBeTruthy();
+    expect(ecommerce.channels.length).toBeGreaterThan(0);
+    expect(ecommerce.sizePresets.length).toBeGreaterThan(0);
+    expect(poster.recommendedTemplate.id).toBe('premium_vertical_ad');
+    expect(getProductPromptTemplateGroup('unknown').id).toBe('ecommerce');
   });
 
   it('exposes live imge-2 benchmark status for templates and delivery metadata', () => {

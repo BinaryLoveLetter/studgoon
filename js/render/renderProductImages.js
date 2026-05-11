@@ -10,6 +10,8 @@ import {
   DEFAULT_PRODUCT_IMAGE_MODEL,
   PRODUCT_PROMPT_TEMPLATE_GROUPS,
   PRODUCT_PROMPT_TEMPLATES,
+  buildProductPromptTemplateLayers,
+  getProductPromptTemplateGroup,
   getProductPromptTemplate,
 } from '../product/ProductPromptTemplates.js';
 import {
@@ -81,6 +83,56 @@ function promptTemplateOptionList(selectedId) {
       ).join('');
     return `<optgroup label="${escapeHtml(group.name)}">${options}</optgroup>`;
   }).join('');
+}
+
+function renderProductPromptTemplateLayers(selectedTemplateId) {
+  const layers = buildProductPromptTemplateLayers();
+  return `
+    <div data-product-template-layers="ready" class="rounded-lg border border-line/60 bg-bg-800/35 p-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-[11px] font-semibold text-gray-200">模板分层</div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">按接单用途选择模板，先确定交付场景，再套用单张 Prompt。</p>
+        </div>
+        <span class="shrink-0 rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">${PRODUCT_PROMPT_TEMPLATES.length} 个模板</span>
+      </div>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${layers.map(layer => {
+          const selected = layer.templates.some(template => template.id === selectedTemplateId);
+          const benchmark = getProductPromptTemplateBenchmark(layer.recommendedTemplate.id);
+          return `
+            <article data-product-template-layer="${escapeHtml(layer.id)}" data-product-template-layer-selected="${selected ? 'true' : 'false'}" class="rounded-lg border ${selected ? 'border-accent/45 bg-accent/10' : 'border-line/60 bg-bg-900/45'} p-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-[11px] text-gray-500">${escapeHtml(layer.stage || '模板层')}</div>
+                  <h3 class="mt-0.5 text-sm font-semibold text-gray-100">${escapeHtml(layer.name)}</h3>
+                </div>
+                <span class="rounded-full border border-line/70 bg-bg-800 px-2 py-0.5 text-[10px] text-gray-400">${layer.templateCount} 个</span>
+              </div>
+              <p class="mt-2 line-clamp-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(layer.description || '')}</p>
+              <div class="mt-2 flex flex-wrap gap-1.5">${renderPillList(layer.channels || [], `${layer.name}渠道`)}</div>
+              <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/55 p-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0 text-[11px] font-semibold text-gray-200 truncate">${escapeHtml(layer.recommendedTemplate.name)}</div>
+                  <span data-product-layer-benchmark="${escapeHtml(benchmark.status)}" class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(benchmark.status)}">${escapeHtml(benchmark.label)}</span>
+                </div>
+                <div class="mt-1 text-[10px] leading-relaxed text-gray-500">${escapeHtml(layer.sizePresets.slice(0, 3).join(' / ') || '默认尺寸')}</div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button class="product-use-template-layer px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition" data-template-id="${escapeHtml(layer.recommendedTemplate.id)}">套用推荐</button>
+                <button class="product-add-template-layer-shot px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-[11px] text-gray-200 transition" data-template-id="${escapeHtml(layer.recommendedTemplate.id)}">添加单张</button>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                ${layer.templates.map(template => `
+                  <button class="product-use-template-layer rounded-full border px-2 py-1 text-[10px] transition ${template.id === selectedTemplateId ? 'border-accent/50 bg-accent/15 text-accent' : 'border-line bg-bg-800 text-gray-400 hover:text-gray-200'}" data-template-id="${escapeHtml(template.id)}">${escapeHtml(template.name)}</button>
+                `).join('')}
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function benchmarkBadgeClass(status) {
@@ -867,6 +919,7 @@ export function renderProductImageView() {
   const platformGuide = getProductPlatformGuide(showcase.platformId);
   const portfolioPreset = getProductPortfolioPreset(showcase.portfolioPresetId);
   const promptTemplate = getProductPromptTemplate(showcase.promptTemplateId);
+  const promptTemplateGroup = getProductPromptTemplateGroup(promptTemplate.groupId);
   const promptTemplateBenchmark = getProductPromptTemplateBenchmark(promptTemplate.id);
   const benchmarkSummary = getProductImageBenchmarkSummary();
   const visualStylePreset = getProductVisualStylePreset(showcase.visualStylePresetId);
@@ -970,12 +1023,14 @@ export function renderProductImageView() {
                   <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
                   <span data-product-benchmark="${escapeHtml(promptTemplateBenchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(promptTemplateBenchmark.status)}">${escapeHtml(promptTemplateBenchmark.label)}</span>
                 </div>
+                <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(promptTemplateGroup.stage || promptTemplateGroup.name)} · ${escapeHtml(promptTemplateGroup.description || '')}</div>
                 <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
                 <div class="mt-2 text-[11px] leading-relaxed text-gray-500">
                   imge-2 实测 ${promptTemplateBenchmark.success}/${promptTemplateBenchmark.total || 0}，全局 ${benchmarkSummary.success}/${benchmarkSummary.total}；${escapeHtml(promptTemplateBenchmark.notes[0] || '该模板暂无真实基准样图。')}
                 </div>
                 <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
               </div>
+              ${renderProductPromptTemplateLayers(promptTemplate.id)}
               <label class="block">
                 <span class="text-[11px] text-gray-500">品牌调性</span>
                 <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>

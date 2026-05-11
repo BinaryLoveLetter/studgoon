@@ -515,6 +515,34 @@ function handleProductAddTemplateShot() {
   render();
 }
 
+function handleProductUseTemplateLayer(e, target) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const templateId = target.dataset.templateId || showcase.promptTemplateId || 'white_main_clean';
+  showcase.promptTemplateId = templateId;
+  refreshProductShotPrompts(showcase);
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已切换到该层推荐模板');
+  render();
+}
+
+function handleProductAddTemplateLayerShot(e, target) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const templateId = target.dataset.templateId || showcase.promptTemplateId || 'white_main_clean';
+  showcase.promptTemplateId = templateId;
+  const shot = createProductShotFromPromptTemplate(showcase, templateId);
+  showcase.shots.push(shot);
+  showcase.selectedShotId = shot.id;
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已按模板分层添加单张方案');
+  render();
+}
+
 function queueProductShots(shotIds = null, options = {}) {
   const project = getCurrentProject();
   if (!project) return 0;
@@ -1059,6 +1087,8 @@ const CLICK_HANDLERS = {
   '#btnProductAppendStyleCompare': handleProductAppendStyleCompare,
   '#btnProductAddShot': handleProductAddShot,
   '#btnProductAddTemplateShot': handleProductAddTemplateShot,
+  '.product-use-template-layer': handleProductUseTemplateLayer,
+  '.product-add-template-layer-shot': handleProductAddTemplateLayerShot,
   '#btnProductGenerateAll': handleProductGenerateAll,
   '#btnProductOptimizePrompts': handleProductOptimizePrompts,
   '#btnProductCopyPromptQualityReport': handleProductCopyPromptQualityReport,

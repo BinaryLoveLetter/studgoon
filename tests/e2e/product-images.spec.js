@@ -51,6 +51,7 @@ function readProductContract(page) {
       samplePackId: project?.productShowcase?.samplePackId || '',
       servicePosterTemplateId: project?.productShowcase?.servicePosterTemplateId || '',
       shots: shots.length,
+      latestShotPromptTemplateId: shots.at(-1)?.promptTemplateId || '',
       visualStyleShots: shots.filter(shot => shot.visualStylePresetId === project?.productShowcase?.visualStylePresetId).length,
       styleCompareShots: shots.filter(shot => shot.samplePackRole === 'style_compare').length,
       templateShots: shots.filter(shot => shot.promptTemplateId).length,
@@ -115,6 +116,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
   await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
+  await expect(page.locator('[data-product-template-layers="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-template-layer="ecommerce"]')).toBeVisible();
+  await expect(page.locator('[data-product-template-layer="poster"]')).toBeVisible();
+  await expect(page.locator('[data-product-template-layer="poster"] .product-use-template-layer[data-template-id="premium_vertical_ad"]').first()).toBeVisible();
   await expect(page.locator('#productVisualStylePresetSelect')).toBeVisible();
   await expect(page.locator('#productVisualStylePresetSelect')).toContainText('漫画线稿');
   await expect(page.locator('#productSamplePackSelect')).toBeVisible();
@@ -178,6 +183,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#btnProductOptimizePrompts').click();
   await page.locator('#productPromptTemplateSelect').selectOption('amazon_compliance_main');
+  await page.locator('[data-product-template-layer="poster"] .product-use-template-layer[data-template-id="premium_vertical_ad"]').first().click();
+  await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('premium_vertical_ad');
+  await page.locator('[data-product-template-layer="ecommerce"] .product-use-template-layer[data-template-id="white_main_clean"]').first().click();
+  await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('white_main_clean');
+  await page.locator('[data-product-template-layer="ecommerce"] .product-use-template-layer[data-template-id="amazon_compliance_main"]').first().click();
+  await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('amazon_compliance_main');
   await page.locator('#btnProductAddTemplateShot').click();
 
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
@@ -206,6 +217,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     samplePackId: 'skincare_client_demo',
     servicePosterTemplateId: 'clean_service',
     shots: 7,
+    latestShotPromptTemplateId: 'amazon_compliance_main',
     visualStyleShots: 7,
     templateShots: 1,
     productTasks: 7,

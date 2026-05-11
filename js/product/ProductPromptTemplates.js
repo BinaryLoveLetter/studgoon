@@ -8,6 +8,39 @@ export const PRODUCT_PROMPT_TEMPLATE_GROUPS = [
   { id: 'seasonal', name: '节日促销' },
 ];
 
+export const PRODUCT_PROMPT_TEMPLATE_GROUP_META = {
+  ecommerce: {
+    stage: '成交入口',
+    description: '用于白底主图、套装组合和平台合规首图，优先保证商品完整、干净、可上架。',
+    recommendedTemplateId: 'white_main_clean',
+    channels: ['淘宝/天猫', '京东', '亚马逊', '拼多多'],
+  },
+  poster: {
+    stage: '视觉吸引',
+    description: '用于高级广告、活动主视觉和作品集封面，强调光影、质感和留白。',
+    recommendedTemplateId: 'premium_vertical_ad',
+    channels: ['作品集', '朋友圈', '小红书', '品牌提案'],
+  },
+  social: {
+    stage: '内容传播',
+    description: '用于小红书、抖音封面和生活方式场景，突出真实使用感和点击钩子。',
+    recommendedTemplateId: 'xiaohongshu_lifestyle',
+    channels: ['小红书', '抖音', '朋友圈'],
+  },
+  detail: {
+    stage: '说服转化',
+    description: '用于材质特写、卖点场景、线稿说明和细节页补图，帮助客户理解产品价值。',
+    recommendedTemplateId: 'material_macro',
+    channels: ['详情页', '卖点图', '说明图'],
+  },
+  seasonal: {
+    stage: '活动转化',
+    description: '用于节日礼盒、季节氛围和促销场景，控制氛围但避免生成可读文案。',
+    recommendedTemplateId: 'new_year_promo',
+    channels: ['活动页', '节日海报', '社媒促销'],
+  },
+};
+
 export const PRODUCT_PROMPT_TEMPLATES = [
   {
     id: 'white_main_clean',
@@ -162,15 +195,35 @@ export const PRODUCT_PROMPT_TEMPLATES = [
 ];
 
 const TEMPLATE_BY_ID = new Map(PRODUCT_PROMPT_TEMPLATES.map(template => [template.id, template]));
+const GROUP_BY_ID = new Map(PRODUCT_PROMPT_TEMPLATE_GROUPS.map(group => [group.id, group]));
 
 export function getProductPromptTemplate(templateId) {
   return TEMPLATE_BY_ID.get(templateId) || PRODUCT_PROMPT_TEMPLATES[0];
 }
 
 export function getProductPromptTemplateGroup(groupId) {
-  return PRODUCT_PROMPT_TEMPLATE_GROUPS.find(group => group.id === groupId) || PRODUCT_PROMPT_TEMPLATE_GROUPS[0];
+  const group = GROUP_BY_ID.get(groupId) || PRODUCT_PROMPT_TEMPLATE_GROUPS[0];
+  return {
+    ...group,
+    ...(PRODUCT_PROMPT_TEMPLATE_GROUP_META[group.id] || {}),
+  };
 }
 
 export function listProductPromptTemplatesByGroup(groupId) {
   return PRODUCT_PROMPT_TEMPLATES.filter(template => !groupId || template.groupId === groupId);
+}
+
+export function buildProductPromptTemplateLayers() {
+  return PRODUCT_PROMPT_TEMPLATE_GROUPS.map(group => {
+    const enrichedGroup = getProductPromptTemplateGroup(group.id);
+    const templates = listProductPromptTemplatesByGroup(group.id);
+    return {
+      ...enrichedGroup,
+      templates,
+      recommendedTemplate: getProductPromptTemplate(enrichedGroup.recommendedTemplateId),
+      templateCount: templates.length,
+      sizePresets: [...new Set(templates.map(template => template.size).filter(Boolean))],
+      shotTypeIds: [...new Set(templates.map(template => template.shotTypeId).filter(Boolean))],
+    };
+  });
 }
