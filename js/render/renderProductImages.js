@@ -528,17 +528,16 @@ function renderProductAcceptancePanel(acceptance) {
   `;
 }
 
-function renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport) {
-  const guide = buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport);
+function renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, guideOverride = null) {
+  const guide = guideOverride || buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport);
   return `
     <div data-product-flow-guide="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div>
         <div>
           <div class="text-xs font-semibold text-accent">接单流程</div>
           <h2 class="mt-1 text-lg font-bold text-gray-100">${escapeHtml(guide.next.title)}</h2>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">${escapeHtml(guide.next.detail)}</p>
         </div>
-        <button id="btnProductFlowNext" data-product-flow-next="${escapeHtml(guide.next.action)}" class="shrink-0 rounded-lg border border-accent/35 bg-accent/15 px-4 py-2 text-sm font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:border-line disabled:bg-bg-800 disabled:text-gray-500" ${guide.next.disabled ? 'disabled' : ''}>${escapeHtml(guide.next.label)}</button>
       </div>
       <div class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">
         ${guide.steps.map((step, index) => `
@@ -563,14 +562,14 @@ function renderShowcaseExamplePanel(showcase) {
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">接单案例库</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">选择常见商品案例，一键填充 Brief、服务说明和六图方案。</p>
+          <h2 class="text-sm font-semibold text-gray-100">接单案例</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">按商品类型填充 Brief、服务说明和展示方案。</p>
         </div>
         <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">6 类案例</span>
       </div>
       <div class="space-y-3">
         <label class="block">
-          <span class="text-[11px] text-gray-500">接单样片包</span>
+          <span class="text-[11px] text-gray-500">商品模板图</span>
           <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
             ${PRODUCT_SAMPLE_PACKS.map(pack =>
               `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
@@ -580,10 +579,10 @@ function renderShowcaseExamplePanel(showcase) {
         <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
           <div class="text-xs font-semibold text-emerald-200">${escapeHtml(selectedPack.name)}</div>
           <p class="mt-1 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
-          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">一键生成样片包</button>
+          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">套用商品模板图</button>
         </div>
         <label class="block">
-          <span class="text-[11px] text-gray-500">案例模板</span>
+          <span class="text-[11px] text-gray-500">商品案例</span>
           <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
             ${PRODUCT_SHOWCASE_EXAMPLES.map(example =>
               `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
@@ -595,24 +594,24 @@ function renderShowcaseExamplePanel(showcase) {
           <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)}</div>
           <p class="mt-2 text-[11px] leading-relaxed text-gray-400 line-clamp-3">${escapeHtml(selected.sellingPoints)}</p>
         </div>
-        <button id="btnProductApplyExample" class="w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用案例并生成六图</button>
+        <button id="btnProductApplyExample" class="w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用商品案例</button>
       </div>
     </div>
   `;
 }
 
-function renderRealSampleLibrary(showcase) {
+function renderProductTemplateGallery(showcase) {
   const entries = getProductRealSampleLibrary();
   return `
-    <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+    <div data-product-template-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">真实样片库</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">本地存在时自动预览上轮真实出图；不存在时仍可直接套用同类方案。</p>
+          <h2 class="text-sm font-semibold text-gray-100">商品模板图</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">选择商品类型后直接套用成套 Brief、服务说明和展示图方案。</p>
         </div>
-        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">${entries.length} 个样片包</span>
+        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">${entries.length} 套模板图</span>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
         ${entries.map(entry => {
           const pack = getProductSamplePack(entry.packId);
           const coverUrl = getProductRealSampleAssetUrl(entry, entry.coverFile);
@@ -628,10 +627,10 @@ function renderRealSampleLibrary(showcase) {
                 </div>
               </div>
               <div class="p-3 space-y-2">
-                <div class="flex flex-wrap gap-1.5">${renderPillList(entry.tags || [], '真实样片库')}</div>
+                <div class="flex flex-wrap gap-1.5">${renderPillList(entry.tags || [], '商品模板图')}</div>
                 <div class="text-[11px] leading-relaxed text-gray-400">${escapeHtml(pack.description)}</div>
                 <div class="flex flex-wrap gap-2">
-                  <button class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition product-use-sample-pack" data-pack-id="${escapeHtml(entry.packId)}">套用样片包</button>
+                  <button class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] text-accent transition product-use-sample-pack" data-pack-id="${escapeHtml(entry.packId)}">套用模板图</button>
                   <button class="px-3 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 border border-line text-[11px] text-gray-200 transition product-copy-sample-pack-prompt" data-pack-id="${escapeHtml(entry.packId)}">复制示例 Prompt</button>
                 </div>
               </div>
@@ -682,11 +681,9 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           <p class="text-[11px] text-gray-500 mt-0.5">作品集精选、服务套餐和重跑计划会一起导出。</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btnProductOneClickClientPack" class="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs text-emerald-300 transition">一键接单套图</button>
           <button id="btnProductUseLowCostModel" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">切到 imge-2</button>
           <button id="btnProductDownloadClientPack" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户作品集</button>
           <button id="btnProductCopyClientOffer" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制报价说明</button>
-          <button id="btnProductQueueRerunPlan" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${pack.rerunPlan.items.length ? '' : 'disabled'}>按计划重跑</button>
         </div>
       </div>
       <div class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -818,6 +815,7 @@ function renderProductOutputManager(showcase, outputReport) {
           <button id="btnProductDownloadAllOutputs" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition" ${outputReport.metrics.downloadable ? '' : 'disabled'}>下载全部成图</button>
           <button id="btnProductDownloadManifest" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载交付清单</button>
           <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部 Prompt</button>
+          <button id="btnProductGenerateAll" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">批量生成</button>
           <button id="btnProductRetryFailedShots" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${outputReport.metrics.failed ? '' : 'disabled'}>重试失败</button>
         </div>
       </div>
@@ -1059,6 +1057,7 @@ export function renderProductImageView() {
   const outputReport = evaluateProductOutputs(project);
   const clientPack = buildProductClientDeliveryPackage(project);
   const promptQualityReport = buildProductPromptQualityReport(project);
+  const workflowGuide = buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport);
   const acceptanceReport = buildProductEndToEndAcceptance(project);
   const apiConfig = getApiConfig();
   const apiStatus = getApiStatus();
@@ -1080,31 +1079,30 @@ export function renderProductImageView() {
         <div>
           <div class="text-xs font-bold text-accent uppercase tracking-widest mb-1">商品图接单展示</div>
           <h1 class="text-2xl font-bold text-gray-100">AI 商品图批量出图工作台</h1>
-          <p class="text-sm text-gray-500 mt-1">先用商品 brief 生成展示方案，接入图片 API 后可直接批量出图。</p>
+          <p class="text-sm text-gray-500 mt-1">先选商品模板图，再按流程生成、质检和导出客户作品集。</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入样板</button>
-          <button id="btnProductBuildPlan" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">生成六图方案</button>
-          <button id="btnProductAppendStyleCompare" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">追加风格对比</button>
-          <button id="btnProductDownloadServicePoster" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载说明图</button>
-          <button id="btnProductGenerateAll" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition">批量生成</button>
+          <button id="btnProductFlowNext" data-product-flow-next="${escapeHtml(workflowGuide.next.action)}" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:bg-bg-700 disabled:text-gray-500" ${workflowGuide.next.disabled ? 'disabled' : ''}>下一步</button>
         </div>
       </div>
 
-      ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport)}
+      ${renderProductTemplateGallery(showcase)}
+      ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
       ${renderProductAcceptancePanel(acceptanceReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
           ${renderShowcaseExamplePanel(showcase)}
-          ${renderRealSampleLibrary(showcase)}
         </section>
 
         <section data-product-column="builder" class="order-1 xl:order-2 space-y-4 min-w-0">
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
-              <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
+                <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
+              </div>
+              <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入示例 Brief</button>
             </div>
             <div class="space-y-3">
               <label class="block">
@@ -1266,6 +1264,8 @@ export function renderProductImageView() {
                 <p class="text-[11px] text-gray-500 mt-0.5">默认覆盖主图、广告、场景、社媒、细节和套装图。</p>
               </div>
               <div class="flex flex-wrap gap-2">
+                <button id="btnProductBuildPlan" class="px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">生成套图方案</button>
+                <button id="btnProductAppendStyleCompare" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">追加风格对比</button>
                 <select id="productShotTypeSelect" class="bg-bg-800 border border-line rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-accent">
                   ${optionList(PRODUCT_IMAGE_SHOT_TYPES, PRODUCT_IMAGE_SHOT_TYPES[0].id)}
                 </select>

@@ -73,6 +73,7 @@ function readProductContract(page) {
       hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
+      hasProductTemplateGallery: !!document.querySelector('[data-product-template-gallery="ready"]'),
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
@@ -115,6 +116,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-flow-guide="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'active');
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
+  await expect(page.locator('[data-product-template-gallery="ready"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '商品模板图' })).toBeVisible();
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
   await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
   await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
@@ -135,9 +138,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByText('交付检查通过率')).toBeVisible();
   await expect(page.getByText('示例：').first()).toBeVisible();
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '接单案例库' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '接单案例' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '真实样片库' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
@@ -147,7 +149,6 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
-  await expect(page.locator('#btnProductOneClickClientPack')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
   await expect(page.locator('#btnProductOptimizePrompts')).toBeVisible();
@@ -246,6 +247,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasEndToEndAcceptance: true,
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,
+    hasProductTemplateGallery: true,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);

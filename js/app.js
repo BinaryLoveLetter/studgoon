@@ -440,7 +440,7 @@ function handleProductApplySamplePack() {
     || 'skincare_client_demo';
   applyProductSamplePack(showcase, packId);
   forcePersist();
-  showToast(`已生成 ${showcase.shots.length} 张接单样片方案`);
+  showToast(`已套用商品模板图：${showcase.shots.length} 张方案`);
   render();
 }
 
@@ -451,7 +451,7 @@ function handleProductUseSamplePack(e, target) {
   const packId = target.dataset.packId || showcase.samplePackId || 'skincare_client_demo';
   applyProductSamplePack(showcase, packId);
   forcePersist();
-  showToast(`已套用 ${getProductSamplePack(packId).name}`);
+  showToast(`已套用商品模板图：${getProductSamplePack(packId).name}`);
   render();
 }
 
@@ -467,7 +467,7 @@ function handleProductCopySamplePackPrompt(e, target) {
     `Prompt: ${shot.prompt}`,
     `Negative: ${shot.neg}`,
   ].join('\n')).join('\n\n');
-  copyText(prompts).then(() => showToast('样片包 Prompt 已复制')).catch(() => showToast('复制失败', false));
+  copyText(prompts).then(() => showToast('商品模板图 Prompt 已复制')).catch(() => showToast('复制失败', false));
 }
 
 function handleProductAppendStyleCompare() {
