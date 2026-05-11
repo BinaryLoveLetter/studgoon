@@ -21,6 +21,75 @@ function uniqueItems(items = []) {
   return [...new Set(items.map(item => toText(item)).filter(Boolean))];
 }
 
+function buildProductCommercialDecision({ score = 0, status = 'draft', hasImage = false, hasMockImage = false, checks = [], benchmark = {}, promptQuality = {}, deliveryDecision = {}, isLineArt = false } = {}) {
+  const risks = [];
+  const strengths = [];
+  const addRisk = (id, label, severity = 'review') => {
+    if (!risks.some(item => item.id === id)) risks.push({ id, label, severity });
+  };
+  const addStrength = (id, label) => {
+    if (!strengths.some(item => item.id === id)) strengths.push({ id, label });
+  };
+
+  if (status === 'completed' && hasImage && !hasMockImage) addStrength('real_output', '真实成图可用');
+  else addRisk('no_real_output', '没有真实可用成图', 'block');
+  if (hasMockImage) addRisk('mock_image', '疑似占位图，不能展示给客户', 'block');
+  if (score >= 85) addStrength('quality_score', '成图质量分优秀');
+  else if (score < 70) addRisk('low_quality_score', '成图质量分低于展示线', score < 50 ? 'block' : 'review');
+
+  for (const check of checks) {
+    if (check.passed && ['subject_complete', 'commercial_use', 'material_lighting'].includes(check.id)) {
+      addStrength(check.id, check.label);
+    }
+    if (!check.passed && ['subject_complete', 'text_control', 'style_control', 'commercial_use', 'material_lighting'].includes(check.id)) {
+      addRisk(check.id, check.issue || check.label, check.id === 'text_control' ? 'review' : 'review');
+    }
+  }
+
+  if (benchmark.status === 'stable') addStrength('live_benchmark', '真实 imge-2 样例稳定');
+  if (benchmark.status === 'review_required') addRisk('benchmark_review', '真实样例要求交付前复核', 'review');
+  if (benchmark.status === 'rerun_required') addRisk('benchmark_rerun', '真实样例要求重跑后再展示', 'block');
+  if (benchmark.status === 'untested') addRisk('benchmark_untested', '暂无真实 imge-2 样例背书', 'review');
+  if (isLineArt) addRisk('line_art_structure', '线稿/说明图需要人工检查结构', 'review');
+  if (!promptQuality.ready) addRisk('prompt_quality', 'Prompt 质检未完全通过', 'review');
+  if (deliveryDecision.level === 'blocked') addRisk('delivery_blocked', '当前交付决策阻断', 'block');
+  if (deliveryDecision.level === 'rerun') addRisk('delivery_rerun', '当前交付决策建议重跑', 'block');
+  if (deliveryDecision.level === 'review') addRisk('delivery_review', '当前交付决策需要复核', 'review');
+
+  const blockCount = risks.filter(item => item.severity === 'block').length;
+  const reviewCount = risks.filter(item => item.severity !== 'block').length;
+  const statusId = blockCount
+    ? 'not_recommended'
+    : reviewCount
+      ? 'review_required'
+      : 'showcase_ready';
+  const label = {
+    showcase_ready: '可展示',
+    review_required: '需复核',
+    not_recommended: '不建议交付',
+  }[statusId];
+  const commercialScore = Math.max(0, Math.min(100, Math.round(
+    score
+    + Math.min(10, strengths.length * 2)
+    - blockCount * 18
+    - reviewCount * 6
+  )));
+
+  return {
+    status: statusId,
+    label,
+    commercialScore,
+    readyForShowcase: statusId === 'showcase_ready',
+    requiresReview: statusId === 'review_required',
+    notRecommended: statusId === 'not_recommended',
+    strengths,
+    risks,
+    summary: risks.length
+      ? risks.slice(0, 2).map(item => item.label).join('；')
+      : '可作为接单展示候选。',
+  };
+}
+
 export function evaluateProductShotQuality(shot = {}, showcase = {}) {
   const promptLength = toText(shot.prompt).length;
   const hasImage = !!toText(shot.imageUrl);
@@ -193,6 +262,17 @@ export function evaluateProductShotQuality(shot = {}, showcase = {}) {
       risks: uniqueItems([...uniqueBlockers, ...uniqueRerunReasons, ...uniqueReviewNotes]),
     };
   })();
+  const commercialDecision = buildProductCommercialDecision({
+    score,
+    status,
+    hasImage,
+    hasMockImage,
+    checks,
+    benchmark,
+    promptQuality,
+    deliveryDecision,
+    isLineArt,
+  });
 
   return {
     score,
@@ -204,6 +284,7 @@ export function evaluateProductShotQuality(shot = {}, showcase = {}) {
     warnings,
     checks,
     deliveryDecision,
+    commercialDecision,
     promptQuality,
     benchmark,
     label: score >= 85 ? '优秀' : score >= 70 ? '可交付' : score >= 50 ? '需复核' : '需重做',
@@ -233,6 +314,11 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
     counts[level] = (counts[level] || 0) + 1;
     return counts;
   }, { deliverable: 0, review: 0, rerun: 0, blocked: 0 });
+  const commercialCounts = shotReports.reduce((counts, report) => {
+    const statusId = report.commercialDecision?.status || 'not_recommended';
+    counts[statusId] = (counts[statusId] || 0) + 1;
+    return counts;
+  }, { showcase_ready: 0, review_required: 0, not_recommended: 0 });
   const passedChecks = shotReports.reduce((sum, report) => sum + report.checks.filter(check => check.passed).length, 0);
   const totalChecks = shotReports.reduce((sum, report) => sum + report.checks.length, 0);
   const qualityCheckRate = totalChecks ? Math.round((passedChecks / totalChecks) * 100) : 0;
@@ -263,6 +349,12 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
     }));
   const averageShotScore = total
     ? Math.round(shotReports.reduce((sum, report) => sum + report.score, 0) / total)
+    : 0;
+  const averageCommercialScore = total
+    ? Math.round(shotReports.reduce((sum, report) => sum + (report.commercialDecision?.commercialScore || 0), 0) / total)
+    : 0;
+  const commercialReadyRate = total
+    ? Math.round(((commercialCounts.showcase_ready + commercialCounts.review_required * 0.5) / total) * 100)
     : 0;
   const styleCoverage = new Set(shots.map(shot => shot.styleId).filter(Boolean)).size;
   const portfolioReady = readyShots >= Math.min(4, Math.max(1, total))
@@ -300,9 +392,11 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
     ].filter(Boolean),
     audit: {
       decisionCounts,
+      commercialCounts,
       topRisks,
       priorityItems,
       outputAuditRate,
+      commercialReadyRate,
     },
     metrics: {
       total,
@@ -320,8 +414,10 @@ export function evaluateProductOutputs(projectOrShowcase = {}) {
       blockedOutputs: decisionCounts.blocked,
       styleCoverage,
       averageShotScore,
+      averageCommercialScore,
       qualityCheckRate,
       outputAuditRate,
+      commercialReadyRate,
     },
   };
 }

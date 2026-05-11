@@ -77,11 +77,15 @@ function readProductContract(page) {
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
       hasProductTemplateGallery: !!document.querySelector('[data-product-template-gallery="ready"]'),
       hasProductBenchmarkGallery: !!document.querySelector('[data-product-benchmark-gallery="ready"]'),
+      hasShowcaseGalleryV2: !!document.querySelector('[data-product-showcase-gallery-v2="ready"]'),
       hasCommercialBenchmarkPlan: !!document.querySelector('[data-product-commercial-benchmark-plan="ready"]'),
+      hasCommercialQuality: !!document.querySelector('[data-product-commercial-quality="ready"]'),
       productBenchmarkGalleryItems: document.querySelectorAll('[data-product-benchmark-gallery-item]').length,
       productBenchmarkGalleryStatuses: [...document.querySelectorAll('[data-product-benchmark-gallery-item]')].map(item => item.getAttribute('data-product-benchmark-gallery-status')),
+      showcaseGalleryStatuses: [...document.querySelectorAll('[data-product-benchmark-gallery-item]')].map(item => item.getAttribute('data-product-showcase-status')),
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
+      commercialDecisionBadges: [...document.querySelectorAll('[data-product-commercial-decision]')].map(item => item.getAttribute('data-product-commercial-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
     };
   });
@@ -125,6 +129,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-template-gallery="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: '商品模板图' })).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-showcase-gallery-v2="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-commercial-benchmark-plan="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(18);
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
@@ -153,6 +158,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-commercial-quality="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-delivery-brief]')).toBeVisible();
   await expect(page.locator('[data-product-client-quote-sheet="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-e2e-acceptance]')).toHaveAttribute('data-product-e2e-acceptance', 'needs_work');
@@ -262,13 +268,18 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     endToEndAcceptanceStages: 8,
     hasProductTemplateGallery: true,
     hasProductBenchmarkGallery: true,
+    hasShowcaseGalleryV2: true,
     hasCommercialBenchmarkPlan: true,
+    hasCommercialQuality: true,
     productBenchmarkGalleryItems: 18,
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);
   expect(afterGenerate.deliveryDecisionBadges.length).toBeGreaterThan(0);
   expect(afterGenerate.deliveryDecisionBadges).toEqual(expect.arrayContaining(['blocked']));
+  expect(afterGenerate.commercialDecisionBadges.length).toBeGreaterThan(0);
+  expect(afterGenerate.commercialDecisionBadges).toEqual(expect.arrayContaining(['not_recommended']));
   expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
+  expect(afterGenerate.showcaseGalleryStatuses).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));
 });

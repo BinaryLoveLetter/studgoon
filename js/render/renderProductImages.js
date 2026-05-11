@@ -20,6 +20,7 @@ import {
   getProductVisualStylePreset,
 } from '../product/ProductVisualStylePresets.js';
 import {
+  getProductBenchmarkGalleryFilters,
   getProductBenchmarkGalleryItems,
   getProductCommercialBenchmarkPlan,
   getProductImageBenchmarkSummary,
@@ -339,6 +340,14 @@ function deliveryDecisionClass(level) {
   }[level] || 'border-line bg-bg-800 text-gray-400';
 }
 
+function commercialDecisionClass(status) {
+  return {
+    showcase_ready: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    review_required: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    not_recommended: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
 function deliveryBriefClass(status) {
   return {
     ready: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
@@ -647,9 +656,11 @@ function renderProductTemplateGallery(showcase) {
 function renderProductBenchmarkGallery() {
   const summary = getProductImageBenchmarkSummary();
   const items = getProductBenchmarkGalleryItems();
+  const filters = getProductBenchmarkGalleryFilters();
   const commercialPlan = getProductCommercialBenchmarkPlan();
   const nextTargets = commercialPlan.targets.filter(item => item.status === 'needs_live_benchmark').slice(0, 4);
   const directCount = items.filter(item => item.readyForShowcase).length;
+  const statusCounts = filters.counts.byStatus || {};
   return `
     <div data-product-benchmark-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -670,6 +681,34 @@ function renderProductBenchmarkGallery() {
           <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
             <div class="text-[10px] text-gray-500">直展</div>
             <div class="text-sm font-bold text-gray-100">${directCount}/${items.length}</div>
+          </div>
+        </div>
+      </div>
+      <div data-product-showcase-gallery-v2="ready" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">展示图库 V2</div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-500">按商业状态、品类和模板整理真实样图，优先使用“可展示”，食品/线稿/服务说明图保留复核标记。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${filters.statusOptions.map(item => `<span class="rounded-full border px-2.5 py-1 text-[10px] ${commercialDecisionClass(item.id)}">${escapeHtml(item.label)} ${statusCounts[item.id] || 0}</span>`).join('')}
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div class="rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+            <div class="text-[10px] text-gray-500">品类覆盖</div>
+            <div class="mt-1 text-sm font-semibold text-gray-100">${filters.categoryOptions.length} 类</div>
+            <div class="mt-1 text-[10px] leading-relaxed text-gray-500 line-clamp-2">${escapeHtml(filters.categoryOptions.map(item => item.label).join(' / '))}</div>
+          </div>
+          <div class="rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+            <div class="text-[10px] text-gray-500">用途模板</div>
+            <div class="mt-1 text-sm font-semibold text-gray-100">${filters.templateOptions.length} 种</div>
+            <div class="mt-1 text-[10px] leading-relaxed text-gray-500 line-clamp-2">${escapeHtml(filters.templateOptions.map(item => item.label).join(' / '))}</div>
+          </div>
+          <div class="rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+            <div class="text-[10px] text-gray-500">推荐动作</div>
+            <div class="mt-1 text-sm font-semibold text-gray-100">先展示，后复核</div>
+            <div class="mt-1 text-[10px] leading-relaxed text-gray-500">接单沟通先用可展示样图；交付前再检查食品文字、线稿结构和服务说明图布局。</div>
           </div>
         </div>
       </div>
@@ -694,17 +733,17 @@ function renderProductBenchmarkGallery() {
       </div>
       <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3">
         ${items.map(item => `
-          <article data-product-benchmark-gallery-item="${escapeHtml(item.id)}" data-product-benchmark-gallery-status="${escapeHtml(item.benchmarkStatus)}" class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/50">
+          <article data-product-benchmark-gallery-item="${escapeHtml(item.id)}" data-product-benchmark-gallery-status="${escapeHtml(item.benchmarkStatus)}" data-product-showcase-status="${escapeHtml(item.showcaseStatus)}" data-product-gallery-category="${escapeHtml(item.categoryTemplateId)}" data-product-gallery-template="${escapeHtml(item.templateId)}" class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/50">
             <div class="relative aspect-[4/3] bg-bg-800">
               <div class="absolute inset-0 flex items-center justify-center px-3 text-center text-[11px] leading-relaxed text-gray-500">本地样图未预览</div>
               ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />` : ''}
               <div class="absolute left-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(item.benchmarkStatus)}">${escapeHtml(item.benchmarkLabel)}</div>
-              <div class="absolute right-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${item.reviewRequired ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}">${escapeHtml(item.reviewLabel)}</div>
+              <div class="absolute right-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${commercialDecisionClass(item.showcaseStatus)}">${escapeHtml(item.showcaseLabel)}</div>
             </div>
             <div class="space-y-2 p-3">
               <div>
                 <div class="text-sm font-semibold text-gray-100">${escapeHtml(item.title)}</div>
-                <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(item.categoryLabel)} · ${escapeHtml(item.templateId)}</div>
+                <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(item.categoryLabel)} · ${escapeHtml(item.useCase)}</div>
               </div>
               <p class="min-h-[34px] text-[11px] leading-relaxed text-gray-400 line-clamp-2">${escapeHtml(item.notes[0] || '已通过真实出图验收，可进入接单展示候选。')}</p>
               <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500">
@@ -908,6 +947,13 @@ function renderProductOutputManager(showcase, outputReport) {
     rerun: audit.decisionCounts?.rerun || 0,
     blocked: audit.decisionCounts?.blocked || 0,
   };
+  const commercialCounts = {
+    showcase_ready: audit.commercialCounts?.showcase_ready || 0,
+    review_required: audit.commercialCounts?.review_required || 0,
+    not_recommended: audit.commercialCounts?.not_recommended || 0,
+  };
+  const commercialReadyRate = outputReport.metrics?.commercialReadyRate ?? audit.commercialReadyRate ?? 0;
+  const averageCommercialScore = outputReport.metrics?.averageCommercialScore || 0;
   const modelToneClass = {
     emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
     sky: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
@@ -1054,6 +1100,33 @@ function renderProductOutputManager(showcase, outputReport) {
           </div>
         ` : ''}
       </div>
+      <div data-product-commercial-quality="ready" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">Commercial Quality V2</div>
+            <div class="mt-0.5 text-[10px] text-gray-500">Showcase readiness is calculated from real output, prompt quality, benchmark status and delivery risks.</div>
+          </div>
+          <span class="${commercialReadyRate >= 80 ? 'text-emerald-300' : commercialReadyRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${commercialReadyRate}%</span>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2">
+          <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
+            <div class="text-[10px] text-gray-500">Score</div>
+            <div class="text-lg font-bold ${averageCommercialScore >= 80 ? 'text-emerald-300' : averageCommercialScore >= 60 ? 'text-amber-300' : 'text-rose-300'}">${averageCommercialScore}</div>
+          </div>
+          <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
+            <div class="text-[10px] text-emerald-300/80">Showcase</div>
+            <div class="text-lg font-bold text-emerald-300">${commercialCounts.showcase_ready}</div>
+          </div>
+          <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
+            <div class="text-[10px] text-amber-300/80">Review</div>
+            <div class="text-lg font-bold text-amber-300">${commercialCounts.review_required}</div>
+          </div>
+          <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
+            <div class="text-[10px] text-rose-300/80">No delivery</div>
+            <div class="text-lg font-bold text-rose-300">${commercialCounts.not_recommended}</div>
+          </div>
+        </div>
+      </div>
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         ${escapeHtml(firstIssue)}
       </div>
@@ -1145,6 +1218,7 @@ function renderShotCard(shot) {
   const passedChecks = quality.checks.filter(check => check.passed).length;
   const benchmark = quality.benchmark;
   const decision = quality.deliveryDecision || {};
+  const commercial = quality.commercialDecision || {};
   return `
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
@@ -1171,6 +1245,7 @@ function renderShotCard(shot) {
         <div class="mt-2 flex flex-wrap gap-1">
           <span data-product-benchmark="${escapeHtml(benchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(benchmark.status)}">${escapeHtml(benchmark.label)}</span>
           <span data-product-delivery-decision="${escapeHtml(decision.level || 'blocked')}" class="rounded-full border px-2 py-0.5 text-[10px] ${deliveryDecisionClass(decision.level)}">${escapeHtml(decision.label || '暂不可交付')}</span>
+          <span data-product-commercial-decision="${escapeHtml(commercial.status || 'not_recommended')}" class="rounded-full border px-2 py-0.5 text-[10px] ${commercialDecisionClass(commercial.status)}">${escapeHtml(commercial.label || 'Not recommended')}</span>
           ${quality.checks.slice(0, 5).map(check => `
             <span class="rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${check.passed ? '✓' : '!'} ${escapeHtml(check.label)}</span>
           `).join('')}

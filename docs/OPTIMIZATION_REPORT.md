@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图商业质量评分 V2 与展示图库 V2
+- 新增 `commercialDecision` 商业决策层：每张商品图会综合真实成图状态、占位图风险、Prompt 质检、imge-2 benchmark、线稿/说明图风险和交付决策，输出 `showcase_ready` / `review_required` / `not_recommended`，并附带商业分、优势和风险说明。
+- `evaluateProductOutputs()` 新增 `commercialCounts`、`averageCommercialScore`、`commercialReadyRate`，让成品管理不只看“能否交付”，还能判断哪些图适合直接拿去接单展示，哪些必须先复核或重跑。
+- `getProductBenchmarkGalleryItems()` 增加展示状态、用途、筛选字段；新增 `getProductBenchmarkGalleryFilters()`，把 18 张真实 imge-2 样图整理成可按商业状态、品类、模板统计的图库数据。
+- 商品图工作台新增 `data-product-showcase-gallery-v2` 展示图库 V2 面板与 `data-product-commercial-quality` 商业质量 V2 面板；单张图卡新增 `data-product-commercial-decision` badge，方便用户和 E2E 同时确认展示/复核/不建议交付状态。
+- 测试覆盖：`tests/productQuality.test.js`、`tests/productBenchmark.test.js`、`tests/e2e/product-images.spec.js` 已补商业决策、图库筛选和前端 DOM 契约。验证通过：`node --check js/product/ProductQuality.js`、`node --check js/product/ProductBenchmark.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productQuality.test.js tests/productBenchmark.test.js tests/productImageWorkflow.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`。本轮未写入、输出或提交任何 API Key。
+
 ## ✅ 2026-05-11：商品图商业化 Benchmark V2 live 扩容
 - 新增 `PRODUCT_COMMERCIAL_BENCHMARK_TARGETS` 与 `getProductCommercialBenchmarkPlan()`，把商品图商业化质量闭环拆成 18 个目标案例；本轮使用真实 RunningHub `imge-2` 完成新增 8 个商业案例 live 出图，整体 benchmark 从 10/10 扩展到 18/18 成功。
 - `scripts/runProductImageBenchmark.mjs` 新增 8 个商业扩容案例，并补充 `--run-id`、`--reuse-existing` 和增量报告写入；长任务即使本地超时，也能复用已落地图片继续补跑缺失案例。本轮 7 张复用、1 张补跑，最终报告保存在 git 忽略目录 `local-artifacts/product-commercial-quality-v1/live-v2/20260511-145938/`。

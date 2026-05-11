@@ -73,13 +73,22 @@ describe('ProductQuality', () => {
 
     expect(stableQuality.deliveryDecision.level).toBe('deliverable');
     expect(stableQuality.directDeliverable).toBe(true);
+    expect(stableQuality.commercialDecision.status).toBe('showcase_ready');
+    expect(stableQuality.commercialDecision.readyForShowcase).toBe(true);
     expect(lineArtQuality.deliveryDecision.level).toBe('review');
+    expect(lineArtQuality.commercialDecision.status).toBe('review_required');
     expect(lineArtQuality.deliveryDecision.reviewNotes.join(' ')).toContain('线稿');
     expect(placeholderQuality.deliveryDecision.level).toBe('rerun');
+    expect(placeholderQuality.commercialDecision.status).toBe('not_recommended');
     expect(outputReport.metrics.directDeliverable).toBeGreaterThan(0);
     expect(outputReport.metrics.reviewRequired).toBeGreaterThan(0);
     expect(outputReport.metrics.rerunRequired).toBeGreaterThan(0);
     expect(outputReport.metrics.outputAuditRate).toBeGreaterThan(0);
+    expect(outputReport.audit.commercialCounts.showcase_ready).toBeGreaterThan(0);
+    expect(outputReport.audit.commercialCounts.review_required).toBeGreaterThan(0);
+    expect(outputReport.audit.commercialCounts.not_recommended).toBeGreaterThan(0);
+    expect(outputReport.metrics.averageCommercialScore).toBeGreaterThan(0);
+    expect(outputReport.metrics.commercialReadyRate).toBeGreaterThan(0);
   });
 
   it('summarizes batch generation groups for missing, risk and ready shots', () => {

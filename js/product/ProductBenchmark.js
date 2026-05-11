@@ -396,6 +396,31 @@ function requiresManualReview(item = {}, templateBenchmark = {}) {
     || notes.some(note => /manual|review|check|复核|检查/i.test(note));
 }
 
+function getBenchmarkShowcaseStatus(item = {}, templateBenchmark = {}) {
+  if (item.status !== 'SUCCESS') {
+    return {
+      status: 'not_recommended',
+      label: '不建议交付',
+      readyForShowcase: false,
+      reviewRequired: false,
+    };
+  }
+  if (requiresManualReview(item, templateBenchmark)) {
+    return {
+      status: 'review_required',
+      label: '需复核',
+      readyForShowcase: false,
+      reviewRequired: true,
+    };
+  }
+  return {
+    status: 'showcase_ready',
+    label: '可展示',
+    readyForShowcase: true,
+    reviewRequired: false,
+  };
+}
+
 function getBenchmarkTargetLabel(target = {}) {
   const category = PRODUCT_BENCHMARK_CATEGORY_LABELS[target.categoryTemplateId] || target.categoryTemplateId;
   const template = PRODUCT_BENCHMARK_TEMPLATE_LABELS[target.templateId] || target.templateId;
@@ -474,12 +499,13 @@ export function getProductBenchmarkGalleryItems() {
     .map((item, index) => {
       const templateBenchmark = getProductPromptTemplateBenchmark(item.templateId);
       const assetPath = toBenchmarkAssetPath(item.reportDir || summary.reportDir, item.outputFile);
-      const reviewRequired = requiresManualReview(item, templateBenchmark);
+      const showcaseStatus = getBenchmarkShowcaseStatus(item, templateBenchmark);
       return {
         id: item.id,
         index: index + 1,
         title: PRODUCT_BENCHMARK_TEMPLATE_LABELS[item.templateId] || item.templateId,
         categoryLabel: PRODUCT_BENCHMARK_CATEGORY_LABELS[item.categoryTemplateId] || item.categoryTemplateId,
+        useCase: PRODUCT_COMMERCIAL_BENCHMARK_TARGETS.find(target => target.id === item.id)?.useCase || PRODUCT_BENCHMARK_TEMPLATE_LABELS[item.templateId] || item.templateId,
         templateId: item.templateId,
         categoryTemplateId: item.categoryTemplateId,
         visualStylePresetId: item.visualStylePresetId,
@@ -490,12 +516,39 @@ export function getProductBenchmarkGalleryItems() {
         promptQualityScore: item.promptQualityScore,
         benchmarkStatus: templateBenchmark.status,
         benchmarkLabel: templateBenchmark.label,
-        reviewLabel: reviewRequired ? '交付前复核' : '展示候选',
-        reviewRequired,
-        readyForShowcase: !reviewRequired,
+        showcaseStatus: showcaseStatus.status,
+        showcaseLabel: showcaseStatus.label,
+        reviewLabel: showcaseStatus.reviewRequired ? '交付前复核' : '展示候选',
+        reviewRequired: showcaseStatus.reviewRequired,
+        readyForShowcase: showcaseStatus.readyForShowcase,
+        platformLabel: PRODUCT_COMMERCIAL_BENCHMARK_TARGETS.find(target => target.id === item.id)?.phase || '',
         notes: Array.from(new Set([...(item.notes || []), ...(templateBenchmark.notes || [])])),
       };
     });
+}
+
+export function getProductBenchmarkGalleryFilters() {
+  const items = getProductBenchmarkGalleryItems();
+  const buildOptions = (key, labelKey = key) => Array.from(new Map(
+    items.map(item => [item[key], item[labelKey] || item[key]]).filter(([value]) => value)
+  ).entries()).map(([id, label]) => ({ id, label }));
+  const counts = items.reduce((result, item) => {
+    result.byStatus[item.showcaseStatus] = (result.byStatus[item.showcaseStatus] || 0) + 1;
+    result.byCategory[item.categoryTemplateId] = (result.byCategory[item.categoryTemplateId] || 0) + 1;
+    result.byTemplate[item.templateId] = (result.byTemplate[item.templateId] || 0) + 1;
+    return result;
+  }, { byStatus: {}, byCategory: {}, byTemplate: {} });
+  return {
+    total: items.length,
+    statusOptions: [
+      { id: 'showcase_ready', label: '可展示' },
+      { id: 'review_required', label: '需复核' },
+      { id: 'not_recommended', label: '不建议交付' },
+    ].filter(option => counts.byStatus[option.id]),
+    categoryOptions: buildOptions('categoryTemplateId', 'categoryLabel'),
+    templateOptions: buildOptions('templateId', 'title'),
+    counts,
+  };
 }
 
 export function getProductPromptTemplateBenchmark(templateId = '') {

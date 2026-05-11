@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PRODUCT_IMAGE_BENCHMARK_CASES,
   PRODUCT_COMMERCIAL_BENCHMARK_TARGETS,
+  getProductBenchmarkGalleryFilters,
   getProductBenchmarkGalleryItems,
   getProductCommercialBenchmarkPlan,
   getProductImageBenchmarkSummary,
@@ -51,27 +52,37 @@ describe('ProductBenchmark', () => {
 
   it('builds a reusable client showcase gallery from live benchmark outputs', () => {
     const gallery = getProductBenchmarkGalleryItems();
+    const filters = getProductBenchmarkGalleryFilters();
     const food = gallery.find(item => item.id === 'food_texture_closeup');
     const service = gallery.find(item => item.id === 'flat_vector_service');
     const coffee = gallery.find(item => item.id === 'coffee_tea_summer_refreshing');
 
     expect(gallery).toHaveLength(18);
+    expect(filters.total).toBe(18);
+    expect(filters.statusOptions.map(item => item.id)).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));
+    expect(filters.counts.byStatus.showcase_ready).toBe(14);
+    expect(filters.counts.byStatus.review_required).toBe(4);
+    expect(filters.categoryOptions.length).toBeGreaterThan(1);
+    expect(filters.templateOptions.length).toBeGreaterThan(1);
     expect(gallery.every(item => item.imageUrl.startsWith('/local-artifacts/'))).toBe(true);
     expect(gallery.every(item => item.model === 'imge-2')).toBe(true);
     expect(gallery.every(item => item.promptQualityScore === 100)).toBe(true);
     expect(food).toMatchObject({
       categoryLabel: '食品饮品',
+      showcaseStatus: 'review_required',
       reviewRequired: true,
       reviewLabel: '交付前复核',
     });
     expect(service).toMatchObject({
       title: '服务说明图',
       benchmarkStatus: 'review_required',
+      showcaseStatus: 'review_required',
       readyForShowcase: false,
     });
     expect(coffee).toMatchObject({
       categoryLabel: '咖啡茶饮',
       benchmarkStatus: 'stable',
+      showcaseStatus: 'showcase_ready',
       readyForShowcase: true,
     });
     expect(JSON.stringify(gallery)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
