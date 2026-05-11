@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图客户报价材料增强
+- 新增 `buildProductClientQuoteSheet()`，把推荐套餐、交付范围、客户需提供资料、重跑/复核规则、加购项和真实样例背书整理成结构化报价单，随 manifest、客户交付包和 Markdown 导出一起生成。
+- 客户交付 Markdown 新增“报价说明 / 交付范围 / 客户需要提供 / 重跑复核规则 / 真实样例背书”区块，复制报价说明也改为使用同一份 quote sheet，避免 UI、导出和剪贴板文案不一致。
+- 商品图工作台右侧客户交付包新增 `data-product-client-quote-sheet` 报价说明卡片，直接显示推荐套餐、可发客户/先复核状态、交付范围和复核规则。
+- 报价材料复用 live benchmark 结果作为背书，只记录模型、成功率和本地安全路径；本轮未写入、输出或提交任何 API Key。
+- 验证：`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productBenchmark.test.js tests/productImageWorkflow.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e` 均已通过。
+
 ## ✅ 2026-05-11：商品图接单展示样例库
 - 新增 `getProductBenchmarkGalleryItems()`，把 live benchmark 结果整理为可复用的接单展示样例对象，包含品类、用途模板、模型、样图路径、Prompt 分数、benchmark 状态和交付前复核标记。
 - 商品图工作台首屏新增 `data-product-benchmark-gallery` “接单展示样例库”，直接展示 10 个真实 imge-2 出图验收样例，并提供“套用模板 / 添加单张”入口，让真实样图不再只停留在本地报告里。

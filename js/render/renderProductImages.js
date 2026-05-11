@@ -708,6 +708,10 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const decisionCounts = qualitySummary.decisionCounts || {};
   const nextActions = Array.isArray(brief.nextActions) ? brief.nextActions : [];
   const topRisks = Array.isArray(qualitySummary.topRisks) ? qualitySummary.topRisks : [];
+  const quoteSheet = pack.quoteSheet || {};
+  const quoteHighlights = Array.isArray(quoteSheet.quoteHighlights) ? quoteSheet.quoteHighlights : [];
+  const quoteScope = Array.isArray(quoteSheet.deliveryScope) ? quoteSheet.deliveryScope : [];
+  const quoteRules = Array.isArray(quoteSheet.revisionRules) ? quoteSheet.revisionRules : [];
   const packageRows = pack.serviceOffer.packages.map(item => `
     <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
       <div class="flex items-center justify-between gap-3">
@@ -803,6 +807,30 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           ${(topRisks.length ? topRisks.slice(0, 3).map(item => `${item.label} × ${item.count}`) : nextActions.slice(0, 3))
             .map(item => `<span class="rounded-full border border-current/20 bg-bg-900/45 px-2 py-1 text-[10px] text-gray-300">${escapeHtml(item)}</span>`)
             .join('') || '<span class="text-[10px] text-gray-400">当前没有额外交付风险。</span>'}
+        </div>
+      </div>
+      <div data-product-client-quote-sheet="ready" class="mt-4 rounded-lg border border-accent/20 bg-accent/5 p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="text-xs font-semibold text-accent">报价说明</div>
+            <div class="mt-1 text-sm font-semibold text-gray-100">${escapeHtml(quoteSheet.recommendedPackage?.name || pack.serviceOffer.recommendedPackage.name)} · ${escapeHtml(quoteSheet.recommendedPackage?.priceLabel || pack.serviceOffer.recommendedPackage.priceLabel)}</div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-400">${escapeHtml(quoteHighlights[1] || `当前精选作品：${pack.portfolio.selectedShots.length} 张`)}</p>
+          </div>
+          <span class="shrink-0 rounded-full border px-2 py-1 text-[10px] ${quoteSheet.safeToSend ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${quoteSheet.safeToSend ? '可发客户' : '先复核'}</span>
+        </div>
+        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-lg border border-line/50 bg-bg-900/45 p-3">
+            <div class="text-[11px] font-semibold text-gray-200">交付范围</div>
+            <div class="mt-2 space-y-1 text-[11px] leading-relaxed text-gray-400">
+              ${(quoteScope.slice(0, 3).length ? quoteScope.slice(0, 3) : ['按客户商品需求交付主图、海报、详情页、社媒图和风格对比素材。']).map(item => `<div>· ${escapeHtml(item)}</div>`).join('')}
+            </div>
+          </div>
+          <div class="rounded-lg border border-line/50 bg-bg-900/45 p-3">
+            <div class="text-[11px] font-semibold text-gray-200">复核规则</div>
+            <div class="mt-2 space-y-1 text-[11px] leading-relaxed text-gray-400">
+              ${(quoteRules.slice(0, 3).length ? quoteRules.slice(0, 3) : ['失败图、阻断图和文字风险图先重跑或人工复核后再交付。']).map(item => `<div>· ${escapeHtml(item)}</div>`).join('')}
+            </div>
+          </div>
         </div>
       </div>
       <div class="mt-4 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4">

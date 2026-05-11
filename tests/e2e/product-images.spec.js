@@ -70,6 +70,7 @@ function readProductContract(page) {
       hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
       hasDeliveryBrief: !!document.querySelector('[data-product-delivery-brief]'),
       deliveryBriefStatus: document.querySelector('[data-product-delivery-brief]')?.getAttribute('data-product-delivery-brief') || '',
+      hasClientQuoteSheet: !!document.querySelector('[data-product-client-quote-sheet="ready"]'),
       hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
@@ -150,6 +151,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-delivery-brief]')).toBeVisible();
+  await expect(page.locator('[data-product-client-quote-sheet="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-e2e-acceptance]')).toHaveAttribute('data-product-e2e-acceptance', 'needs_work');
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
@@ -249,6 +251,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasOutputAudit: true,
     hasDeliveryBrief: true,
     deliveryBriefStatus: 'blocked',
+    hasClientQuoteSheet: true,
     hasEndToEndAcceptance: true,
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,

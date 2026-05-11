@@ -688,17 +688,26 @@ function handleProductCopyClientOffer() {
   const project = getCurrentProject();
   if (!project) return;
   const pack = buildProductClientDeliveryPackage(project);
+  const quote = pack.quoteSheet || {};
   const offer = [
-    pack.serviceOffer.headline,
+    quote.headline || pack.serviceOffer.headline,
     pack.serviceOffer.subheadline,
     '',
-    `推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`,
+    ...(quote.quoteHighlights || [`推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`]),
     '',
-    '我可以交付：',
-    ...pack.serviceOffer.sellWhat.map(item => `- ${item}`),
+    '交付范围：',
+    ...(quote.deliveryScope || pack.serviceOffer.sellWhat).map(item => `- ${item}`),
     '',
-    `合作流程：${pack.serviceOffer.workflow.join(' → ')}`,
-    `行动引导：${pack.serviceOffer.callToAction}`,
+    '客户需要提供：',
+    ...(quote.clientInputs || []).map(item => `- ${item}`),
+    '',
+    '重跑 / 复核规则：',
+    ...(quote.revisionRules || []).map(item => `- ${item}`),
+    '',
+    '真实样例背书：',
+    ...(quote.proofPoints || []).map(item => `- ${item}`),
+    '',
+    `行动引导：${quote.callToAction || pack.serviceOffer.callToAction}`,
   ].join('\n');
   copyText(offer).then(() => showToast('报价说明已复制')).catch(() => showToast('复制失败', false));
 }

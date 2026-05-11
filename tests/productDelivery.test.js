@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildProductDeliveryBrief,
   buildProductClientDeliveryPackage,
+  buildProductClientQuoteSheet,
   buildProductDeliveryManifest,
   buildProductPortfolioSelection,
   buildProductServiceOffer,
@@ -46,6 +47,8 @@ describe('ProductDelivery', () => {
     expect(manifest.deliveryBrief.nextActions.length).toBeGreaterThan(0);
     expect(manifest.portfolio.recommendedPackageId).toBeTruthy();
     expect(manifest.serviceOffer.packages.length).toBeGreaterThanOrEqual(3);
+    expect(manifest.quoteSheet.packageOptions.length).toBeGreaterThanOrEqual(3);
+    expect(manifest.quoteSheet.proofPoints.join('\n')).toContain('真实');
     expect(manifest.rerunPlan.items.length).toBeGreaterThan(0);
     expect(manifest.shots[0]).toMatchObject({
       model: DEFAULT_PRODUCT_IMAGE_MODEL,
@@ -70,6 +73,7 @@ describe('ProductDelivery', () => {
     const portfolio = buildProductPortfolioSelection(project);
     const brief = buildProductDeliveryBrief(showcase, portfolio);
     const offer = buildProductServiceOffer(showcase, portfolio);
+    const quote = buildProductClientQuoteSheet(showcase, portfolio, brief, offer);
     const pack = buildProductClientDeliveryPackage(project);
     const markdown = renderProductClientDeliveryMarkdown(project);
 
@@ -77,6 +81,10 @@ describe('ProductDelivery', () => {
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
     expect(portfolio.coverage.purposes.length).toBeGreaterThanOrEqual(4);
     expect(offer.recommendedPackage.id).toBeTruthy();
+    expect(quote.quoteHighlights.join('\n')).toContain('推荐套餐');
+    expect(quote.deliveryScope.length).toBeGreaterThanOrEqual(3);
+    expect(quote.clientInputs.length).toBeGreaterThanOrEqual(4);
+    expect(quote.proofPoints.join('\n')).toContain('imge-2');
     expect(brief.status).toBe('ready');
     expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
     expect(pack.ready).toBe(true);
@@ -84,6 +92,9 @@ describe('ProductDelivery', () => {
     expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
     expect(markdown).toContain('客户交付包');
     expect(markdown).toContain('交付摘要');
+    expect(markdown).toContain('报价说明');
+    expect(markdown).toContain('客户需要提供');
+    expect(markdown).toContain('真实样例背书');
     expect(markdown).toContain('质检摘要');
     expect(markdown).toContain('交付决策');
     expect(markdown).toContain('服务套餐');

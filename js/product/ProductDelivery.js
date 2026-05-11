@@ -9,7 +9,10 @@ import {
 import { DEFAULT_PRODUCT_IMAGE_MODEL } from './ProductPromptTemplates.js';
 import { getProductVisualStylePreset } from './ProductVisualStylePresets.js';
 import { getProductImageShotType, getProductImageStyle } from './ProductImageCatalog.js';
-import { getProductImageBenchmarkSummary } from './ProductBenchmark.js';
+import {
+  getProductBenchmarkGalleryItems,
+  getProductImageBenchmarkSummary,
+} from './ProductBenchmark.js';
 import {
   buildProductRerunPlan,
   evaluateProductOutputs,
@@ -402,6 +405,72 @@ export function buildProductServiceOffer(showcase = {}, portfolio = null) {
   };
 }
 
+export function buildProductClientQuoteSheet(showcase = {}, portfolio = null, deliveryBrief = null, serviceOffer = null) {
+  const resolvedPortfolio = portfolio || buildProductPortfolioSelection(showcase);
+  const resolvedDeliveryBrief = deliveryBrief || buildProductDeliveryBrief(showcase, resolvedPortfolio);
+  const resolvedServiceOffer = serviceOffer || buildProductServiceOffer(showcase, resolvedPortfolio);
+  const benchmarkSummary = getProductImageBenchmarkSummary();
+  const galleryItems = getProductBenchmarkGalleryItems();
+  const directShowcaseCount = galleryItems.filter(item => item.readyForShowcase).length;
+  const recommendedPackage = resolvedServiceOffer.recommendedPackage;
+  const selectedCount = resolvedPortfolio.selectedShots?.length || 0;
+  const packageOptions = resolvedServiceOffer.packages.map(item => ({
+    id: item.id,
+    name: item.name,
+    priceLabel: item.priceLabel,
+    deliverableCount: item.deliverableCount,
+    description: item.description,
+    includes: item.includes,
+    recommended: item.id === recommendedPackage.id,
+  }));
+  const deliveryScope = [
+    `围绕 ${showcase.productName || '客户商品'} 交付主图、海报、详情页、场景图和风格对比素材。`,
+    `推荐先按「${recommendedPackage.name}」沟通，当前作品集已精选 ${selectedCount} 张候选图。`,
+    `交付物包含成图、Prompt、负面词、质检摘要、重跑建议和客户作品集 Markdown。`,
+  ];
+  const clientInputs = [
+    '商品实拍图、产品链接或包装参考图',
+    '目标平台：淘宝/京东/小红书/抖音/作品集等',
+    '卖点、禁用元素、品牌调性和期望风格',
+    '是否需要保留空白标签、避免文字或生成说明线稿',
+  ];
+  const revisionRules = [
+    `${recommendedPackage.name}默认按 ${recommendedPackage.deliverableCount} 张左右规划交付，可按成图质量筛选。`,
+    '文字、商标、人物肖像和包装可读信息需要客户最终确认后再商用。',
+    '食品、线稿、说明类图片默认进入交付前复核；失败图和阻断图先重跑再发客户。',
+    '风格方向确认后再批量扩展，避免一次性消耗过多出图额度。',
+  ];
+  const addOns = [
+    '加做详情页卖点图',
+    '加做小红书/抖音封面',
+    '加做多风格对比',
+    '加做客户作品集 HTML/Markdown',
+  ];
+  const proofPoints = [
+    `真实 ${benchmarkSummary.model} 验收：${benchmarkSummary.success}/${benchmarkSummary.total} 成功，Prompt ready ${benchmarkSummary.promptReady}/${benchmarkSummary.total}。`,
+    `接单展示样例库：${galleryItems.length} 张真实样图，其中 ${directShowcaseCount} 张可直接作为展示候选。`,
+    `当前交付状态：${resolvedDeliveryBrief.statusLabel || '待补齐'}，输出质检率 ${resolvedDeliveryBrief.qualitySummary?.outputAuditRate || 0}%。`,
+  ];
+  return {
+    headline: resolvedServiceOffer.headline,
+    productLine: resolvedServiceOffer.productLine,
+    recommendedPackage,
+    packageOptions,
+    quoteHighlights: [
+      `推荐套餐：${recommendedPackage.name}（${recommendedPackage.priceLabel}）`,
+      `当前精选作品：${selectedCount} 张`,
+      `真实样例验证：${benchmarkSummary.success}/${benchmarkSummary.total}`,
+    ],
+    deliveryScope,
+    clientInputs,
+    revisionRules,
+    addOns,
+    proofPoints,
+    callToAction: resolvedServiceOffer.callToAction,
+    safeToSend: resolvedDeliveryBrief.status === 'ready',
+  };
+}
+
 export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const outputs = evaluateProductOutputs(showcase);
@@ -409,6 +478,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const rerunPlan = buildProductRerunPlan(showcase);
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
+  const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   const poster = buildProductServicePoster(showcase);
   const benchmarkSummary = getProductImageBenchmarkSummary();
   const shots = (Array.isArray(showcase.shots) ? showcase.shots : []).map((shot, index) => {
@@ -505,6 +575,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     deliveryBrief,
     benchmark: benchmarkSummary,
     serviceOffer,
+    quoteSheet,
     rerunPlan,
     issues: outputs.issues,
     warnings: outputs.warnings,
@@ -520,6 +591,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
   const outputs = evaluateProductOutputs(showcase);
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
+  const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   return {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -532,6 +604,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     portfolio,
     deliveryBrief,
     serviceOffer,
+    quoteSheet,
     rerunPlan,
     manifest,
     exportFiles: {
@@ -544,6 +617,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
 export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, options = {}) {
   const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
   const brief = pack.deliveryBrief || {};
+  const quoteSheet = pack.quoteSheet || {};
   const qualitySummary = brief.qualitySummary || {};
   const decisionCounts = qualitySummary.decisionCounts || {};
   const clientSummaryRows = (brief.clientSummary || []).map(item => `- ${item}`).join('\n')
@@ -560,6 +634,10 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
   const packageRows = pack.serviceOffer.packages.map(item =>
     `| ${item.name} | ${item.priceLabel} | ${item.deliverableCount} 张左右 | ${item.includes.join('、')} |`
   ).join('\n');
+  const quoteScopeRows = (quoteSheet.deliveryScope || []).map(item => `- ${item}`).join('\n');
+  const quoteInputRows = (quoteSheet.clientInputs || []).map(item => `- ${item}`).join('\n');
+  const quoteRuleRows = (quoteSheet.revisionRules || []).map(item => `- ${item}`).join('\n');
+  const proofRows = (quoteSheet.proofPoints || []).map(item => `- ${item}`).join('\n');
   const rerunRows = pack.rerunPlan.items.map(item =>
     `| ${item.index} | ${item.title} | ${item.qualityScore} | ${item.reasons.slice(0, 3).join('、')} |`
   ).join('\n') || '| - | 暂无 | - | 当前没有必须重跑的商品图 |';
@@ -589,6 +667,28 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
     '### 下一步处理',
     '',
     nextActionRows,
+    '',
+    '## 报价说明',
+    '',
+    `- ${quoteSheet.quoteHighlights?.[0] || `推荐套餐：${pack.serviceOffer.recommendedPackage.name}`}`,
+    `- ${quoteSheet.quoteHighlights?.[1] || `当前精选作品：${pack.portfolio.selectedShots.length} 张`}`,
+    `- ${quoteSheet.quoteHighlights?.[2] || `真实样例验证：${pack.manifest?.benchmark?.success || 0}/${pack.manifest?.benchmark?.total || 0}`}`,
+    '',
+    '### 交付范围',
+    '',
+    quoteScopeRows || '- 按客户商品需求交付主图、海报、详情页、社媒图和风格对比素材。',
+    '',
+    '### 客户需要提供',
+    '',
+    quoteInputRows || '- 商品图、产品链接、卖点、目标平台和风格偏好。',
+    '',
+    '### 重跑 / 复核规则',
+    '',
+    quoteRuleRows || '- 失败图、阻断图和文字风险图先重跑或人工复核后再交付。',
+    '',
+    '### 真实样例背书',
+    '',
+    proofRows || '- 当前暂无真实样例背书。',
     '',
     '## 我做什么 / 卖什么',
     '',
