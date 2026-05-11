@@ -68,6 +68,8 @@ function readProductContract(page) {
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
       hasOutputAudit: !!document.querySelector('[data-product-output-audit="ready"]'),
+      hasDeliveryBrief: !!document.querySelector('[data-product-delivery-brief]'),
+      deliveryBriefStatus: document.querySelector('[data-product-delivery-brief]')?.getAttribute('data-product-delivery-brief') || '',
       hasQualityRerunButton: !!document.querySelector('#btnProductQueueQualityReruns'),
       deliveryDecisionBadges: [...document.querySelectorAll('[data-product-delivery-decision]')].map(item => item.getAttribute('data-product-delivery-decision')),
       benchmarkBadges: [...document.querySelectorAll('[data-product-benchmark]')].map(item => item.textContent?.trim()),
@@ -137,6 +139,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-delivery-brief]')).toBeVisible();
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
@@ -234,6 +237,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasPromptQualityGate: true,
     hasBatchCommander: true,
     hasOutputAudit: true,
+    hasDeliveryBrief: true,
+    deliveryBriefStatus: 'blocked',
     hasQualityRerunButton: true,
   });
   const afterGenerate = await readProductContract(page);

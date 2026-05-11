@@ -336,6 +336,15 @@ function deliveryDecisionClass(level) {
   }[level] || 'border-line bg-bg-800 text-gray-400';
 }
 
+function deliveryBriefClass(status) {
+  return {
+    ready: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+    needs_more_outputs: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    needs_rerun: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+    blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
 function toDisplayText(value) {
   return String(value ?? '').trim();
 }
@@ -590,6 +599,11 @@ function renderRealSampleLibrary(showcase) {
 
 function renderClientDeliveryPack(project, showcase, clientPack) {
   const pack = clientPack || buildProductClientDeliveryPackage(project);
+  const brief = pack.deliveryBrief || {};
+  const qualitySummary = brief.qualitySummary || {};
+  const decisionCounts = qualitySummary.decisionCounts || {};
+  const nextActions = Array.isArray(brief.nextActions) ? brief.nextActions : [];
+  const topRisks = Array.isArray(qualitySummary.topRisks) ? qualitySummary.topRisks : [];
   const packageRows = pack.serviceOffer.packages.map(item => `
     <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
       <div class="flex items-center justify-between gap-3">
@@ -648,7 +662,45 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
         </div>
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
           <div class="text-[11px] text-gray-500">交付状态</div>
-          <div class="text-lg font-bold ${pack.ready ? 'text-emerald-400' : 'text-amber-400'}">${pack.ready ? '可发布' : '待补齐'}</div>
+          <div class="text-lg font-bold ${pack.ready ? 'text-emerald-400' : brief.status === 'blocked' ? 'text-rose-400' : 'text-amber-400'}">${escapeHtml(brief.statusLabel || (pack.ready ? '可发布' : '待补齐'))}</div>
+        </div>
+      </div>
+      <div data-product-delivery-brief="${escapeHtml(brief.status || 'needs_more_outputs')}" class="mt-4 rounded-lg border ${deliveryBriefClass(brief.status)} p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold">交付摘要</span>
+              <span class="rounded-full border border-current/30 px-2 py-0.5 text-[10px]">${escapeHtml(brief.statusLabel || '待补齐')}</span>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-300">${escapeHtml((brief.clientSummary || [])[0] || '先补齐作品集和质检结论，再导出客户包。')}</p>
+          </div>
+          <div class="shrink-0 text-right">
+            <div class="text-[10px] text-gray-400">输出质检率</div>
+            <div class="text-lg font-bold">${qualitySummary.outputAuditRate || 0}%</div>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2">
+          <div class="rounded-lg border border-current/20 bg-bg-900/35 px-2 py-2">
+            <div class="text-[10px] text-gray-400">直交</div>
+            <div class="text-base font-bold">${decisionCounts.deliverable || 0}</div>
+          </div>
+          <div class="rounded-lg border border-current/20 bg-bg-900/35 px-2 py-2">
+            <div class="text-[10px] text-gray-400">复核</div>
+            <div class="text-base font-bold">${decisionCounts.review || 0}</div>
+          </div>
+          <div class="rounded-lg border border-current/20 bg-bg-900/35 px-2 py-2">
+            <div class="text-[10px] text-gray-400">重跑</div>
+            <div class="text-base font-bold">${decisionCounts.rerun || 0}</div>
+          </div>
+          <div class="rounded-lg border border-current/20 bg-bg-900/35 px-2 py-2">
+            <div class="text-[10px] text-gray-400">阻断</div>
+            <div class="text-base font-bold">${decisionCounts.blocked || 0}</div>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          ${(topRisks.length ? topRisks.slice(0, 3).map(item => `${item.label} × ${item.count}`) : nextActions.slice(0, 3))
+            .map(item => `<span class="rounded-full border border-current/20 bg-bg-900/45 px-2 py-1 text-[10px] text-gray-300">${escapeHtml(item)}</span>`)
+            .join('') || '<span class="text-[10px] text-gray-400">当前没有额外交付风险。</span>'}
         </div>
       </div>
       <div class="mt-4 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-4">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildProductDeliveryBrief,
   buildProductClientDeliveryPackage,
   buildProductDeliveryManifest,
   buildProductPortfolioSelection,
@@ -37,7 +38,12 @@ describe('ProductDelivery', () => {
     expect(manifest.summary.downloadable).toBe(5);
     expect(manifest.summary.outputAuditRate).toBeGreaterThanOrEqual(0);
     expect(manifest.summary.directDeliverable + manifest.summary.reviewRequired + manifest.summary.rerunRequired + manifest.summary.blockedOutputs).toBe(8);
+    expect(manifest.summary.deliveryStatus).toBe(manifest.deliveryBrief.status);
+    expect(manifest.summary.deliveryStatusLabel).toBe(manifest.deliveryBrief.statusLabel);
     expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
+    expect(manifest.deliveryBrief.clientSummary.length).toBeGreaterThanOrEqual(4);
+    expect(manifest.deliveryBrief.qualitySummary.decisionCounts.blocked).toBeGreaterThan(0);
+    expect(manifest.deliveryBrief.nextActions.length).toBeGreaterThan(0);
     expect(manifest.portfolio.recommendedPackageId).toBeTruthy();
     expect(manifest.serviceOffer.packages.length).toBeGreaterThanOrEqual(3);
     expect(manifest.rerunPlan.items.length).toBeGreaterThan(0);
@@ -62,6 +68,7 @@ describe('ProductDelivery', () => {
     });
 
     const portfolio = buildProductPortfolioSelection(project);
+    const brief = buildProductDeliveryBrief(showcase, portfolio);
     const offer = buildProductServiceOffer(showcase, portfolio);
     const pack = buildProductClientDeliveryPackage(project);
     const markdown = renderProductClientDeliveryMarkdown(project);
@@ -70,8 +77,15 @@ describe('ProductDelivery', () => {
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
     expect(portfolio.coverage.purposes.length).toBeGreaterThanOrEqual(4);
     expect(offer.recommendedPackage.id).toBeTruthy();
+    expect(brief.status).toBe('ready');
+    expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
     expect(pack.ready).toBe(true);
+    expect(pack.deliveryBrief.statusLabel).toBe('可发客户');
+    expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
     expect(markdown).toContain('客户交付包');
+    expect(markdown).toContain('交付摘要');
+    expect(markdown).toContain('质检摘要');
+    expect(markdown).toContain('交付决策');
     expect(markdown).toContain('服务套餐');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });

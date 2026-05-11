@@ -239,6 +239,72 @@ function getProductShotPortfolioPurpose(shot = {}) {
   return toText(shot.samplePackRole) || toText(shot.channel) || getProductImageShotType(shot.typeId).channel;
 }
 
+export function buildProductDeliveryBrief(showcase = {}, portfolio = null, outputs = null, rerunPlan = null) {
+  const resolvedPortfolio = portfolio || buildProductPortfolioSelection(showcase);
+  const resolvedOutputs = outputs || evaluateProductOutputs(showcase);
+  const resolvedRerunPlan = rerunPlan || buildProductRerunPlan(showcase);
+  const rawDecisionCounts = resolvedOutputs.audit?.decisionCounts || {};
+  const decisionCounts = {
+    deliverable: rawDecisionCounts.deliverable || 0,
+    review: rawDecisionCounts.review || 0,
+    rerun: rawDecisionCounts.rerun || 0,
+    blocked: rawDecisionCounts.blocked || 0,
+  };
+  const topRisks = Array.isArray(resolvedOutputs.audit?.topRisks) ? resolvedOutputs.audit.topRisks : [];
+  const selectedShots = Array.isArray(resolvedPortfolio.selectedShots) ? resolvedPortfolio.selectedShots : [];
+  const selectedCount = selectedShots.length;
+  const rawCoverage = resolvedPortfolio.coverage || {};
+  const coverage = {
+    purposes: Array.isArray(rawCoverage.purposes) ? rawCoverage.purposes : [],
+    visualStyles: Array.isArray(rawCoverage.visualStyles) ? rawCoverage.visualStyles : [],
+    channels: Array.isArray(rawCoverage.channels) ? rawCoverage.channels : [],
+  };
+  const recommendedPackage = resolvedPortfolio.recommendedPackage
+    || PRODUCT_SERVICE_PACKAGES.find(pkg => selectedCount <= pkg.deliverableCount)
+    || PRODUCT_SERVICE_PACKAGES[0];
+  const status = resolvedPortfolio.ready && resolvedRerunPlan.items.length === 0
+    ? 'ready'
+    : resolvedOutputs.metrics?.blockedOutputs
+      ? 'blocked'
+      : resolvedRerunPlan.items.length
+        ? 'needs_rerun'
+        : 'needs_more_outputs';
+  const statusLabel = {
+    ready: '可发客户',
+    blocked: '暂不可发',
+    needs_rerun: '建议先重跑',
+    needs_more_outputs: '待补齐作品集',
+  }[status];
+  const clientSummary = [
+    `${showcase.productName || '商品'}精选 ${selectedCount} 张可展示成图`,
+    `覆盖 ${coverage.purposes.length} 类用途、${coverage.visualStyles.length} 种视觉风格`,
+    `输出质检：直交 ${decisionCounts.deliverable || 0} / 复核 ${decisionCounts.review || 0} / 重跑 ${decisionCounts.rerun || 0} / 阻断 ${decisionCounts.blocked || 0}`,
+    `推荐套餐：${recommendedPackage.name}（${recommendedPackage.priceLabel}）`,
+  ];
+  const nextActions = [
+    resolvedRerunPlan.items.length ? `先处理 ${resolvedRerunPlan.items.length} 张重跑/复核图` : '',
+    selectedCount < 6 ? '补齐至少 6 张精选图，方便客户判断风格覆盖' : '',
+    coverage.purposes.length < 4 ? '补齐主图、海报、详情、社媒/线稿等用途覆盖' : '',
+    coverage.visualStyles.length < 3 ? '补齐摄影、插画、线稿或光影风格对比' : '',
+  ].filter(Boolean);
+  return {
+    status,
+    statusLabel,
+    selectedCount,
+    recommendedPackage,
+    qualitySummary: {
+      outputAuditRate: resolvedOutputs.metrics?.outputAuditRate || 0,
+      averageShotScore: resolvedOutputs.metrics?.averageShotScore || 0,
+      qualityCheckRate: resolvedOutputs.metrics?.qualityCheckRate || 0,
+      decisionCounts,
+      topRisks,
+    },
+    coverage,
+    clientSummary,
+    nextActions,
+  };
+}
+
 export function buildProductPortfolioSelection(projectOrShowcase = {}, options = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const maxShots = Math.max(1, Number(options.maxShots) || 16);
@@ -341,6 +407,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const outputs = evaluateProductOutputs(showcase);
   const portfolio = buildProductPortfolioSelection(showcase);
   const rerunPlan = buildProductRerunPlan(showcase);
+  const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const poster = buildProductServicePoster(showcase);
   const benchmarkSummary = getProductImageBenchmarkSummary();
@@ -403,6 +470,8 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     },
     summary: {
       ready: outputs.ready,
+      deliveryStatus: deliveryBrief.status,
+      deliveryStatusLabel: deliveryBrief.statusLabel,
       score: outputs.score,
       portfolioReady: portfolio.ready,
       portfolioScore: portfolio.score,
@@ -433,6 +502,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       clientHighlights: portfolio.clientHighlights,
       recommendedPackageId: portfolio.recommendedPackage.id,
     },
+    deliveryBrief,
     benchmark: benchmarkSummary,
     serviceOffer,
     rerunPlan,
@@ -447,6 +517,8 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
   const manifest = buildProductDeliveryManifest(projectOrShowcase);
   const portfolio = buildProductPortfolioSelection(showcase, options);
   const rerunPlan = buildProductRerunPlan(showcase);
+  const outputs = evaluateProductOutputs(showcase);
+  const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   return {
     version: 1,
@@ -456,8 +528,9 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     productName: showcase.productName || '',
     category: showcase.category || '',
     samplePackId: showcase.samplePackId || '',
-    ready: portfolio.ready && rerunPlan.items.length === 0,
+    ready: deliveryBrief.status === 'ready',
     portfolio,
+    deliveryBrief,
     serviceOffer,
     rerunPlan,
     manifest,
@@ -470,9 +543,19 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
 
 export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, options = {}) {
   const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const brief = pack.deliveryBrief || {};
+  const qualitySummary = brief.qualitySummary || {};
+  const decisionCounts = qualitySummary.decisionCounts || {};
+  const clientSummaryRows = (brief.clientSummary || []).map(item => `- ${item}`).join('\n')
+    || '- 当前交付摘要待生成';
+  const nextActionRows = (brief.nextActions || []).map(item => `- ${item}`).join('\n')
+    || '- 当前无需额外处理，可按精选作品集给客户看。';
+  const topRiskRows = (qualitySummary.topRisks || []).map(item => `- ${item.label} × ${item.count}`).join('\n')
+    || '- 暂无高频风险';
   const selectedRows = pack.portfolio.selectedShots.map((item, index) => {
     const shot = item.shot;
-    return `| ${index + 1} | ${shot.title || '商品图'} | ${item.purpose} | ${item.visualStyle.name} | ${item.quality.score} | ${shot.imageUrl || '未成图'} |`;
+    const decision = item.quality.deliveryDecision || {};
+    return `| ${index + 1} | ${shot.title || '商品图'} | ${item.purpose} | ${item.visualStyle.name} | ${item.quality.score} | ${decision.label || '待复核'} | ${shot.imageUrl || '未成图'} |`;
   }).join('\n');
   const packageRows = pack.serviceOffer.packages.map(item =>
     `| ${item.name} | ${item.priceLabel} | ${item.deliverableCount} 张左右 | ${item.includes.join('、')} |`
@@ -485,8 +568,27 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
     '',
     `- 品类：${pack.category || '未填写'}`,
     `- 推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`,
-    `- 作品集状态：${pack.portfolio.ready ? '可展示' : '待补齐'}`,
+    `- 交付状态：${brief.statusLabel || (pack.ready ? '可发客户' : '待补齐')}`,
     `- 重跑建议：${pack.rerunPlan.summary}`,
+    '',
+    '## 交付摘要',
+    '',
+    clientSummaryRows,
+    '',
+    '## 质检摘要',
+    '',
+    `- 输出质检率：${qualitySummary.outputAuditRate || 0}%`,
+    `- 平均成图分：${qualitySummary.averageShotScore || 0}`,
+    `- 交付检查通过率：${qualitySummary.qualityCheckRate || 0}%`,
+    `- 交付决策：直交 ${decisionCounts.deliverable || 0} / 复核 ${decisionCounts.review || 0} / 重跑 ${decisionCounts.rerun || 0} / 阻断 ${decisionCounts.blocked || 0}`,
+    '',
+    '### 高频风险',
+    '',
+    topRiskRows,
+    '',
+    '### 下一步处理',
+    '',
+    nextActionRows,
     '',
     '## 我做什么 / 卖什么',
     '',
@@ -494,9 +596,9 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
     '',
     '## 精选作品集',
     '',
-    '| # | 标题 | 用途 | 风格 | 质量分 | 文件 |',
-    '|---:|---|---|---|---:|---|',
-    selectedRows || '| - | 暂无 | - | - | - | - |',
+    '| # | 标题 | 用途 | 风格 | 质量分 | 交付决策 | 文件 |',
+    '|---:|---|---|---|---:|---|---|',
+    selectedRows || '| - | 暂无 | - | - | - | - | - |',
     '',
     '## 服务套餐',
     '',

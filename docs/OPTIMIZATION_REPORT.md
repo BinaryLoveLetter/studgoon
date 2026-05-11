@@ -1,5 +1,13 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：商品图客户交付包优化
+- 商品图交付模块新增 `buildProductDeliveryBrief()`，把作品集覆盖、推荐套餐、输出质检率、直交/复核/重跑/阻断数量、高频风险和下一步动作合并成统一交付摘要，manifest 与客户交付包共用同一套结论。
+- 客户 Markdown 作品集新增“交付摘要 / 质检摘要 / 高频风险 / 下一步处理”区块，并在精选作品集表格中补充“交付决策”列，方便直接发给客户或用于报价展示。
+- 商品图工作台右侧“客户交付包”新增 `data-product-delivery-brief` 状态块，展示可发客户/建议重跑/暂不可发等状态、输出质检率和交付决策计数，让用户不用只靠作品集数量判断是否能交付。
+- 新增/更新 `tests/productDelivery.test.js` 和商品图 E2E，覆盖 delivery brief 数据契约、Markdown 导出内容和前端交付摘要区块。
+- 验证：`node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productDelivery.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test` 和 `npm.cmd run build` 已通过。安全说明：本轮未写入、输出或提交任何 API Key。
+- 当前商品图阶段进度：阶段 4/5 “交付包优化”完成；剩余阶段为端到端验收。
+
 ## ✅ 2026-05-11：商品图出图结果质检增强
 - 商品图单图质量评估新增 `deliveryDecision` 决策层，把每张图统一判定为“可直接交付 / 需人工复核 / 建议重跑 / 暂不可交付”，决策会综合成图状态、占位图、实测 benchmark、线稿风险、Prompt 质检和交付检查项。
 - 成品管理新增“输出质检决策”面板，聚合直交、复核、重跑、阻断数量，并展示高频风险原因，用户不需要只看总分猜哪些图该先处理。
