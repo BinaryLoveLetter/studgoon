@@ -14,6 +14,7 @@ import {
 } from './pipeline/QualityAutoFix.js';
 import { ensureProductShowcase } from './product/ProductImageWorkflow.js';
 import {
+  buildTaskQueueStorageMeta,
   loadLegacyTaskQueue,
   loadPersistedTaskQueue,
   savePersistedTaskQueue,
@@ -42,6 +43,7 @@ class TaskQueue {
     this.events = new EventEmitter();
     this.storageBackend = 'initializing';
     this.storageReady = false;
+    this.storageMeta = buildTaskQueueStorageMeta([], this.storageBackend);
     this._mutationVersion = 0;
     this._savePromise = Promise.resolve();
     this._load();
@@ -75,21 +77,26 @@ class TaskQueue {
   _load() {
     this.tasks = loadLegacyTaskQueue();
     this.storageBackend = this.tasks.length ? 'localStorage' : 'initializing';
+    this.storageMeta = buildTaskQueueStorageMeta(this.tasks, this.storageBackend);
   }
 
   _save() {
     this._mutationVersion++;
     const snapshot = this.tasks.map(task => ({ ...task }));
-    saveTaskQueueMeta(snapshot, this.storageBackend);
+    this.storageMeta = saveTaskQueueMeta(snapshot, this.storageBackend);
     this._savePromise = this._savePromise
       .catch(() => undefined)
       .then(() => savePersistedTaskQueue(snapshot))
       .then(result => {
         this.storageBackend = result.storageBackend || this.storageBackend;
+        this.storageMeta = result.meta || buildTaskQueueStorageMeta(snapshot, this.storageBackend);
+        this._notify();
         return result;
       })
       .catch(err => {
         this.storageBackend = 'localStorage-fallback';
+        this.storageMeta = buildTaskQueueStorageMeta(snapshot, this.storageBackend);
+        this._notify();
         return { storageBackend: this.storageBackend, error: err?.message || String(err) };
       });
     this._notify();
@@ -117,7 +124,7 @@ class TaskQueue {
         }
         this.storageBackend = storageBackend || 'indexeddb';
         this.storageReady = true;
-        saveTaskQueueMeta(this.tasks, this.storageBackend);
+        this.storageMeta = saveTaskQueueMeta(this.tasks, this.storageBackend);
         this._notify();
         if (storageBackend === 'localStorage') {
           this._save();
@@ -127,6 +134,7 @@ class TaskQueue {
       .catch(() => {
         this.storageBackend = 'localStorage-fallback';
         this.storageReady = true;
+        this.storageMeta = buildTaskQueueStorageMeta(this.tasks, this.storageBackend);
         this._notify();
       });
     return this._hydratePromise;
@@ -245,6 +253,7 @@ class TaskQueue {
   }
 
   getStatus() {
+    const storageMeta = this.storageMeta || buildTaskQueueStorageMeta(this.tasks, this.storageBackend);
     const total = this.tasks.length;
     const pending = this.tasks.filter(t => t.status === 'pending').length;
     const running = this.tasks.filter(t => t.status === 'running').length;
@@ -277,6 +286,11 @@ class TaskQueue {
       recentTasks,
       storageBackend: this.storageBackend,
       storageReady: this.storageReady,
+      storageApproxBytes: storageMeta.approxBytes || 0,
+      storageApproxKb: storageMeta.approxKb || 0,
+      storageLargeQueue: !!storageMeta.largeQueue,
+      storageFallbackRisk: !!storageMeta.fallbackRisk,
+      storageMeta,
       isRunning: pending > 0 || running > 0,
       isComplete: pending === 0 && running === 0,
       hasFailed: failed > 0,

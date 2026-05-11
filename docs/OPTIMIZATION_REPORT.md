@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：商品图批量队列存储稳定化 V3
+- `TaskQueue` 在既有 IndexedDB 主存储基础上新增可观测诊断摘要：`approxBytes`、`approxKb`、`largeQueue`、`fallbackRisk`、`statusCounts` 和 `storageBackend` 会写入 `studgoon_task_queue_meta`，完整任务快照仍只进入 IndexedDB，避免正常路径把大批量商品图任务塞回 localStorage。
+- `TaskQueue.getStatus()` 新增 `storageApproxBytes`、`storageApproxKb`、`storageLargeQueue`、`storageFallbackRisk` 和 `storageMeta`，前端可以直接判断当前队列是否处于 localStorage 兜底或大队列风险状态。
+- 剧本队列面板与制片控制台补充存储后端、同步状态、队列体积和风险告警；用户批量提交商品图或后续自动制片任务时，能看到队列是否还在 IndexedDB 主路径上。
+- 新增/更新 `tests/taskQueueStore.test.js` 和 `tests/taskQueue.test.js`，覆盖 IndexedDB 主写入只保留摘要、localStorage fallback 风险标记、大队列诊断和 `getStatus()` 暴露字段。
+- 当前商品图批量商业交付稳定化 V3 进度：P0-1 TaskQueue IndexedDB 硬化已完成；剩余 P0-2 商品图模板入口整理、P0-3 批量出图任务看板增强、P0-4 真实接单视角质检升级、P0-5 Vite chunk/circular import cleanup。验证：`node --check js/store/taskQueueStore.js`、`node --check js/automation.js`、`node --check js/render/renderScripts.js`、`node --check js/components/ProductionControlPanel.js`、`npm.cmd test -- tests/taskQueueStore.test.js tests/taskQueue.test.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`、`npm.cmd audit --registry=https://registry.npmjs.org/` 均已通过。本轮未写入、输出或提交任何真实 API Key。
+
 ## ✅ 2026-05-12：交付安全与密钥存储语义收紧
 - 收紧商品图最终交付检查：新增 `notBlocked` 与 `readyToSend`，现在“无阻断但仍需人工复核”不再被误判为可直接发客户；manifest 同步输出 `finalChecklistNotBlocked`、`finalChecklistReady` 和敏感扫描命中数。
 - 新增交付包递归敏感信息扫描与脱敏输出，覆盖商品 Brief、服务说明、全部 shot 的 Prompt/反向词/图片地址、报价、橱窗、接单模拟和重跑计划；命中疑似凭据时会阻断 `export_safety`，扫描报告只保留路径和模式，不保留原值。

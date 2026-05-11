@@ -89,6 +89,16 @@ export function renderScriptView() {
       statusEl.innerHTML = '<div class="text-xs text-gray-500 text-center py-4">暂无任务。点击「批量生成资产」开始</div>';
     } else {
       const recentTasks = queue.tasks.slice(-10).reverse();
+      const storageLabel = queueStatus.storageBackend === 'indexeddb'
+        ? 'IndexedDB'
+        : queueStatus.storageBackend === 'initializing'
+          ? '初始化'
+          : 'localStorage 兜底';
+      const storageWarning = queueStatus.storageFallbackRisk
+        ? '队列正在使用 localStorage 兜底，批量任务过多时建议保持页面稳定并尽快恢复 IndexedDB。'
+        : queueStatus.storageLargeQueue
+          ? '当前队列体积较大，建议分批提交并及时清理已完成任务。'
+          : '';
       statusEl.innerHTML = `
         <div class="flex items-center gap-3 mb-3">
           <div class="flex-1">
@@ -103,6 +113,11 @@ export function renderScriptView() {
           <span class="text-rose-400">失败 ${queueStatus.failed}</span>
           <span class="text-gray-500">等待 ${queueStatus.pending}</span>
         </div>
+        <div class="flex items-center justify-between gap-2 text-[11px] mb-3">
+          <span class="text-gray-500">存储 ${escapeHtml(storageLabel)} · 约 ${queueStatus.storageApproxKb || 0} KB</span>
+          ${queueStatus.storageReady ? '<span class="text-emerald-500">已同步</span>' : '<span class="text-amber-400">同步中</span>'}
+        </div>
+        ${storageWarning ? `<div class="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">${escapeHtml(storageWarning)}</div>` : ''}
         ${queueStatus.failed > 0 || queueStatus.completed > 0 ? `<div class="flex gap-2 mb-3">
           ${queueStatus.failed > 0 ? '<button id="btnRetryAllFailed" class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs transition border border-amber-500/20">🔄 重试全部失败</button>' : ''}
           ${queueStatus.completed > 0 ? '<button id="btnClearCompleted" class="px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-400 text-xs transition border border-line">🗑️ 清除已完成</button>' : ''}

@@ -90,8 +90,20 @@ describe('TaskQueue change events', () => {
 
   it('emits status snapshots through onChange and supports unsubscribe', async () => {
     const savePersistedTaskQueue = vi.fn().mockResolvedValue({ storageBackend: 'indexeddb' });
+    const buildTaskQueueStorageMeta = vi.fn((tasks = [], storageBackend = 'indexeddb') => ({
+      version: 1,
+      storageBackend,
+      total: tasks.length,
+      statusCounts: {},
+      updatedAt: 1,
+      approxBytes: 0,
+      approxKb: 0,
+      largeQueue: false,
+      fallbackRisk: false,
+    }));
 
     vi.doMock('../js/store/taskQueueStore.js', () => ({
+      buildTaskQueueStorageMeta,
       loadLegacyTaskQueue: vi.fn(() => [
         {
           id: 'completed-task',
@@ -103,7 +115,7 @@ describe('TaskQueue change events', () => {
       ]),
       loadPersistedTaskQueue: vi.fn().mockResolvedValue({ tasks: [], storageBackend: 'indexeddb' }),
       savePersistedTaskQueue,
-      saveTaskQueueMeta: vi.fn(),
+      saveTaskQueueMeta: vi.fn((tasks, storageBackend) => buildTaskQueueStorageMeta(tasks, storageBackend)),
     }));
 
     const { getTaskQueue } = await import('../js/automation.js');
@@ -128,5 +140,52 @@ describe('TaskQueue change events', () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(savePersistedTaskQueue).toHaveBeenCalled();
+  });
+
+  it('exposes queue storage diagnostics in status snapshots', async () => {
+    const buildTaskQueueStorageMeta = vi.fn((tasks = [], storageBackend = 'indexeddb') => ({
+      version: 1,
+      storageBackend,
+      total: tasks.length,
+      statusCounts: { completed: tasks.length },
+      updatedAt: 1,
+      approxBytes: 6144,
+      approxKb: 6,
+      largeQueue: false,
+      fallbackRisk: String(storageBackend).includes('localStorage') && tasks.length > 0,
+    }));
+
+    vi.doMock('../js/store/taskQueueStore.js', () => ({
+      buildTaskQueueStorageMeta,
+      loadLegacyTaskQueue: vi.fn(() => []),
+      loadPersistedTaskQueue: vi.fn().mockResolvedValue({
+        tasks: [
+          {
+            id: 'stored-task',
+            type: 'generate-image',
+            status: 'completed',
+            prompt: 'finished product image task',
+            createdAt: 1,
+          },
+        ],
+        storageBackend: 'localStorage-fallback',
+      }),
+      savePersistedTaskQueue: vi.fn().mockResolvedValue({ storageBackend: 'indexeddb' }),
+      saveTaskQueueMeta: vi.fn((tasks, storageBackend) => buildTaskQueueStorageMeta(tasks, storageBackend)),
+    }));
+
+    const { getTaskQueue } = await import('../js/automation.js');
+    const queue = getTaskQueue();
+    await queue.whenStorageReady();
+
+    expect(queue.getStatus()).toMatchObject({
+      total: 1,
+      storageBackend: 'localStorage-fallback',
+      storageReady: true,
+      storageApproxBytes: 6144,
+      storageApproxKb: 6,
+      storageLargeQueue: false,
+      storageFallbackRisk: true,
+    });
   });
 });

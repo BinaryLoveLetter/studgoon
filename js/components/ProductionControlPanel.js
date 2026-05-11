@@ -46,6 +46,12 @@ function getQueueTotal(status) {
   return (status?.pending || 0) + (status?.running || 0) + (status?.completed || 0) + (status?.failed || 0);
 }
 
+function getQueueStorageLabel(status) {
+  if (status?.storageBackend === 'indexeddb') return 'IndexedDB';
+  if (status?.storageBackend === 'initializing') return '初始化';
+  return 'localStorage 兜底';
+}
+
 function getSection(report, key) {
   return report?.sections?.find(section => section.key === key) || null;
 }
@@ -140,6 +146,12 @@ export function ProductionControlPanel({
   const liveQueueStatus = queueSnapshot || queueStatus || getTaskQueue().getStatus();
   const queueTotal = getQueueTotal(liveQueueStatus);
   const queueProgress = liveQueueStatus?.progress || 0;
+  const queueStorageLabel = getQueueStorageLabel(liveQueueStatus);
+  const queueStorageWarning = liveQueueStatus?.storageFallbackRisk
+    ? '队列正在使用 localStorage 兜底，批量任务过多时建议恢复 IndexedDB 后再继续堆大批次。'
+    : liveQueueStatus?.storageLargeQueue
+      ? '当前队列体积较大，建议分批提交并清理已完成任务。'
+      : '';
   const deliveryCheck = useMemo(() => evaluateProductionDelivery(project || {}, liveQueueStatus, {
     qualityReport: quality,
   }), [project, quality, liveQueueStatus, refreshKey]);
@@ -271,6 +283,14 @@ export function ProductionControlPanel({
               ${readinessRows.map(row => html`<${ReadinessRow} ...${row} />`)}
             </div>
             <div class="mt-2 text-[11px] text-gray-600">队列进度 ${queueProgress}% · ${deliveryCheck.deliveryMode === 'video' ? '视频交付' : '图文交付'}</div>
+            <div class="mt-1 text-[11px] text-gray-600">
+              存储 ${queueStorageLabel} · 约 ${liveQueueStatus?.storageApproxKb || 0} KB · ${liveQueueStatus?.storageReady ? '已同步' : '同步中'}
+            </div>
+            ${queueStorageWarning ? html`
+              <div class="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+                ${queueStorageWarning}
+              </div>
+            ` : null}
           </div>
 
           <div>

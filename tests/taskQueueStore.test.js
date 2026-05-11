@@ -63,7 +63,10 @@ describe('TaskQueueStore', () => {
       storageBackend: 'indexeddb',
       total: 1,
       statusCounts: { pending: 1 },
+      largeQueue: false,
+      fallbackRisk: false,
     });
+    expect(JSON.parse(localStorage.getItem('studgoon_task_queue_meta')).approxKb).toBeGreaterThan(0);
   });
 
   it('falls back to localStorage only when IndexedDB writes fail', async () => {
@@ -80,6 +83,37 @@ describe('TaskQueueStore', () => {
       storageBackend: 'localStorage-fallback',
       total: 1,
       statusCounts: { failed: 1 },
+      fallbackRisk: true,
     });
+  });
+
+  it('builds storage diagnostics for large queues without storing full snapshots in meta', async () => {
+    const dbPut = vi.fn().mockResolvedValue('default');
+    mockIndexedDBModule({ dbPut });
+    const tasks = Array.from({ length: 101 }, (_, idx) => ({
+      id: `bulk-${idx}`,
+      status: idx % 2 === 0 ? 'pending' : 'completed',
+      prompt: 'commercial product image prompt',
+    }));
+
+    const {
+      getTaskQueueStorageMeta,
+      savePersistedTaskQueue,
+    } = await import('../js/store/taskQueueStore.js');
+
+    const result = await savePersistedTaskQueue(tasks);
+    const meta = getTaskQueueStorageMeta();
+
+    expect(result.storageBackend).toBe('indexeddb');
+    expect(meta).toMatchObject({
+      storageBackend: 'indexeddb',
+      total: 101,
+      statusCounts: { pending: 51, completed: 50 },
+      largeQueue: true,
+      fallbackRisk: false,
+    });
+    expect(meta.approxBytes).toBeGreaterThan(0);
+    expect(meta.tasks).toBeUndefined();
+    expect(localStorage.getItem('studgoon_task_queue')).toBeNull();
   });
 });
