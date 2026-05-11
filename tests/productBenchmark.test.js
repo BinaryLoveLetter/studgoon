@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRODUCT_IMAGE_BENCHMARK_CASES,
+  PRODUCT_COMMERCIAL_BENCHMARK_TARGETS,
   getProductBenchmarkGalleryItems,
+  getProductCommercialBenchmarkPlan,
   getProductImageBenchmarkSummary,
   getProductPromptTemplateBenchmark,
   getProductShotBenchmarkProfile,
@@ -21,6 +23,30 @@ describe('ProductBenchmark', () => {
       promptReadyRate: 100,
     });
     expect(JSON.stringify(summary)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
+
+  it('tracks the commercial benchmark expansion plan separately from live outputs', () => {
+    const plan = getProductCommercialBenchmarkPlan();
+
+    expect(PRODUCT_COMMERCIAL_BENCHMARK_TARGETS).toHaveLength(18);
+    expect(plan).toMatchObject({
+      total: 18,
+      liveTargets: 10,
+      showcaseReady: 7,
+      reviewRequired: 3,
+      needsLive: 8,
+    });
+    expect(plan.coverageRate).toBe(56);
+    expect(plan.nextLiveCaseIds).toEqual(expect.arrayContaining([
+      'coffee_tea_summer_refreshing',
+      'electronics_douyin_hook_cover',
+      'skincare_premium_vertical_ad',
+    ]));
+    expect(plan.targets.find(item => item.id === 'flat_vector_service')).toMatchObject({
+      status: 'review_required',
+      manualReview: true,
+    });
+    expect(JSON.stringify(plan)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 
   it('builds a reusable client showcase gallery from live benchmark outputs', () => {
@@ -64,6 +90,7 @@ describe('ProductBenchmark', () => {
     expect(getProductPromptTemplateBenchmark('douyin_hook_cover')).toMatchObject({
       status: 'untested',
       total: 0,
+      plannedTotal: 1,
     });
   });
 

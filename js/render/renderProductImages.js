@@ -21,6 +21,7 @@ import {
 } from '../product/ProductVisualStylePresets.js';
 import {
   getProductBenchmarkGalleryItems,
+  getProductCommercialBenchmarkPlan,
   getProductImageBenchmarkSummary,
   getProductPromptTemplateBenchmark,
 } from '../product/ProductBenchmark.js';
@@ -646,6 +647,8 @@ function renderProductTemplateGallery(showcase) {
 function renderProductBenchmarkGallery() {
   const summary = getProductImageBenchmarkSummary();
   const items = getProductBenchmarkGalleryItems();
+  const commercialPlan = getProductCommercialBenchmarkPlan();
+  const nextTargets = commercialPlan.targets.filter(item => item.status === 'needs_live_benchmark').slice(0, 4);
   const directCount = items.filter(item => item.readyForShowcase).length;
   return `
     <div data-product-benchmark-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
@@ -669,6 +672,25 @@ function renderProductBenchmarkGallery() {
             <div class="text-sm font-bold text-gray-100">${directCount}/${items.length}</div>
           </div>
         </div>
+      </div>
+      <div data-product-commercial-benchmark-plan="ready" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">商业化覆盖计划</div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-500">已实测 ${commercialPlan.liveTargets}/${commercialPlan.total}，展示候选 ${commercialPlan.showcaseReady}，交付前复核 ${commercialPlan.reviewRequired}，待有效 Key 后补测 ${commercialPlan.needsLive}。</p>
+          </div>
+          <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10px] text-accent">覆盖率 ${commercialPlan.coverageRate}%</span>
+        </div>
+        ${nextTargets.length ? `
+          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            ${nextTargets.map(item => `
+              <div class="rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+                <div class="text-[11px] font-semibold text-gray-200 line-clamp-1">${escapeHtml(item.useCase)}</div>
+                <div class="mt-1 text-[10px] leading-relaxed text-gray-500 line-clamp-2">${escapeHtml(item.label)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
       <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-3">
         ${items.map(item => `

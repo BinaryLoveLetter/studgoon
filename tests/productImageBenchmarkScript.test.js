@@ -45,4 +45,40 @@ describe('product image benchmark script', () => {
     expect(html).toContain('object-fit:contain');
     expect(JSON.stringify(report)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
+
+  it('includes the next commercial benchmark cases for dry-run expansion', async () => {
+    const outRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'studgoon-product-benchmark-next-'));
+    const env = { ...process.env };
+    delete env.RUNNINGHUB_API_KEY;
+    delete env.STUDGOON_IMAGE_RUNNINGHUB_API_KEY;
+    delete env.IMAGE_RUNNINGHUB_API_KEY;
+
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        scriptPath,
+        '--dry-run',
+        '--only=coffee_tea_summer_refreshing,electronics_douyin_hook_cover,skincare_premium_vertical_ad',
+        `--out=${outRoot}`,
+      ],
+      { cwd: repoRoot, env },
+    );
+
+    const reportDir = stdout.match(/REPORT_DIR (.+)/)?.[1]?.trim();
+    const report = JSON.parse(await fs.readFile(path.join(reportDir, 'report.json'), 'utf8'));
+
+    expect(report.mode).toBe('dry-run');
+    expect(report.selectedCaseIds).toEqual([
+      'coffee_tea_summer_refreshing',
+      'electronics_douyin_hook_cover',
+      'skincare_premium_vertical_ad',
+    ]);
+    expect(report.results.every(item => item.promptQualityScore >= 90)).toBe(true);
+    expect(report.results.find(item => item.id === 'electronics_douyin_hook_cover')).toMatchObject({
+      categoryTemplateId: 'electronics',
+      platformId: 'douyin',
+      templateId: 'douyin_hook_cover',
+    });
+    expect(JSON.stringify(report)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+  });
 });

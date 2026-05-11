@@ -129,8 +129,8 @@ export const PRODUCT_PROMPT_TEMPLATES = [
     shotTypeId: 'macro_detail',
     styleId: 'detail_page',
     size: '1024x1024',
-    prompt: 'macro commercial product detail, close-up on packaging material and texture, precise highlights, shallow depth of field, premium craftsmanship, clean ecommerce detail-page visual, no text',
-    neg: 'unrecognizable product, excessive blur, dirty surface, warped label, random text, low quality',
+    prompt: 'macro commercial product detail, close-up on packaging material and texture, precise highlights, shallow depth of field, premium craftsmanship, clean ecommerce detail-page visual, product identity still recognizable, no readable text, no fake logo',
+    neg: 'unrecognizable product, excessive blur, dirty surface, warped label, random text, fake logo, cropped beyond recognition, low quality',
   },
   {
     id: 'jewelry_macro_detail',
@@ -159,8 +159,8 @@ export const PRODUCT_PROMPT_TEMPLATES = [
     shotTypeId: 'macro_detail',
     styleId: 'detail_page',
     size: '1024x1024',
-    prompt: 'clean instruction manual style product line drawing, precise black outline, simple step-diagram layout without labels, accurate proportions, white background, product structure clearly readable, no color fill',
-    neg: 'photorealistic render, gray wash, color fill, unreadable labels, fake arrows with text, messy sketch, warped geometry',
+    prompt: 'clean instruction manual style product line drawing, precise black outline, simple step-diagram layout without labels or arrows with text, accurate proportions, white background, product structure clearly readable, no color fill, no shadows, no generated writing',
+    neg: 'photorealistic render, gray wash, color fill, unreadable labels, fake arrows with text, generated writing, messy sketch, warped geometry',
   },
   {
     id: 'benefit_scene_detail',
@@ -169,8 +169,8 @@ export const PRODUCT_PROMPT_TEMPLATES = [
     shotTypeId: 'lifestyle_scene',
     styleId: 'detail_page',
     size: '1344x768',
-    prompt: 'detail-page benefit scene, product shown with props that imply the key selling point, clean composition, product benefit visually clear without text, realistic commercial lighting, product remains hero',
-    neg: 'props covering product, fake infographic text, confusing benefit, crowded scene, unrealistic scale',
+    prompt: 'detail-page benefit scene, product shown with props that imply the key selling point, clean composition, product benefit visually clear without text, realistic commercial lighting, product remains hero, no UI panels, no icons with readable labels',
+    neg: 'props covering product, fake infographic text, readable labels, confusing benefit, crowded scene, unrealistic scale, dashboard UI',
   },
   {
     id: 'new_year_promo',
@@ -189,8 +189,8 @@ export const PRODUCT_PROMPT_TEMPLATES = [
     shotTypeId: 'social_square',
     styleId: 'lifestyle',
     size: '1024x1024',
-    prompt: 'summer refreshing product visual, cool light, water splash or condensation accents when suitable, airy bright background, product crisp and clean, refreshing commercial photography, no text',
-    neg: 'messy water spill, product deformation, overexposed background, fake label text, low quality',
+    prompt: 'summer refreshing product visual, cool light, water splash or condensation accents when suitable, airy bright background, product crisp and clean, refreshing commercial photography, full product visible, no readable text',
+    neg: 'messy water spill, product deformation, overexposed background, fake label text, cropped product, low quality',
   },
 ];
 
