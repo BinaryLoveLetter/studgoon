@@ -1,8 +1,9 @@
+import { randomUUID } from 'crypto';
 import { updateDb, readDb } from './store.js';
 
 export async function enqueueLoraTraining(userId, input) {
   const job = {
-    id: `lora_${Date.now()}`,
+    id: `lora_${Date.now()}_${randomUUID()}`,
     userId,
     status: 'coming_soon',
     progress: 0,
@@ -10,12 +11,15 @@ export async function enqueueLoraTraining(userId, input) {
     message: 'LoRA 训练功能即将推出，敬请期待',
     createdAt: Date.now(),
   };
+  await updateDb(db => {
+    db.loraJobs.push(job);
+  });
   return job;
 }
 
 export async function enqueueVoiceClone(userId, input) {
   const job = {
-    id: `voice_${Date.now()}`,
+    id: `voice_${Date.now()}_${randomUUID()}`,
     userId,
     status: 'coming_soon',
     progress: 0,
@@ -23,6 +27,9 @@ export async function enqueueVoiceClone(userId, input) {
     message: '语音克隆功能即将推出，敬请期待',
     createdAt: Date.now(),
   };
+  await updateDb(db => {
+    db.voiceJobs.push(job);
+  });
   return job;
 }
 

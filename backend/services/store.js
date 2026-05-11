@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const DB_FILE = path.resolve(process.cwd(), 'backend/data/db.json');
+const DB_FILE = path.resolve(process.env.STUDGOON_DB_FILE || path.join(process.cwd(), 'backend/data/db.json'));
 
 const DEFAULT_DB = {
   users: [],
@@ -44,11 +44,12 @@ export function writeDb(next) {
 let writeQueue = Promise.resolve();
 
 export function updateDb(mutator) {
-  writeQueue = writeQueue.then(() => {
+  const runWrite = () => {
     const db = readDb();
     mutator(db);
     writeDb(db);
     return db;
-  });
+  };
+  writeQueue = writeQueue.catch(() => undefined).then(runWrite);
   return writeQueue;
 }

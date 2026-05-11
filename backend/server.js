@@ -10,7 +10,7 @@ import { addComment, getComments, getVersions, listProjects, saveProject } from 
 import { enqueueRenderJob, getRenderJob } from './services/render.js';
 import { listMarketplaceItems, publishMarketplaceItem } from './services/marketplace.js';
 import { enqueueLoraTraining, enqueueVoiceClone, getAiJob, runContinuityCheck } from './services/aiAssets.js';
-import { putObject } from './services/storage.js';
+import { getLocalObjectPath, migrateLocalToCloudHint, putObject } from './services/storage.js';
 import { initPostgresSchema } from './services/postgres.js';
 import { validateRegistration, validateProjectSave, validateMarketplaceItem, validateRenderJob } from './middleware/validate.js';
 import { rateLimit } from './middleware/rateLimit.js';
@@ -35,6 +35,19 @@ const upload = multer({
 const port = Number(process.env.BACKEND_PORT || 8787);
 
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000', credentials: true }));
+
+app.post('/api/billing/webhook/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
+  try {
+    const sig = req.headers['stripe-signature'];
+    if (!sig) return res.status(400).json({ error: 'missing stripe-signature header' });
+    const event = verifyAndParseWebhook(req.body, sig);
+    await handleStripeWebhookEvent(event);
+    res.json({ received: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.use(express.json({ limit: '20mb' }));
 
 function authGuard(req, res, next) {
@@ -54,6 +67,11 @@ function authGuard(req, res, next) {
 const authRateLimit = rateLimit({ windowMs: 15 * 60 * 1000, maxRequests: 10, keyFn: req => req.body?.email || req.ip });
 const proxyRateLimit = rateLimit({ windowMs: 60 * 1000, maxRequests: 30 });
 const publicRateLimit = rateLimit({ windowMs: 60 * 1000, maxRequests: 100 });
+
+function sendServiceError(res, err) {
+  const status = Number(err.statusCode || err.status || 400);
+  res.status(status).json({ error: err.message });
+}
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'studgoon-backend', ts: Date.now() });
@@ -103,18 +121,6 @@ app.post('/api/billing/checkout/china', authGuard, (req, res) => {
     amount: req.body.amount || 39,
     currency: req.body.currency || 'CNY',
   }));
-});
-
-app.post('/api/billing/webhook/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
-  try {
-    const sig = req.headers['stripe-signature'];
-    if (!sig) return res.status(400).json({ error: 'missing stripe-signature header' });
-    const event = verifyAndParseWebhook(req.body, sig);
-    await handleStripeWebhookEvent(event);
-    res.json({ received: true });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
 });
 
 app.get('/api/usage', authGuard, (req, res) => {
@@ -203,6 +209,21 @@ app.post('/api/storage/upload', authGuard, upload.single('file'), async (req, re
   res.json(obj);
 });
 
+app.get('/api/storage/local/:fileName', publicRateLimit, (req, res) => {
+  try {
+    const filepath = getLocalObjectPath(req.params.fileName);
+    res.sendFile(filepath, err => {
+      if (err && !res.headersSent) sendServiceError(res, err);
+    });
+  } catch (err) {
+    sendServiceError(res, err);
+  }
+});
+
+app.get('/api/storage/migrate-plan', authGuard, async (_req, res) => {
+  res.json(await migrateLocalToCloudHint());
+});
+
 app.post('/api/storage/migrate-postgres/init', authGuard, async (_req, res) => {
   try {
     res.json(await initPostgresSchema());
@@ -212,12 +233,20 @@ app.post('/api/storage/migrate-postgres/init', authGuard, async (_req, res) => {
 });
 
 app.post('/api/studio/projects/:projectId/comments', authGuard, async (req, res) => {
-  await addComment(req.user.id, req.params.projectId, req.body);
-  res.json({ ok: true });
+  try {
+    await addComment(req.user.id, req.params.projectId, req.body);
+    res.json({ ok: true });
+  } catch (err) {
+    sendServiceError(res, err);
+  }
 });
 
 app.get('/api/studio/projects/:projectId/comments', authGuard, (req, res) => {
-  res.json({ comments: getComments(req.params.projectId) });
+  try {
+    res.json({ comments: getComments(req.user.id, req.params.projectId) });
+  } catch (err) {
+    sendServiceError(res, err);
+  }
 });
 
 app.get('/api/studio/projects/:projectId/versions', authGuard, (req, res) => {
@@ -254,6 +283,7 @@ app.post('/api/ai/voice/clone', authGuard, upload.any(), async (req, res) => {
 app.get('/api/ai/jobs/:jobId', authGuard, (req, res) => {
   const job = getAiJob(req.params.jobId);
   if (!job) return res.status(404).json({ error: 'not found' });
+  if (job.userId !== req.user.id) return res.status(403).json({ error: 'forbidden' });
   res.json({ job });
 });
 

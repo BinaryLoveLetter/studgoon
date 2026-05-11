@@ -56,6 +56,7 @@ export function verifyToken(token) {
   const hash = hashToken(token);
   const db = readDb();
   const session = db.sessions.find(s => s.tokenHash === hash);
+  if (!session) throw new Error('invalid session');
   if (session?.revokedAt) throw new Error('token has been revoked');
   return payload;
 }

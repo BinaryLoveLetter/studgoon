@@ -1,5 +1,16 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-11：后端隐性安全与持久化问题修复
+
+- 修复 JWT 会话校验：`verifyToken()` 现在必须命中未吊销 session，单纯签名合法但未落库的 JWT 会被拒绝，避免绕过登出/会话表。
+- 修复 Stripe webhook 原始请求体顺序：`/api/billing/webhook/stripe` 已移动到全局 `express.json()` 之前，保证 Stripe 签名校验拿到 raw body。
+- 修复工作室评论项目归属：评论读写现在要求项目属于当前用户，并按 `userId:projectId` 分桶保存；旧评论仅按作者过滤回读，避免猜测 projectId 跨用户读写。
+- 修复后端任务契约：render job、LoRA job、voice clone job 会持久化到本地 DB，查询接口继续按 `userId` 做访问控制。
+- 补齐本地对象存储读取链路：上传文件使用随机对象名生成 `/api/storage/local/:fileName`，读取时做 basename/path traversal 校验，并补回 `/api/storage/migrate-plan`。
+- 修复 DB 写队列恢复能力：单次 `updateDb()` 写入失败后不会污染后续写入队列。
+- 新增 `tests/backendContracts.test.js` 覆盖认证、评论归属、任务持久化、对象存储安全路径和 Stripe webhook 路由顺序；验证：`npm.cmd test -- tests/backendContracts.test.js` 7/7 通过，`npm.cmd test` 121/121 通过，`node --check backend/server.js` 通过，`npm.cmd run build` 通过（保留既有 Vite chunk 警告）。
+- 安全说明：本轮未读取、写入、输出或提交任何真实 API Key；测试仅使用本地临时 DB/临时存储目录与假 JWT secret。
+
 ## ✅ 2026-05-11：商品图质量/交付模块拆分与批量指挥层
 
 - 新增 `js/product/ProductQuality.js`，独立承接单图质量评分、成品汇总、重跑计划、安全文件名和批量出图分组，不再让质量规则继续挤在 `ProductImageWorkflow.js` 中。

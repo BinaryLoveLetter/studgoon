@@ -1,20 +1,51 @@
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 
-const STORAGE_ROOT = path.resolve(process.cwd(), 'backend/data/storage');
+const STORAGE_ROOT = path.resolve(process.env.STUDGOON_STORAGE_ROOT || path.join(process.cwd(), 'backend/data/storage'));
 
 function ensureStorageDir() {
   if (!fs.existsSync(STORAGE_ROOT)) fs.mkdirSync(STORAGE_ROOT, { recursive: true });
 }
 
+function createHttpError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+function sanitizeOriginalName(key) {
+  const fallback = 'upload.bin';
+  const original = path.basename(String(key || fallback));
+  return original.replace(/[<>:"|?*\x00-\x1F]/g, '_') || fallback;
+}
+
+export function getLocalObjectPath(fileName) {
+  const name = String(fileName || '');
+  if (!name || name !== path.basename(name) || name.includes('..') || /[\\/]/.test(name)) {
+    throw createHttpError('invalid file name', 400);
+  }
+
+  const resolved = path.resolve(STORAGE_ROOT, name);
+  if (!resolved.startsWith(`${STORAGE_ROOT}${path.sep}`)) {
+    throw createHttpError('invalid file path', 400);
+  }
+  if (!fs.existsSync(resolved)) throw createHttpError('not found', 404);
+  return resolved;
+}
+
 export async function putObject(key, content) {
-  if (key.includes('..')) throw new Error('invalid key: path traversal detected');
+  if (String(key).includes('..')) throw new Error('invalid key: path traversal detected');
   ensureStorageDir();
-  const filepath = path.join(STORAGE_ROOT, key.replace(/[\\/]/g, '_'));
+  const originalName = sanitizeOriginalName(key);
+  const ext = path.extname(originalName).slice(0, 16);
+  const storedKey = `obj_${Date.now()}_${randomUUID()}${ext}`;
+  const filepath = path.join(STORAGE_ROOT, storedKey);
   fs.writeFileSync(filepath, content);
   return {
     key,
-    url: `/api/storage/local/${encodeURIComponent(path.basename(filepath))}`,
+    storedKey,
+    url: `/api/storage/local/${encodeURIComponent(storedKey)}`,
     backend: process.env.OBJECT_STORAGE_BACKEND || 'local',
   };
 }
