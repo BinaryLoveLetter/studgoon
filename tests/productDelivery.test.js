@@ -4,11 +4,13 @@ import {
   buildProductClientDeliveryPackage,
   buildProductClientQuoteSheet,
   buildProductDeliveryManifest,
+  buildProductFinalDeliveryChecklist,
   buildProductOrderSimulation,
   buildProductPortfolioSelection,
   buildProductServiceOffer,
   buildProductStorefrontPage,
   renderProductClientDeliveryMarkdown,
+  renderProductFinalDeliveryChecklistMarkdown,
   renderProductOrderSimulationMarkdown,
   renderProductStorefrontMarkdown,
 } from '../js/product/ProductDelivery.js';
@@ -45,6 +47,10 @@ describe('ProductDelivery', () => {
     expect(manifest.summary.directDeliverable + manifest.summary.reviewRequired + manifest.summary.rerunRequired + manifest.summary.blockedOutputs).toBe(8);
     expect(manifest.summary.deliveryStatus).toBe(manifest.deliveryBrief.status);
     expect(manifest.summary.deliveryStatusLabel).toBe(manifest.deliveryBrief.statusLabel);
+    expect(manifest.summary.finalChecklistStatus).toBe('blocked');
+    expect(manifest.finalChecklist.safeToDeliver).toBe(false);
+    expect(manifest.finalChecklist.checks).toHaveLength(10);
+    expect(manifest.finalChecklist.blockingChecks.length).toBeGreaterThan(0);
     expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
     expect(manifest.deliveryBrief.clientSummary.length).toBeGreaterThanOrEqual(4);
     expect(manifest.deliveryBrief.qualitySummary.decisionCounts.blocked).toBeGreaterThan(0);
@@ -80,10 +86,12 @@ describe('ProductDelivery', () => {
     const quote = buildProductClientQuoteSheet(showcase, portfolio, brief, offer);
     const storefront = buildProductStorefrontPage(showcase, portfolio, brief, offer, quote);
     const simulation = buildProductOrderSimulation(project, { portfolio, deliveryBrief: brief, serviceOffer: offer, quoteSheet: quote, storefrontPage: storefront });
+    const finalChecklist = buildProductFinalDeliveryChecklist(project, { portfolio, deliveryBrief: brief, serviceOffer: offer, quoteSheet: quote, storefrontPage: storefront, orderSimulation: simulation });
     const pack = buildProductClientDeliveryPackage(project);
     const markdown = renderProductClientDeliveryMarkdown(project);
     const storefrontMarkdown = renderProductStorefrontMarkdown(project);
     const simulationMarkdown = renderProductOrderSimulationMarkdown(project);
+    const finalChecklistMarkdown = renderProductFinalDeliveryChecklistMarkdown(project);
 
     expect(portfolio.ready).toBe(true);
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
@@ -105,6 +113,11 @@ describe('ProductDelivery', () => {
     expect(simulation.stages.every(stage => stage.status === 'done')).toBe(true);
     expect(simulation.conversation.length).toBe(7);
     expect(simulation.orderBrief.packageName).toBe(offer.recommendedPackage.name);
+    expect(finalChecklist.safeToDeliver).toBe(true);
+    expect(finalChecklist.status).toBe('review');
+    expect(finalChecklist.checks).toHaveLength(10);
+    expect(finalChecklist.blockingChecks).toHaveLength(0);
+    expect(finalChecklist.checks.every(check => check.status === 'pass')).toBe(true);
     expect(brief.status).toBe('ready');
     expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
     expect(pack.ready).toBe(true);
@@ -112,11 +125,15 @@ describe('ProductDelivery', () => {
     expect(pack.manifest.summary.storefrontReady).toBe(true);
     expect(pack.orderSimulation.status).toBe('ready');
     expect(pack.manifest.summary.orderSimulationReady).toBe(true);
+    expect(pack.finalChecklist.safeToDeliver).toBe(true);
+    expect(pack.manifest.summary.finalChecklistReady).toBe(true);
+    expect(pack.manifest.summary.finalChecklistStatus).toBe('review');
     expect(pack.deliveryBrief.statusLabel).toBe('可发客户');
     expect(pack.deliveryBrief.clientSummary.join('\n')).toContain('输出质检');
     expect(markdown).toContain('客户交付包');
     expect(markdown).toContain('交付摘要');
     expect(markdown).toContain('报价说明');
+    expect(markdown).toContain('交付前最终检查');
     expect(markdown).toContain('客户需要提供');
     expect(markdown).toContain('真实样例背书');
     expect(markdown).toContain('质检摘要');
@@ -126,6 +143,8 @@ describe('ProductDelivery', () => {
     expect(storefrontMarkdown).toContain('发布检查');
     expect(simulationMarkdown).toContain('商品图真实接单流程模拟');
     expect(simulationMarkdown).toContain('模拟沟通话术');
+    expect(finalChecklistMarkdown).toContain('商品图交付前最终检查清单');
+    expect(finalChecklistMarkdown).toContain('最终状态');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
   });
 });

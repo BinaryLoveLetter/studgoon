@@ -750,6 +750,211 @@ export function buildProductOrderSimulation(projectOrShowcase = {}, options = {}
   };
 }
 
+function buildFinalChecklistItem({ id, label, group, passed, evidence, action, weight = 1 }) {
+  return {
+    id,
+    label,
+    group,
+    status: passed ? 'pass' : 'fail',
+    passed: !!passed,
+    evidence,
+    action,
+    weight,
+  };
+}
+
+export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const outputs = options.outputs || evaluateProductOutputs(showcase);
+  const portfolio = options.portfolio || buildProductPortfolioSelection(showcase);
+  const rerunPlan = options.rerunPlan || buildProductRerunPlan(showcase);
+  const deliveryBrief = options.deliveryBrief || buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
+  const serviceOffer = options.serviceOffer || buildProductServiceOffer(showcase, portfolio);
+  const quoteSheet = options.quoteSheet || buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
+  const storefrontPage = options.storefrontPage || buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
+  const orderSimulation = options.orderSimulation || buildProductOrderSimulation(projectOrShowcase, {
+    outputs,
+    portfolio,
+    rerunPlan,
+    deliveryBrief,
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+  });
+  const promptReport = options.promptReport || buildProductPromptQualityReportForShowcase(showcase);
+  const metrics = outputs.metrics || {};
+  const selectedCount = portfolio.selectedShots?.length || 0;
+  const packageOption = serviceOffer.recommendedPackage || PRODUCT_SERVICE_PACKAGES[0];
+  const targetDeliverableCount = Math.min(packageOption.deliverableCount || 6, Math.max(6, metrics.total || 6));
+  const productReady = !!(toText(showcase.productName) && toText(showcase.category) && toText(showcase.sellingPoints));
+  const completedAll = (metrics.total || 0) > 0
+    && (metrics.completed || 0) >= (metrics.total || 0)
+    && (metrics.pending || 0) === 0
+    && (metrics.failed || 0) === 0;
+  const outputClean = completedAll
+    && (metrics.blockedOutputs || 0) === 0
+    && (metrics.rerunRequired || 0) === 0
+    && rerunPlan.items.length === 0
+    && (metrics.outputAuditRate || 0) >= 60;
+  const portfolioReady = portfolio.ready && selectedCount >= Math.min(6, targetDeliverableCount);
+  const commercialReady = (metrics.commercialReadyRate || 0) >= 75
+    && (metrics.averageCommercialScore || 0) >= 75
+    && selectedCount >= Math.min(6, targetDeliverableCount);
+  const safeText = JSON.stringify({
+    productName: showcase.productName || '',
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+    orderSimulation,
+  });
+  const sensitivePattern = /(api[_-]?key|bearer\s+[A-Za-z0-9._-]{20,}|sk-[A-Za-z0-9]{12,}|[a-f0-9]{32,})/i;
+  const safePayload = !sensitivePattern.test(safeText);
+  const checks = [
+    buildFinalChecklistItem({
+      id: 'brief',
+      label: '商品资料完整',
+      group: '资料',
+      passed: productReady,
+      evidence: productReady ? `${showcase.productName} / ${showcase.category}` : '商品名称、品类或卖点仍缺失',
+      action: '补齐商品名称、品类、卖点、包装信息和目标平台。',
+      weight: 10,
+    }),
+    buildFinalChecklistItem({
+      id: 'model_prompt',
+      label: '模型与 Prompt 可交付',
+      group: '生成',
+      passed: !!toText(showcase.imageModelCustom || showcase.imageModel) && promptReport.ready && (promptReport.score || 0) >= 80,
+      evidence: `Prompt ${promptReport.score || 0}，${promptReport.readyCount || 0}/${promptReport.total || 0} 通过`,
+      action: '先运行 Prompt 优化，并确认模型、模板、负向词和平台约束。',
+      weight: 10,
+    }),
+    buildFinalChecklistItem({
+      id: 'generation',
+      label: '全部成图完成',
+      group: '生成',
+      passed: completedAll,
+      evidence: `完成 ${metrics.completed || 0}/${metrics.total || 0}，队列 ${metrics.pending || 0}，失败 ${metrics.failed || 0}`,
+      action: '等待队列完成，或重试失败/缺失的商品图。',
+      weight: 14,
+    }),
+    buildFinalChecklistItem({
+      id: 'output_audit',
+      label: '输出质检无阻断',
+      group: '质检',
+      passed: outputClean,
+      evidence: `直交 ${metrics.directDeliverable || 0} / 复核 ${metrics.reviewRequired || 0} / 重跑 ${metrics.rerunRequired || 0} / 阻断 ${metrics.blockedOutputs || 0}`,
+      action: '先处理重跑、阻断、占位图、文字风险和高风险线稿。',
+      weight: 16,
+    }),
+    buildFinalChecklistItem({
+      id: 'portfolio',
+      label: '客户作品集够用',
+      group: '交付',
+      passed: portfolioReady,
+      evidence: `精选 ${selectedCount} 张，作品集分 ${portfolio.score || 0}`,
+      action: '补齐至少 6 张可展示成图，并覆盖主图、海报、详情、场景和细节。',
+      weight: 12,
+    }),
+    buildFinalChecklistItem({
+      id: 'commercial',
+      label: '商业展示达标',
+      group: '质检',
+      passed: commercialReady,
+      evidence: `商业可用率 ${metrics.commercialReadyRate || 0}%，商业均分 ${metrics.averageCommercialScore || 0}`,
+      action: '优先替换不建议展示的图，保证客户看到的是高说服力样图。',
+      weight: 12,
+    }),
+    buildFinalChecklistItem({
+      id: 'quote',
+      label: '报价与规则可发送',
+      group: '沟通',
+      passed: !!quoteSheet.recommendedPackage && quoteSheet.safeToSend && (quoteSheet.revisionRules || []).length >= 3,
+      evidence: quoteSheet.recommendedPackage ? `${quoteSheet.recommendedPackage.name} / ${quoteSheet.recommendedPackage.priceLabel}` : '报价套餐未生成',
+      action: '补齐套餐、交付范围、客户需提供资料和复核/重跑规则。',
+      weight: 8,
+    }),
+    buildFinalChecklistItem({
+      id: 'storefront',
+      label: '接单橱窗可发布',
+      group: '展示',
+      passed: storefrontPage.readyToPublish,
+      evidence: `${storefrontPage.statusLabel || storefrontPage.status}，检查 ${storefrontPage.metrics?.checklistPassed || 0}/${storefrontPage.metrics?.checklistTotal || 0}`,
+      action: '补齐橱窗主图、精选作品、真实样图背书和发布检查项。',
+      weight: 8,
+    }),
+    buildFinalChecklistItem({
+      id: 'order_simulation',
+      label: '真实接单模拟闭环',
+      group: '沟通',
+      passed: orderSimulation.status === 'ready',
+      evidence: `${orderSimulation.statusLabel || orderSimulation.status}，${orderSimulation.stages?.filter(stage => stage.status === 'done').length || 0}/${orderSimulation.stages?.length || 0} 阶段`,
+      action: '先解决接单模拟里的阻断项，再进入真实客户沟通。',
+      weight: 6,
+    }),
+    buildFinalChecklistItem({
+      id: 'export_safety',
+      label: '导出材料安全',
+      group: '交付',
+      passed: deliveryBrief.status === 'ready' && safePayload,
+      evidence: safePayload ? '交付包结构已生成，未发现敏感凭据文本' : '交付材料中疑似存在敏感凭据文本',
+      action: '确认交付清单、客户作品集、报价说明和橱窗文案均不包含密钥或私密配置。',
+      weight: 4,
+    }),
+  ];
+  const passedChecks = checks.filter(check => check.passed);
+  const failedChecks = checks.filter(check => !check.passed);
+  const manualReviewItems = [
+    (metrics.reviewRequired || 0) > 0 ? `${metrics.reviewRequired} 张图建议人工复核后再发客户` : '',
+    (quoteSheet.proofPoints || []).length < 3 ? '真实样例背书偏少，建议补充案例说明' : '',
+    storefrontPage.status === 'review' ? '橱窗页可分享但建议补齐发布检查' : '',
+  ].filter(Boolean);
+  const totalWeight = checks.reduce((sum, check) => sum + check.weight, 0);
+  const passedWeight = checks.reduce((sum, check) => sum + (check.passed ? check.weight : 0), 0);
+  const safeToDeliver = failedChecks.length === 0;
+  const status = failedChecks.length
+    ? 'blocked'
+    : manualReviewItems.length
+      ? 'review'
+      : 'ready';
+  const statusLabel = {
+    ready: '可直接交付',
+    review: '可交付，需最终人工复核',
+    blocked: '交付前阻断',
+  }[status];
+  const nextActions = failedChecks.length
+    ? failedChecks.slice(0, 4).map(check => check.action)
+    : manualReviewItems.length
+      ? manualReviewItems
+      : ['可以导出客户作品集、交付清单、橱窗文案和接单模拟话术。'];
+
+  return {
+    version: 1,
+    status,
+    statusLabel,
+    safeToDeliver,
+    manualReviewRequired: manualReviewItems.length > 0,
+    score: totalWeight ? Math.round((passedWeight / totalWeight) * 100) : 0,
+    passRate: checks.length ? Math.round((passedChecks.length / checks.length) * 100) : 0,
+    checks,
+    blockingChecks: failedChecks,
+    manualReviewItems,
+    nextActions,
+    metrics: {
+      passedChecks: passedChecks.length,
+      totalChecks: checks.length,
+      blockingChecks: failedChecks.length,
+      manualReviewItems: manualReviewItems.length,
+      selectedPortfolioShots: selectedCount,
+      completedShots: metrics.completed || 0,
+      totalShots: metrics.total || 0,
+      outputAuditRate: metrics.outputAuditRate || 0,
+      commercialReadyRate: metrics.commercialReadyRate || 0,
+      orderSimulationStatus: orderSimulation.status,
+      storefrontStatus: storefrontPage.status,
+    },
+  };
+}
+
 export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const showcase = resolveProductShowcase(projectOrShowcase);
   const outputs = evaluateProductOutputs(showcase);
@@ -767,6 +972,16 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     serviceOffer,
     quoteSheet,
     storefrontPage,
+  });
+  const finalChecklist = buildProductFinalDeliveryChecklist(projectOrShowcase, {
+    outputs,
+    portfolio,
+    rerunPlan,
+    deliveryBrief,
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+    orderSimulation,
   });
   const poster = buildProductServicePoster(showcase);
   const benchmarkSummary = getProductImageBenchmarkSummary();
@@ -857,6 +1072,10 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       storefrontReady: storefrontPage.readyToPublish,
       orderSimulationStatus: orderSimulation.status,
       orderSimulationReady: orderSimulation.status === 'ready',
+      finalChecklistStatus: finalChecklist.status,
+      finalChecklistReady: finalChecklist.safeToDeliver,
+      finalChecklistScore: finalChecklist.score,
+      finalChecklistBlocked: finalChecklist.metrics.blockingChecks,
       rerunCandidates: rerunPlan.items.length,
     },
     portfolio: {
@@ -873,6 +1092,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     quoteSheet,
     storefrontPage,
     orderSimulation,
+    finalChecklist,
     rerunPlan,
     issues: outputs.issues,
     warnings: outputs.warnings,
@@ -899,6 +1119,16 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     quoteSheet,
     storefrontPage,
   });
+  const finalChecklist = buildProductFinalDeliveryChecklist(projectOrShowcase, {
+    outputs,
+    portfolio,
+    rerunPlan,
+    deliveryBrief,
+    serviceOffer,
+    quoteSheet,
+    storefrontPage,
+    orderSimulation,
+  });
   return {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -914,6 +1144,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
     quoteSheet,
     storefrontPage,
     orderSimulation,
+    finalChecklist,
     rerunPlan,
     manifest,
     exportFiles: {
@@ -1022,12 +1253,58 @@ export function renderProductOrderSimulationMarkdown(projectOrShowcase = {}, opt
   ].join('\n');
 }
 
+export function renderProductFinalDeliveryChecklistMarkdown(projectOrShowcase = {}, options = {}) {
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const checklist = pack.finalChecklist || buildProductFinalDeliveryChecklist(projectOrShowcase, options);
+  const checkRows = (checklist.checks || []).map(item =>
+    `| ${item.group} | ${item.label} | ${item.status} | ${item.evidence} | ${item.action} |`
+  ).join('\n') || '| - | 暂无 | - | - | - |';
+  const blockerRows = (checklist.blockingChecks || []).map(item => `- ${item.label}：${item.action}`).join('\n') || '- 无阻断项';
+  const reviewRows = (checklist.manualReviewItems || []).map(item => `- ${item}`).join('\n') || '- 无额外人工复核项';
+  const nextRows = (checklist.nextActions || []).map(item => `- ${item}`).join('\n') || '- 暂无下一步动作';
+  return [
+    '# 商品图交付前最终检查清单',
+    '',
+    `- 最终状态：${checklist.statusLabel || checklist.status}`,
+    `- 检查得分：${checklist.score || 0}`,
+    `- 检查通过率：${checklist.passRate || 0}%`,
+    `- 可交付：${checklist.safeToDeliver ? '是' : '否'}`,
+    `- 需人工复核：${checklist.manualReviewRequired ? '是' : '否'}`,
+    `- 商品：${pack.productName || '未命名商品'}`,
+    `- 推荐套餐：${pack.serviceOffer?.recommendedPackage?.name || '待推荐'}`,
+    '',
+    '## 检查项',
+    '',
+    '| 分组 | 检查项 | 状态 | 证据 | 处理动作 |',
+    '|---|---|---|---|---|',
+    checkRows,
+    '',
+    '## 阻断项',
+    '',
+    blockerRows,
+    '',
+    '## 人工复核',
+    '',
+    reviewRows,
+    '',
+    '## 下一步',
+    '',
+    nextRows,
+    '',
+  ].join('\n');
+}
+
 export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, options = {}) {
   const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
   const brief = pack.deliveryBrief || {};
   const quoteSheet = pack.quoteSheet || {};
+  const finalChecklist = pack.finalChecklist || {};
   const qualitySummary = brief.qualitySummary || {};
   const decisionCounts = qualitySummary.decisionCounts || {};
+  const finalChecklistRows = (finalChecklist.checks || []).map(item =>
+    `- [${item.passed ? 'x' : ' '}] ${item.group} / ${item.label}：${item.evidence}`
+  ).join('\n') || '- [ ] 待生成最终检查清单';
+  const finalNextRows = (finalChecklist.nextActions || []).map(item => `- ${item}`).join('\n') || '- 暂无下一步动作';
   const clientSummaryRows = (brief.clientSummary || []).map(item => `- ${item}`).join('\n')
     || '- 当前交付摘要待生成';
   const nextActionRows = (brief.nextActions || []).map(item => `- ${item}`).join('\n')
@@ -1055,7 +1332,16 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
     `- 品类：${pack.category || '未填写'}`,
     `- 推荐套餐：${pack.serviceOffer.recommendedPackage.name}（${pack.serviceOffer.recommendedPackage.priceLabel}）`,
     `- 交付状态：${brief.statusLabel || (pack.ready ? '可发客户' : '待补齐')}`,
+    `- 最终检查：${finalChecklist.statusLabel || finalChecklist.status || '待检查'}（${finalChecklist.score || 0} 分）`,
     `- 重跑建议：${pack.rerunPlan.summary}`,
+    '',
+    '## 交付前最终检查',
+    '',
+    finalChecklistRows,
+    '',
+    '### 最终下一步',
+    '',
+    finalNextRows,
     '',
     '## 交付摘要',
     '',

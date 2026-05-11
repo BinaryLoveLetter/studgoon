@@ -79,6 +79,10 @@ function readProductContract(page) {
       hasProductOrderSimulation: !!document.querySelector('[data-product-order-simulation]'),
       productOrderSimulationStatus: document.querySelector('[data-product-order-simulation]')?.getAttribute('data-product-order-simulation') || '',
       productOrderSimulationStages: document.querySelectorAll('[data-product-order-simulation-stage]').length,
+      hasProductFinalChecklist: !!document.querySelector('[data-product-final-checklist]'),
+      productFinalChecklistStatus: document.querySelector('[data-product-final-checklist]')?.getAttribute('data-product-final-checklist') || '',
+      productFinalChecklistChecks: document.querySelectorAll('[data-product-final-check]').length,
+      productFinalChecklistFailures: document.querySelectorAll('[data-product-final-check-status="fail"]').length,
       hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
@@ -170,6 +174,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-client-quote-sheet="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-storefront-page]')).toBeVisible();
   await expect(page.locator('[data-product-order-simulation]')).toBeVisible();
+  await expect(page.locator('[data-product-final-checklist]')).toBeVisible();
   await expect(page.locator('[data-product-e2e-acceptance]')).toHaveAttribute('data-product-e2e-acceptance', 'needs_work');
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
@@ -277,6 +282,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductOrderSimulation: true,
     productOrderSimulationStatus: 'blocked',
     productOrderSimulationStages: 7,
+    hasProductFinalChecklist: true,
+    productFinalChecklistStatus: 'blocked',
+    productFinalChecklistChecks: 10,
     hasEndToEndAcceptance: true,
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,
@@ -295,6 +303,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   expect(afterGenerate.commercialDecisionBadges).toEqual(expect.arrayContaining(['not_recommended']));
   expect(afterGenerate.productStorefrontProofs).toBeGreaterThanOrEqual(3);
   expect(afterGenerate.productOrderSimulationStages).toBe(7);
+  expect(afterGenerate.productFinalChecklistChecks).toBe(10);
+  expect(afterGenerate.productFinalChecklistFailures).toBeGreaterThan(0);
   expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
   expect(afterGenerate.showcaseGalleryStatuses).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));

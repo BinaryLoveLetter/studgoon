@@ -45,6 +45,7 @@ import {
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
+  buildProductFinalDeliveryChecklist,
   buildProductOrderSimulation,
   buildProductServicePoster,
   buildProductStorefrontPage,
@@ -374,6 +375,15 @@ function orderSimulationClass(status) {
     running: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
     blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
     draft: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+  }[status] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function finalChecklistClass(status) {
+  return {
+    ready: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
+    review: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+    blocked: 'border-rose-500/35 bg-rose-500/10 text-rose-300',
+    draft: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
   }[status] || 'border-line bg-bg-800 text-gray-400';
 }
 
@@ -800,6 +810,15 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
     storefrontPage: storefront,
     rerunPlan: pack.rerunPlan,
   });
+  const finalChecklist = pack.finalChecklist || buildProductFinalDeliveryChecklist(project, {
+    portfolio: pack.portfolio,
+    deliveryBrief: brief,
+    serviceOffer: pack.serviceOffer,
+    quoteSheet,
+    storefrontPage: storefront,
+    orderSimulation: simulation,
+    rerunPlan: pack.rerunPlan,
+  });
   const quoteHighlights = Array.isArray(quoteSheet.quoteHighlights) ? quoteSheet.quoteHighlights : [];
   const quoteScope = Array.isArray(quoteSheet.deliveryScope) ? quoteSheet.deliveryScope : [];
   const quoteRules = Array.isArray(quoteSheet.revisionRules) ? quoteSheet.revisionRules : [];
@@ -844,6 +863,18 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const simulationNextActions = (simulation.nextActions || []).slice(0, 3).map(item => `
     <span class="rounded-full border border-line/60 bg-bg-900/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item)}</span>
   `).join('');
+  const finalChecks = (finalChecklist.checks || []).map(item => `
+    <div data-product-final-check="${escapeHtml(item.id)}" data-product-final-check-status="${escapeHtml(item.status)}" class="rounded-lg border border-line/50 bg-bg-900/40 px-3 py-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="truncate text-[11px] font-semibold text-gray-200">${escapeHtml(item.label)}</span>
+        <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${item.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/25 bg-rose-500/10 text-rose-300'}">${item.passed ? '通过' : '阻断'}</span>
+      </div>
+      <div class="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">${escapeHtml(item.evidence || item.action || '')}</div>
+    </div>
+  `).join('');
+  const finalNextActions = (finalChecklist.nextActions || []).slice(0, 4).map(item => `
+    <span class="rounded-full border border-line/60 bg-bg-900/55 px-2 py-1 text-[10px] text-gray-400">${escapeHtml(item)}</span>
+  `).join('');
   return `
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -877,6 +908,38 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
           <div class="text-[11px] text-gray-500">交付状态</div>
           <div class="text-lg font-bold ${pack.ready ? 'text-emerald-400' : brief.status === 'blocked' ? 'text-rose-400' : 'text-amber-400'}">${escapeHtml(brief.statusLabel || (pack.ready ? '可发布' : '待补齐'))}</div>
+        </div>
+      </div>
+      <div data-product-final-checklist="${escapeHtml(finalChecklist.status || 'draft')}" data-product-final-checklist-safe="${finalChecklist.safeToDeliver ? 'true' : 'false'}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="text-xs font-semibold text-gray-100">交付前最终检查清单</div>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${finalChecklistClass(finalChecklist.status)}">${escapeHtml(finalChecklist.statusLabel || '待检查')}</span>
+              <button id="btnProductCopyFinalChecklist" class="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent transition hover:bg-accent/20">复制检查</button>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-400">发给客户前统一核对资料、成图、质检、作品集、报价、橱窗、接单模拟和导出安全。</p>
+          </div>
+          <div class="shrink-0 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">得分</div>
+              <div class="text-base font-bold text-accent">${finalChecklist.score || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">通过</div>
+              <div class="text-base font-bold text-emerald-300">${finalChecklist.metrics?.passedChecks || 0}/${finalChecklist.metrics?.totalChecks || 0}</div>
+            </div>
+            <div class="rounded-lg border border-line/50 bg-bg-900/45 px-2 py-2">
+              <div class="text-[10px] text-gray-500">阻断</div>
+              <div class="text-base font-bold ${finalChecklist.metrics?.blockingChecks ? 'text-rose-300' : 'text-emerald-300'}">${finalChecklist.metrics?.blockingChecks || 0}</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${finalChecks || '<div class="text-[11px] text-gray-500">暂无最终检查项。</div>'}
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1.5">
+          ${finalNextActions || '<span class="text-[10px] text-gray-500">当前可进入客户交付。</span>'}
         </div>
       </div>
       <div data-product-delivery-brief="${escapeHtml(brief.status || 'needs_more_outputs')}" class="mt-4 rounded-lg border ${deliveryBriefClass(brief.status)} p-3">
