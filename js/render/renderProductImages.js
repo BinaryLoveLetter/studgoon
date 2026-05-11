@@ -600,28 +600,26 @@ function renderShowcaseExamplePanel(showcase) {
   const selected = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
   const selectedPack = getProductSamplePack(showcase.samplePackId || PRODUCT_SAMPLE_PACKS[0].id);
   return `
-    <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+    <div id="productTemplateStarter" data-product-template-starter="ready" class="rounded-xl border border-accent/25 bg-bg-900/55 p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">接单案例</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">按商品类型填充 Brief、服务说明和展示方案。</p>
+          <div class="text-xs font-semibold text-accent">模板启动区</div>
+          <h2 class="mt-1 text-lg font-bold text-gray-100">先从模板开始</h2>
+          <p class="text-[11px] text-gray-500 mt-1">成套模板图用于一键填 Brief、说明图和展示方案；商品案例用于套用真实接单样板；单张 Prompt 模板在 Brief 区继续细调。</p>
         </div>
-        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">6 类案例</span>
+        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">推荐入口</span>
       </div>
-      <div class="space-y-3">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">
         <label class="block">
-          <span class="text-[11px] text-gray-500">商品模板图</span>
+          <span class="text-[11px] text-gray-500">成套模板图</span>
           <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
             ${PRODUCT_SAMPLE_PACKS.map(pack =>
               `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
             ).join('')}
           </select>
-        </label>
-        <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-          <div class="text-xs font-semibold text-emerald-200">${escapeHtml(selectedPack.name)}</div>
-          <p class="mt-1 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
+          <p class="mt-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
           <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">套用商品模板图</button>
-        </div>
+        </label>
         <label class="block">
           <span class="text-[11px] text-gray-500">商品案例</span>
           <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -629,13 +627,59 @@ function renderShowcaseExamplePanel(showcase) {
               `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
             ).join('')}
           </select>
+          <p class="mt-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)} · ${escapeHtml(selected.sellingPoints)}</p>
+          <button id="btnProductApplyExample" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用商品案例</button>
         </label>
         <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
-          <div class="text-xs font-semibold text-gray-100">${escapeHtml(selected.productName)}</div>
-          <div class="mt-1 text-[11px] text-gray-500">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)}</div>
-          <p class="mt-2 text-[11px] leading-relaxed text-gray-400 line-clamp-3">${escapeHtml(selected.sellingPoints)}</p>
+          <div class="text-[11px] font-semibold text-gray-200">入口关系</div>
+          <div class="mt-2 space-y-2 text-[11px] leading-relaxed text-gray-500">
+            <div><span class="text-gray-300">成套模板图</span>：最快生成一整套接单展示。</div>
+            <div><span class="text-gray-300">模板提示词</span>：给单张图换用途和构图。</div>
+            <div><span class="text-gray-300">真实样例库</span>：只用于判断展示质量，不会自动改项目。</div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <a href="#productTemplateGallery" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">看模板图</a>
+            <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">调单张模板</a>
+            <a href="#productBenchmarkGallery" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">看真实样例</a>
+          </div>
         </div>
-        <button id="btnProductApplyExample" class="w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用商品案例</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderProductTemplateMapPanel(showcase, promptTemplate, visualStylePreset, benchmarkSummary) {
+  const selectedPack = getProductSamplePack(showcase.samplePackId || PRODUCT_SAMPLE_PACKS[0].id);
+  const selectedExample = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
+  return `
+    <div data-product-template-map="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-100">模板地图</h2>
+          <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">这里只显示当前选择，真正操作集中在页面顶部和 Brief 区。</p>
+        </div>
+        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">P0-2</span>
+      </div>
+      <div class="mt-3 space-y-2">
+        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
+          <div class="text-[10px] text-gray-500">成套模板图</div>
+          <div class="mt-1 text-xs font-semibold text-gray-100">${escapeHtml(selectedPack.name)}</div>
+          <div class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml(selectedPack.description)}</div>
+        </div>
+        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
+          <div class="text-[10px] text-gray-500">商品案例</div>
+          <div class="mt-1 text-xs font-semibold text-gray-100">${escapeHtml(selectedExample.name)}</div>
+          <div class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml(selectedExample.category)} · ${escapeHtml(selectedExample.productName)}</div>
+        </div>
+        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
+          <div class="text-[10px] text-gray-500">单张 Prompt 模板</div>
+          <div class="mt-1 text-xs font-semibold text-gray-100">${escapeHtml(promptTemplate.name)}</div>
+          <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(visualStylePreset.name)} · 实测 ${benchmarkSummary.success}/${benchmarkSummary.total}</div>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-1 gap-2">
+        <a href="#productTemplateStarter" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">回到模板启动区</a>
+        <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">调整单张 Prompt</a>
       </div>
     </div>
   `;
@@ -644,7 +688,7 @@ function renderShowcaseExamplePanel(showcase) {
 function renderProductTemplateGallery(showcase) {
   const entries = getProductRealSampleLibrary();
   return `
-    <div data-product-template-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
+    <div id="productTemplateGallery" data-product-template-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
           <h2 class="text-sm font-semibold text-gray-100">商品模板图</h2>
@@ -692,7 +736,7 @@ function renderProductBenchmarkGallery() {
   const directCount = items.filter(item => item.readyForShowcase).length;
   const statusCounts = filters.counts.byStatus || {};
   return `
-    <div data-product-benchmark-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
+    <div id="productBenchmarkGallery" data-product-benchmark-gallery="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <div class="text-xs font-semibold text-accent">真实出图验收</div>
@@ -1496,6 +1540,7 @@ export function renderProductImageView() {
         </div>
       </div>
 
+      ${renderShowcaseExamplePanel(showcase)}
       ${renderProductTemplateGallery(showcase)}
       ${renderProductBenchmarkGallery()}
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
@@ -1503,7 +1548,7 @@ export function renderProductImageView() {
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
-          ${renderShowcaseExamplePanel(showcase)}
+          ${renderProductTemplateMapPanel(showcase, promptTemplate, visualStylePreset, benchmarkSummary)}
         </section>
 
         <section data-product-column="builder" class="order-1 xl:order-2 space-y-4 min-w-0">

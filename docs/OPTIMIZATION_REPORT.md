@@ -1,5 +1,12 @@
 # 🚀 StudGoon V2.0 - 优化实施总结
 
+## ✅ 2026-05-12：商品图模板入口整理 V3
+- 商品图工作台新增首屏 `data-product-template-starter` 模板启动区，把“成套模板图、商品案例、单张 Prompt 模板、真实样例库”的职责集中说明并提供直接入口，解决模板图原本分散在左栏、样例库和 Brief 区导致难找的问题。
+- 左侧模板栏从可操作的重复“接单案例”改为 `data-product-template-map` 只读模板地图，显示当前成套模板图、商品案例、单张 Prompt 模板和真实实测覆盖，避免用户误以为“商品模板图 / 商品案例 / 模板提示词 / 接单展示样例库”是四套互相重复的功能。
+- 商品模板图和真实样例库增加稳定锚点 `#productTemplateGallery`、`#productBenchmarkGallery`，模板启动区可以直接跳转；原有套用模板图、套用商品案例、单张模板添加、真实样例库套用模板能力全部保留。
+- 更新商品图 E2E，覆盖模板启动区、模板地图、首屏顺序和原有商品图队列/质检/交付契约。
+- 当前商品图批量商业交付稳定化 V3 进度：P0-1 TaskQueue IndexedDB 硬化、P0-2 商品图模板入口整理已完成（2/5）；剩余 P0-3 批量出图任务看板增强、P0-4 真实接单视角质检升级、P0-5 Vite chunk/circular import cleanup。验证：`node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`、`npm.cmd audit --registry=https://registry.npmjs.org/` 均已通过。本轮未写入、输出或提交任何真实 API Key。
+
 ## ✅ 2026-05-12：商品图批量队列存储稳定化 V3
 - `TaskQueue` 在既有 IndexedDB 主存储基础上新增可观测诊断摘要：`approxBytes`、`approxKb`、`largeQueue`、`fallbackRisk`、`statusCounts` 和 `storageBackend` 会写入 `studgoon_task_queue_meta`，完整任务快照仍只进入 IndexedDB，避免正常路径把大批量商品图任务塞回 localStorage。
 - `TaskQueue.getStatus()` 新增 `storageApproxBytes`、`storageApproxKb`、`storageLargeQueue`、`storageFallbackRisk` 和 `storageMeta`，前端可以直接判断当前队列是否处于 localStorage 兜底或大队列风险状态。
