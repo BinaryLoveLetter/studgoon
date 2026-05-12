@@ -45,6 +45,7 @@ import {
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
   buildProductClientDeliveryPackage,
+  buildProductClientConversationPack,
   buildProductFinalDeliveryChecklist,
   buildProductOrderSimulation,
   buildProductServicePoster,
@@ -55,8 +56,11 @@ import {
 import {
   buildProductBatchActionSummary,
   buildProductClientPerspectiveReport,
+  buildProductDisplayDecisionBoard,
+  buildProductImagePortfolioLibrary,
   evaluateProductOutputs,
   evaluateProductShotQuality,
+  estimateProductBatchCost,
   getProductOutputFileName,
 } from '../product/ProductQuality.js';
 import {
@@ -1097,6 +1101,7 @@ function renderProductWebPreview(showcase, clientPack, outputReport) {
           <span class="rounded-full border px-2.5 py-1 text-[11px] ${stateMeta.className}">${escapeHtml(stateMeta.label)}</span>
           <a href="#productGeneratedShots" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-[11px] text-gray-300 transition hover:bg-bg-700">查看单张方案</a>
           <a href="#productDeliveryPanel" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-[11px] text-gray-300 transition hover:bg-bg-700">查看交付检查</a>
+          <button class="product-download-storefront-html rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-[11px] text-accent transition hover:bg-accent/20">导出橱窗 HTML</button>
         </div>
       </div>
 
@@ -1196,6 +1201,56 @@ function renderProductWebPreview(showcase, clientPack, outputReport) {
   `;
 }
 
+function renderProductClientConversationPanel(conversationPack = {}) {
+  const missingCount = Array.isArray(conversationPack.missingInputs) ? conversationPack.missingInputs.length : 0;
+  const statusClass = {
+    ready: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    review: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    blocked: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  }[conversationPack.status] || 'border-line bg-bg-800 text-gray-400';
+  const messageCards = [
+    { id: 'intake', label: '需求确认', value: conversationPack.intakeMessage },
+    { id: 'quote', label: '报价说明', value: conversationPack.quoteMessage },
+    { id: 'missing', label: '补资料提醒', value: conversationPack.missingInfoMessage },
+    { id: 'delivery', label: '交付说明', value: conversationPack.deliveryMessage },
+  ];
+  return `
+    <div data-product-client-conversation="ready" data-product-client-conversation-status="${escapeHtml(conversationPack.status || 'draft')}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="text-xs font-semibold text-gray-100">客户沟通话术</div>
+            <span class="rounded-full border px-2 py-0.5 text-[10px] ${statusClass}">${escapeHtml(conversationPack.statusLabel || '待生成')}</span>
+          </div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">把需求确认、报价、补资料和交付说明拆开，复制后可以直接发给客户。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnProductCopyClientConversation" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-[11px] text-gray-200 transition hover:bg-bg-600">复制整套话术</button>
+          <button id="btnProductCopyMissingInfo" class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300 transition hover:bg-amber-500/20">复制补资料</button>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <div class="rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2">
+          <div class="text-[10px] text-gray-500">缺资料</div>
+          <div class="text-base font-bold ${missingCount ? 'text-amber-300' : 'text-emerald-300'}">${missingCount}</div>
+        </div>
+        <div class="rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2">
+          <div class="text-[10px] text-gray-500">推荐套餐</div>
+          <div class="truncate text-sm font-semibold text-gray-100">${escapeHtml(conversationPack.recommendedPackage?.name || '待推荐')}</div>
+        </div>
+      </div>
+      <div class="mt-3 space-y-2">
+        ${messageCards.map(item => `
+          <div data-product-client-conversation-card="${escapeHtml(item.id)}" class="rounded-lg border border-line/50 bg-bg-900/35 px-3 py-2">
+            <div class="text-[11px] font-semibold text-gray-200">${escapeHtml(item.label)}</div>
+            <p class="mt-1 line-clamp-3 whitespace-pre-line text-[10px] leading-relaxed text-gray-500">${escapeHtml(item.value || '待生成话术')}</p>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderClientDeliveryPack(project, showcase, clientPack) {
   const pack = clientPack || buildProductClientDeliveryPackage(project);
   const brief = pack.deliveryBrief || {};
@@ -1228,6 +1283,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const quoteHighlights = Array.isArray(quoteSheet.quoteHighlights) ? quoteSheet.quoteHighlights : [];
   const quoteScope = Array.isArray(quoteSheet.deliveryScope) ? quoteSheet.deliveryScope : [];
   const quoteRules = Array.isArray(quoteSheet.revisionRules) ? quoteSheet.revisionRules : [];
+  const conversationPack = buildProductClientConversationPack(project);
   const packageRows = pack.serviceOffer.packages.map(item => `
     <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
       <div class="flex items-center justify-between gap-3">
@@ -1292,6 +1348,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           <button id="btnProductUseLowCostModel" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">切到 imge-2</button>
           <button id="btnProductDownloadClientPack" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户作品集</button>
           <button id="btnProductCopyClientOffer" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制报价说明</button>
+          <button class="product-download-storefront-html px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出橱窗 HTML</button>
         </div>
       </div>
       <div class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -1455,6 +1512,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           </div>
         </div>
       </div>
+      ${renderProductClientConversationPanel(conversationPack)}
       <div data-product-storefront-page="${escapeHtml(storefront.status || 'draft')}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1573,6 +1631,135 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           </div>
         </div>
       </div>
+    </div>
+  `;
+}
+
+function productDecisionToneClass(tone = 'sky') {
+  return {
+    emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
+    sky: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
+    amber: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+    rose: 'border-rose-500/25 bg-rose-500/10 text-rose-300',
+  }[tone] || 'border-line bg-bg-800 text-gray-400';
+}
+
+function renderProductSimpleDecisionBoard(showcase, outputReport) {
+  const board = buildProductDisplayDecisionBoard(showcase, { outputReport });
+  const bucketRows = Object.values(board.buckets).map(bucket => `
+    <div data-product-decision-bucket="${escapeHtml(bucket.id)}" class="rounded-lg border border-line/60 bg-bg-900/35 p-3">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="text-[11px] font-semibold text-gray-100">${escapeHtml(bucket.label)}</div>
+            <span class="rounded-full border px-2 py-0.5 text-[10px] ${productDecisionToneClass(bucket.tone)}">${bucket.count}</span>
+          </div>
+          <p class="mt-1 text-[10px] leading-relaxed text-gray-500">${escapeHtml(bucket.description)}</p>
+        </div>
+      </div>
+      <div class="mt-3 space-y-2">
+        ${bucket.items.slice(0, 3).map(item => `
+          <div data-product-decision-item="${escapeHtml(item.shotId)}" class="flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2">
+            <div class="min-w-0">
+              <div class="truncate text-[11px] font-semibold text-gray-200">${escapeHtml(item.title)}</div>
+              <div class="mt-0.5 truncate text-[10px] text-gray-500">${escapeHtml(item.nextAction)} · ${item.score}</div>
+            </div>
+            <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${deliveryDecisionClass(item.deliveryDecision?.level)}">${escapeHtml(item.deliveryDecision?.label || '待判断')}</span>
+          </div>
+        `).join('') || '<div class="rounded-lg border border-line/50 bg-bg-800/35 px-3 py-4 text-center text-[11px] text-gray-500">暂无</div>'}
+      </div>
+    </div>
+  `).join('');
+  return `
+    <div data-product-simple-decision-board="ready" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div class="text-xs font-semibold text-gray-100">成图筛选看板</div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">不用理解所有质检术语，只按这四组处理：展示、下载、重跑、隐藏。</p>
+        </div>
+        <div class="shrink-0 rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2 text-[11px] text-gray-400">${escapeHtml(board.nextAction)}</div>
+      </div>
+      <div class="mt-3 grid grid-cols-1 gap-2 2xl:grid-cols-2">
+        ${bucketRows}
+      </div>
+    </div>
+  `;
+}
+
+function renderProductPortfolioLibrary(showcase) {
+  const library = buildProductImagePortfolioLibrary(showcase);
+  const categoryRows = (library.categories.length ? library.categories : library.allCategories.slice(0, 4)).map(category => `
+    <div data-product-portfolio-category="${escapeHtml(category.id)}" class="rounded-lg border border-line/60 bg-bg-900/35 p-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-semibold text-gray-100">${escapeHtml(category.label)}</div>
+          <p class="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">${escapeHtml(category.description)}</p>
+        </div>
+        <span class="rounded-full border border-line/60 bg-bg-800 px-2 py-0.5 text-[10px] text-gray-400">${category.count || 0}</span>
+      </div>
+      <div class="mt-3 grid grid-cols-3 gap-1.5">
+        ${(category.items || []).slice(0, 3).map(item => `
+          <div data-product-portfolio-library-item="${escapeHtml(item.shotId)}" class="overflow-hidden rounded-md border border-line/50 bg-bg-800/45">
+            <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-square w-full object-cover" />
+          </div>
+        `).join('') || '<div class="col-span-3 rounded-md border border-line/50 bg-bg-800/35 px-2 py-5 text-center text-[10px] text-gray-500">暂无成图</div>'}
+      </div>
+    </div>
+  `).join('');
+  return `
+    <div data-product-portfolio-library="ready" data-product-portfolio-library-total="${library.total}" class="mt-4 rounded-lg border border-line/60 bg-bg-800/35 p-3">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div class="text-xs font-semibold text-gray-100">商品图作品库</div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(library.summary)}</p>
+        </div>
+        <button id="btnProductExportPortfolioLibrary" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-[11px] text-gray-200 transition hover:bg-bg-600" ${library.total ? '' : 'disabled'}>导出作品库 JSON</button>
+      </div>
+      <div class="mt-3 grid grid-cols-1 gap-2 2xl:grid-cols-2">
+        ${categoryRows}
+      </div>
+      ${library.suggestedShowcaseItems.length ? `
+        <div class="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] leading-relaxed text-emerald-300">
+          可加入接单案例：${library.suggestedShowcaseItems.slice(0, 4).map(item => escapeHtml(item.title)).join('、')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderProductBatchCostEstimate(showcase, batchSummary) {
+  const estimate = estimateProductBatchCost(showcase, { summary: batchSummary });
+  const tone = estimate.safeToRun ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+  return `
+    <div data-product-batch-cost-estimate="ready" data-product-batch-cost-jobs="${estimate.estimatedJobs}" class="mt-3 rounded-lg border border-line/60 bg-bg-900/35 p-3">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-gray-100">批量成本 / 重试提示</span>
+            <span class="rounded-full border px-2 py-0.5 text-[10px] ${tone}">${escapeHtml(estimate.modelMode.label)}</span>
+          </div>
+          <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(estimate.note)}</p>
+        </div>
+        <div class="shrink-0 text-left sm:text-right text-[10px] leading-relaxed text-gray-500">
+          <div>预计任务 ${estimate.estimatedJobs} 个</div>
+          <div>建议 ${estimate.estimatedBatches} 批，每批 ≤ ${estimate.recommendedBatchSize}</div>
+        </div>
+      </div>
+      <div class="mt-3 grid grid-cols-3 gap-2">
+        <div class="rounded-lg border border-line/50 bg-bg-800/45 px-3 py-2">
+          <div class="text-[10px] text-gray-500">预计尝试</div>
+          <div class="text-base font-bold text-accent">${estimate.estimatedAttempts}</div>
+        </div>
+        <div class="rounded-lg border border-line/50 bg-bg-800/45 px-3 py-2">
+          <div class="text-[10px] text-gray-500">重试候选</div>
+          <div class="text-base font-bold ${estimate.retryCandidates ? 'text-amber-300' : 'text-emerald-300'}">${estimate.retryCandidates}</div>
+        </div>
+        <div class="rounded-lg border border-line/50 bg-bg-800/45 px-3 py-2">
+          <div class="text-[10px] text-gray-500">自动重试</div>
+          <div class="text-base font-bold ${estimate.retryPlan.enabled ? 'text-sky-300' : 'text-gray-300'}">${estimate.retryPlan.enabled ? estimate.retryPlan.maxAutoRetries : 0}</div>
+        </div>
+      </div>
+      <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(estimate.nextAction)} ${escapeHtml(estimate.retryPlan.reason)}</div>
     </div>
   `;
 }
@@ -1729,6 +1916,8 @@ function renderProductOutputManager(showcase, outputReport) {
           </div>
         </div>
       </div>
+      ${renderProductSimpleDecisionBoard(showcase, outputReport)}
+      ${renderProductBatchCostEstimate(showcase, batchSummary)}
       <div class="mt-4 grid grid-cols-2 md:grid-cols-5 gap-3">
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
           <div class="text-[11px] text-gray-500">成品分</div>
@@ -1854,6 +2043,7 @@ function renderProductOutputManager(showcase, outputReport) {
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
         ${escapeHtml(firstIssue)}
       </div>
+      ${renderProductPortfolioLibrary(showcase)}
       ${outputReport.metrics.downloadable ? `
         <div class="mt-3 space-y-1.5">
           ${showcase.shots.filter(shot => shot.status === 'completed' && shot.imageUrl).slice(0, 4).map((shot, index) => `

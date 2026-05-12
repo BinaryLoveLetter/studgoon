@@ -3,7 +3,7 @@
 ## 项目信息
 - **技术栈**: Vite + Preact + HTM + Tailwind CSS (前端) / Express 5 + PostgreSQL (后端)
 - **开始日期**: 2026-04-27
-- **最后更新**: 2026-05-12
+- **最后更新**: 2026-05-13
 
 ## 里程碑
 
@@ -28,13 +28,23 @@
 - **测试**: `tests/agents.test.js`、`tests/shortDramaAgentUi.test.js`、`tests/shortDramaProjectAdapter.test.js`、`tests/taskQueue.test.js`、`tests/e2e/production-autopilot.spec.js` 覆盖 Agent 流水线、持久化 UI、项目导入映射、分镜预检入队和工作台可见性
 - **提交**: P1-2 已提交为 a0689c5；P1-3 已提交为 0aa39c3；P1-4 待本轮提交
 
+### M3: 商品图接单区商用自助化 V2 ✅
+- **日期**: 2026-05-13
+- **摘要**: 围绕“客户一看就懂、用户一键导出、成图一眼筛选”的接单区体验，补齐橱窗 HTML、傻瓜筛选、作品库、客户沟通话术和批量成本/重试提示。
+- **P1-1**: 客户橱窗 HTML 导出 ✅ — `renderProductStorefrontHtml()` 生成无外部依赖的独立接单橱窗 HTML，前端新增导出入口。
+- **P1-2**: 成图后筛选傻瓜化 ✅ — 新增“推荐展示 / 可直接下载交付 / 建议重跑 / 不建议给客户看”四象限看板。
+- **P1-3**: 商品图作品库 ✅ — 按电商主图、海报、摄影、电影感、插画/动漫、线稿、服装等类别收录成图，并支持导出 JSON。
+- **P1-4**: 接单沟通话术 ✅ — 新增需求确认、报价说明、补资料提醒、交付说明、重跑/修改规则，可复制给客户。
+- **P1-5**: 批量成本/重试提示 ✅ — 在批量生成区展示预计任务数、建议批次、重试候选和 imge-2 低价模式说明。
+- **提交**: 待本轮提交
+
 ---
 
 ## 当前状态
 
-- **测试**: 17 个测试文件 / 162 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
-- **构建**: app-comic 499.71 kB, app-agent-ui 10.46 kB, 零警告 ✅（app-comic 仍接近 500 kB，保留为后续拆包技术债）
-- **工作区**: P1-4 Agent 分镜自动预检入队已验证，待本轮提交
+- **测试**: 17 个测试文件 / 163 个测试用例 — 全部通过 ✅；本轮商品图 E2E 1/1 通过 ✅
+- **构建**: `npm.cmd run build` 通过 ✅；仍有既有 `app-comic` 526.09 kB chunk 警告，保留为后续拆包技术债
+- **工作区**: 商品图接单区商用自助化 V2 已验证，待本轮提交
 
 ---
 
@@ -69,7 +79,7 @@
 | # | 问题 | 严重度 | 状态 |
 |---|------|--------|------|
 | 1 | 18 个循环引用（render/handler 链） | 🟡 | 待处理 |
-| 2 | app-comic chunk 仍接近 500kB | 🟡 | 当前 499.70kB，零警告但余量偏小 |
+| 2 | app-comic chunk 超过 500kB | 🟡 | 当前 526.09kB，构建通过但 Vite 提示拆包警告 |
 | 3 | Mini-Agent 入队后仍缺少独立的短剧交付包质量门 | 🟡 | 已自动预检入队，下一阶段可做 Agent 产物质检/重跑策略 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
 | 5 | 商品图 live 压测样张尚未进入正式展示图库 | 🟢 | 已有 3 张本地样图，目录在 `local-artifacts/runninghub-live-pressure/2026-05-12T14-44-21-581Z`，不提交仓库 |
@@ -77,6 +87,14 @@
 ---
 
 ## 变更日志
+
+### 2026-05-13
+- 商品图接单区商用自助化 V2：新增橱窗 HTML 导出、客户沟通话术包、成图四象限筛选看板、商品图作品库、批量成本/重试提示，并在商品图工作台接入导出/复制按钮。
+- `ProductDelivery` 新增 `renderProductStorefrontHtml()`、`buildProductClientConversationPack()`、`renderProductClientConversationMarkdown()`；导出内容会复用交付包敏感信息扫描/脱敏逻辑，不写入或输出真实 API Key。
+- `ProductQuality` 新增 `buildProductDisplayDecisionBoard()`、`buildProductImagePortfolioLibrary()`、`estimateProductBatchCost()`；覆盖推荐展示、可下载、重跑、隐藏分组和作品库分类。
+- 前端新增 “成图筛选看板 / 批量成本提示 / 商品图作品库 / 客户沟通话术” 面板，并新增橱窗 HTML、作品库 JSON、整套话术、补资料提醒导出/复制入口。
+- 验证通过 `node --check js/product/ProductDelivery.js`、`node --check js/product/ProductQuality.js`、`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productQuality.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`、`git diff --check`、`npm.cmd test`。构建仍有既有 `app-comic` 526.09 kB chunk 警告；本轮未写入、输出或提交任何真实 API Key。
+- 当前位置：商品图接单区已进入“商用交付工具闭环”阶段；本轮 5 项计划已全部完成。下一步建议单独处理 `app-comic` 拆包警告，或继续做商品图真实样张入库/橱窗截图导出。
 
 ### 2026-05-12
 - 商品图真实 API 连续出图压测：使用 RunningHub `imge-2` 低价文生图端点完成 3/3 连续商品图生成，成功率 100%，平均耗时约 137 秒；样张包括护肤瓶白底、冷萃咖啡生活方式图、耳机电商图，均返回 PNG 并保存到 `local-artifacts/runninghub-live-pressure/2026-05-12T14-44-21-581Z`。本次 Key 只通过临时进程环境变量提供，未写入、输出或提交任何真实 API Key。

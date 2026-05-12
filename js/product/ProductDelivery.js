@@ -168,6 +168,19 @@ function clampList(items, max) {
   return items.slice(0, max);
 }
 
+function escapeHtmlValue(value = '') {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeHtmlAttr(value = '') {
+  return escapeHtmlValue(value).replace(/`/g, '&#96;');
+}
+
 function resolveProductShowcase(projectOrShowcase = {}) {
   if (projectOrShowcase?.productShowcase && typeof projectOrShowcase.productShowcase === 'object') {
     return projectOrShowcase.productShowcase;
@@ -1402,6 +1415,236 @@ export function renderProductStorefrontMarkdown(projectOrShowcase = {}, options 
     checklistRows || '- [ ] 待生成发布检查',
     '',
     `行动引导：${page.hero?.callToAction || pack.serviceOffer.callToAction}`,
+    '',
+  ].join('\n');
+}
+
+function renderStorefrontHtmlImage(item = {}, className = '') {
+  const title = item.title || item.categoryLabel || '商品图';
+  if (item.imageUrl) {
+    return `<img src="${escapeHtmlAttr(item.imageUrl)}" alt="${escapeHtmlAttr(title)}" class="${className}" />`;
+  }
+  return `<div class="image-placeholder ${className}"><span>${escapeHtmlValue(title)}</span></div>`;
+}
+
+function renderStorefrontHtmlList(items = []) {
+  return items.length
+    ? `<ul>${items.map(item => `<li>${escapeHtmlValue(item)}</li>`).join('')}</ul>`
+    : '<p class="muted">待补充</p>';
+}
+
+export function renderProductStorefrontHtml(projectOrShowcase = {}, options = {}) {
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const page = pack.storefrontPage || {};
+  const metrics = page.metrics || {};
+  const hero = page.hero || {};
+  const gallery = Array.isArray(page.galleryShots) ? page.galleryShots : [];
+  const proofGallery = Array.isArray(page.proofGallery) ? page.proofGallery : [];
+  const packages = Array.isArray(page.packages) ? page.packages : [];
+  const sections = Array.isArray(page.sections) ? page.sections : [];
+  const checklist = Array.isArray(page.publishChecklist) ? page.publishChecklist : [];
+  const title = hero.title || pack.serviceOffer?.headline || '商品图接单橱窗页';
+  const subtitle = hero.subtitle || pack.serviceOffer?.subheadline || '';
+  const heroImage = gallery.find(item => item.imageUrl) || proofGallery.find(item => item.imageUrl) || gallery[0] || proofGallery[0] || {};
+  const html = [
+    '<!doctype html>',
+    '<html lang="zh-CN">',
+    '<head>',
+    '<meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    `<title>${escapeHtmlValue(title)}</title>`,
+    '<style>',
+    ':root{color-scheme:dark;--bg:#0b1018;--panel:#111827;--line:#263244;--text:#f7fafc;--muted:#9aa4b2;--accent:#38bdf8;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;}',
+    '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.5;}',
+    '.page{width:min(1120px,calc(100% - 32px));margin:0 auto;padding:28px 0 44px}.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:22px;align-items:stretch;min-height:520px}.hero-copy,.panel,.card{border:1px solid var(--line);background:rgba(17,24,39,.72);border-radius:12px}.hero-copy{display:flex;flex-direction:column;justify-content:space-between;padding:28px}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.hero h1{font-size:42px;line-height:1.08;margin:12px 0 14px;letter-spacing:0}.hero p{color:var(--muted);font-size:15px;margin:0}.cta{display:inline-flex;margin-top:22px;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.12);color:#bae6fd;border-radius:10px;padding:12px 16px;font-weight:700;text-decoration:none}.hero-media{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#070b12}.hero-img{width:100%;height:100%;min-height:520px;object-fit:cover;display:block}.image-placeholder{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#172033,#0f172a);color:var(--muted);text-align:center;padding:22px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 0}.metric{border:1px solid var(--line);background:rgba(15,23,42,.7);border-radius:10px;padding:12px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:24px;margin-top:4px}.section{margin-top:26px}.section h2{font-size:20px;margin:0 0 12px}.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.shot-img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.card{overflow:hidden}.card-body{padding:12px}.card h3{font-size:14px;margin:0}.card p,.muted{color:var(--muted);font-size:12px;margin:6px 0 0}.badge{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:4px 8px;margin-top:8px;color:#cbd5e1;font-size:11px}.packages{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.package{padding:16px}.package h3{margin:0 0 6px}.package ul,.section ul{padding-left:18px;color:#cbd5e1;font-size:13px}.content-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.panel{padding:16px}.checklist{display:flex;flex-wrap:wrap;gap:8px}.check{border:1px solid var(--line);border-radius:999px;padding:8px 10px;font-size:12px;color:#cbd5e1}.check.ok{border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08);color:#a7f3d0}.check.warn{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08);color:#fde68a}.share{white-space:pre-wrap;color:#cbd5e1;font-size:13px}.footer{margin-top:28px;color:var(--muted);font-size:12px;text-align:center}@media(max-width:820px){.page{width:min(100% - 24px,1120px);padding-top:16px}.hero,.content-grid{grid-template-columns:1fr}.hero h1{font-size:30px}.metrics,.packages,.gallery{grid-template-columns:1fr 1fr}.hero-img{min-height:340px}}@media(max-width:520px){.metrics,.packages,.gallery{grid-template-columns:1fr}}',
+    '</style>',
+    '</head>',
+    '<body>',
+    '<main class="page">',
+    '<section class="hero">',
+    '<div class="hero-copy">',
+    '<div>',
+    `<div class="eyebrow">${escapeHtmlValue(hero.productLine || pack.serviceOffer?.productLine || '商品图接单展示')}</div>`,
+    `<h1>${escapeHtmlValue(title)}</h1>`,
+    `<p>${escapeHtmlValue(subtitle)}</p>`,
+    `<a class="cta" href="#contact">${escapeHtmlValue(hero.callToAction || pack.serviceOffer?.callToAction || '发送商品资料，开始定制')}</a>`,
+    '</div>',
+    '<div class="metrics">',
+    `<div class="metric"><span>精选作品</span><strong>${metrics.selectedShots || 0}</strong></div>`,
+    `<div class="metric"><span>真实背书</span><strong>${metrics.proofShots || 0}</strong></div>`,
+    `<div class="metric"><span>商业可用率</span><strong>${metrics.commercialReadyRate || 0}%</strong></div>`,
+    `<div class="metric"><span>发布检查</span><strong>${metrics.checklistPassed || 0}/${metrics.checklistTotal || 0}</strong></div>`,
+    '</div>',
+    '</div>',
+    `<div class="hero-media">${renderStorefrontHtmlImage(heroImage, 'hero-img')}</div>`,
+    '</section>',
+    '<section class="section">',
+    '<h2>精选作品</h2>',
+    '<div class="gallery">',
+    (gallery.length ? gallery : [{}]).map(item => `
+      <article class="card">
+        ${renderStorefrontHtmlImage(item, 'shot-img')}
+        <div class="card-body">
+          <h3>${escapeHtmlValue(item.title || '待生成商品图')}</h3>
+          <p>${escapeHtmlValue([item.purpose, item.visualStyle].filter(Boolean).join(' · ') || '先生成成图后展示')}</p>
+          <span class="badge">${escapeHtmlValue(item.commercialLabel || item.deliveryLabel || '待复核')}</span>
+        </div>
+      </article>
+    `).join(''),
+    '</div>',
+    '</section>',
+    '<section class="section">',
+    '<h2>服务套餐</h2>',
+    '<div class="packages">',
+    packages.map(item => `
+      <article class="panel package">
+        <h3>${escapeHtmlValue(item.name)}</h3>
+        <p>${escapeHtmlValue(item.priceLabel)} · ${Number(item.deliverableCount || 0)} 张左右</p>
+        ${renderStorefrontHtmlList(item.includes || [])}
+      </article>
+    `).join('') || '<div class="panel muted">待生成套餐说明</div>',
+    '</div>',
+    '</section>',
+    '<section class="section content-grid">',
+    sections.map(section => `
+      <article class="panel">
+        <h2>${escapeHtmlValue(section.title)}</h2>
+        ${renderStorefrontHtmlList(section.items || [])}
+      </article>
+    `).join(''),
+    '</section>',
+    '<section class="section">',
+    '<h2>发布检查</h2>',
+    '<div class="checklist">',
+    checklist.map(item => `<span class="check ${item.passed ? 'ok' : 'warn'}">${item.passed ? 'OK' : 'Fix'} ${escapeHtmlValue(item.label)}</span>`).join('') || '<span class="check warn">待生成发布检查</span>',
+    '</div>',
+    '</section>',
+    '<section id="contact" class="section panel">',
+    '<h2>联系与接单文案</h2>',
+    `<div class="share">${escapeHtmlValue(page.shareCopy || hero.callToAction || '')}</div>`,
+    '</section>',
+    `<div class="footer">生成时间：${escapeHtmlValue(pack.generatedAt || new Date().toISOString())} · ${escapeHtmlValue(page.statusLabel || page.status || '待发布')}</div>`,
+    '</main>',
+    '</body>',
+    '</html>',
+  ].join('\n');
+  return redactProductDeliverySecretText(html);
+}
+
+export function buildProductClientConversationPack(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
+  const quote = pack.quoteSheet || {};
+  const offer = pack.serviceOffer || {};
+  const storefront = pack.storefrontPage || {};
+  const checklist = pack.finalChecklist || {};
+  const productName = pack.productName || showcase.productName || '你的商品';
+  const packageOption = quote.recommendedPackage || offer.recommendedPackage || PRODUCT_SERVICE_PACKAGES[0];
+  const missingInputs = [
+    !toText(showcase.productName) ? '商品名称或商品链接' : '',
+    !toText(showcase.category) ? '商品品类' : '',
+    !toText(showcase.sellingPoints) ? '核心卖点/主打功效' : '',
+    !toText(showcase.packageDetails) ? '包装外观细节' : '',
+    !toText(showcase.brandStyle) ? '希望呈现的风格调性' : '',
+    !toText(showcase.referenceImageUrl) ? '商品实拍图或参考图' : '',
+  ].filter(Boolean);
+  const clientInputs = (quote.clientInputs || []).length
+    ? quote.clientInputs
+    : ['商品实拍图', '商品名称/链接', '核心卖点', '目标平台', '参考风格'];
+  const deliveryScope = (quote.deliveryScope || offer.sellWhat || []).slice(0, 5);
+  const revisionRules = (quote.revisionRules || []).length
+    ? quote.revisionRules
+    : ['失败图、明显跑偏图和文字风险图会先重跑或复核', '客户确认方向后再进入批量交付'];
+  const intakeMessage = [
+    `你好，我可以帮你做 ${productName} 的 AI 商品图。`,
+    `为了先判断适合做哪一类图，请发我：${clientInputs.slice(0, 5).join('、')}。`,
+    '如果你有想参考的店铺、海报或小红书风格，也可以一起发，我会按用途拆成主图、海报、详情页、场景图和细节图。',
+  ].join('\n');
+  const quoteMessage = [
+    quote.headline || offer.headline || '商品图定制报价说明',
+    offer.subheadline || '',
+    '',
+    `我建议先按「${packageOption.name}」做，定位：${packageOption.priceLabel}，预计交付 ${packageOption.deliverableCount} 张左右。`,
+    deliveryScope.length ? `交付范围：${deliveryScope.join('、')}。` : '',
+    revisionRules.length ? `复核规则：${revisionRules.join('；')}。` : '',
+    quote.proofPoints?.length ? `样图背书：${quote.proofPoints.slice(0, 2).join('；')}。` : '',
+  ].filter(Boolean).join('\n');
+  const missingInfoMessage = missingInputs.length
+    ? [
+      '这边还差几项资料，补齐后出图会更稳定：',
+      ...missingInputs.map(item => `- ${item}`),
+      '',
+      '你可以直接按这个顺序发，不需要整理成文档。',
+    ].join('\n')
+    : '资料已经基本齐，可以先按当前方案生成首轮商品图。';
+  const deliveryMessage = [
+    `这组 ${productName} 商品图当前状态：${pack.readyToSend ? '可整理发送' : checklist.statusLabel || pack.deliveryBrief?.statusLabel || '待复核'}。`,
+    `精选作品 ${pack.portfolio?.selectedShots?.length || 0} 张，橱窗状态：${storefront.statusLabel || storefront.status || '待生成'}。`,
+    checklist.readyToSend
+      ? '我会把成图、交付清单、提示词和橱窗文案一起整理给你。'
+      : `交付前还需要处理：${(checklist.nextActions || ['等待成图或复核风险图']).slice(0, 3).join('；')}。`,
+  ].join('\n');
+  const revisionPolicy = [
+    '重跑 / 修改说明：',
+    ...revisionRules.map(item => `- ${item}`),
+    '- 如果客户更换商品、风格或平台，建议作为新一轮需求重新出图，避免前后风格混乱。',
+  ].join('\n');
+  const packResult = {
+    version: 1,
+    status: checklist.readyToSend ? 'ready' : checklist.notBlocked ? 'review' : 'blocked',
+    statusLabel: checklist.readyToSend ? '可直接发送客户' : checklist.notBlocked ? '发送前复核' : '先处理阻断项',
+    productName,
+    recommendedPackage: packageOption,
+    intakeMessage,
+    quoteMessage,
+    missingInfoMessage,
+    deliveryMessage,
+    revisionPolicy,
+    quickReplies: [
+      '可以，先发商品图和卖点',
+      '我想先做一组主图和海报',
+      '我需要小红书/淘宝风格',
+      '我先补参考图和产品链接',
+    ],
+    missingInputs,
+    deliveryScope,
+    revisionRules,
+  };
+  return redactProductDeliveryPayloadSecrets(packResult);
+}
+
+export function renderProductClientConversationMarkdown(projectOrShowcase = {}, options = {}) {
+  const conversation = buildProductClientConversationPack(projectOrShowcase, options);
+  return [
+    '# 商品图客户沟通话术',
+    '',
+    `- 商品：${conversation.productName || '未命名商品'}`,
+    `- 状态：${conversation.statusLabel || conversation.status}`,
+    `- 推荐套餐：${conversation.recommendedPackage?.name || '待推荐'}（${conversation.recommendedPackage?.priceLabel || '待确认'}）`,
+    '',
+    '## 需求确认',
+    '',
+    conversation.intakeMessage,
+    '',
+    '## 报价说明',
+    '',
+    conversation.quoteMessage,
+    '',
+    '## 补资料提醒',
+    '',
+    conversation.missingInfoMessage,
+    '',
+    '## 交付说明',
+    '',
+    conversation.deliveryMessage,
+    '',
+    '## 重跑 / 修改规则',
+    '',
+    conversation.revisionPolicy,
+    '',
+    '## 快捷回复',
+    '',
+    (conversation.quickReplies || []).map(item => `- ${item}`).join('\n'),
     '',
   ].join('\n');
 }

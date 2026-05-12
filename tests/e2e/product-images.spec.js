@@ -106,6 +106,23 @@ function readProductContract(page) {
       productWebPreviewHero: document.querySelector('[data-product-web-preview-hero]')?.getAttribute('data-product-web-preview-hero') || '',
       productWebPreviewItems: document.querySelectorAll('[data-product-web-preview-item]').length,
       productWebPreviewImages: document.querySelectorAll('[data-product-web-preview-image="true"]').length,
+      hasDownloadStorefrontHtml: !!document.querySelector('.product-download-storefront-html'),
+      downloadStorefrontHtmlButtons: document.querySelectorAll('.product-download-storefront-html').length,
+      hasSimpleDecisionBoard: !!document.querySelector('[data-product-simple-decision-board="ready"]'),
+      productDecisionBuckets: document.querySelectorAll('[data-product-decision-bucket]').length,
+      productDecisionItems: document.querySelectorAll('[data-product-decision-item]').length,
+      hasPortfolioLibrary: !!document.querySelector('[data-product-portfolio-library="ready"]'),
+      portfolioLibraryTotal: Number(document.querySelector('[data-product-portfolio-library]')?.getAttribute('data-product-portfolio-library-total') || 0),
+      portfolioLibraryCategories: document.querySelectorAll('[data-product-portfolio-category]').length,
+      portfolioLibraryItems: document.querySelectorAll('[data-product-portfolio-library-item]').length,
+      hasBatchCostEstimate: !!document.querySelector('[data-product-batch-cost-estimate="ready"]'),
+      batchCostJobs: Number(document.querySelector('[data-product-batch-cost-estimate]')?.getAttribute('data-product-batch-cost-jobs') || 0),
+      hasClientConversation: !!document.querySelector('[data-product-client-conversation="ready"]'),
+      clientConversationStatus: document.querySelector('[data-product-client-conversation]')?.getAttribute('data-product-client-conversation-status') || '',
+      clientConversationCards: document.querySelectorAll('[data-product-client-conversation-card]').length,
+      hasCopyClientConversation: !!document.querySelector('#btnProductCopyClientConversation'),
+      hasCopyMissingInfo: !!document.querySelector('#btnProductCopyMissingInfo'),
+      hasExportPortfolioLibrary: !!document.querySelector('#btnProductExportPortfolioLibrary'),
       flowGuideBeforeWebPreview: !!document.querySelector('[data-product-flow-guide="ready"]') && !!document.querySelector('[data-product-web-preview="ready"]')
         ? document.querySelector('[data-product-flow-guide="ready"]').compareDocumentPosition(document.querySelector('[data-product-web-preview="ready"]')) & Node.DOCUMENT_POSITION_FOLLOWING
         : 0,
@@ -183,6 +200,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-order-wizard="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-web-preview="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Web 端成图预览' })).toBeVisible();
+  await expect(page.locator('.product-download-storefront-html').first()).toBeVisible();
   await expect(page.locator('[data-product-web-preview="ready"]')).toHaveAttribute('data-product-web-preview-state', 'empty');
   await expect(page.locator('[data-product-web-preview-item]')).toHaveCount(4);
   await expect(page.locator('[data-product-web-preview-image="false"]')).toHaveCount(4);
@@ -228,6 +246,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '出图前提示词检查' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-batch-task-board="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-simple-decision-board="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-decision-bucket]')).toHaveCount(4);
+  await expect(page.locator('[data-product-batch-cost-estimate="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-portfolio-library="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-client-conversation="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-client-conversation-card]')).toHaveCount(4);
   await expect(page.locator('[data-product-batch-task-board]')).toHaveAttribute('data-product-batch-task-total', '0');
   await expect(page.locator('[data-product-output-audit="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-commercial-quality="ready"]')).toBeVisible();
@@ -244,6 +268,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
+  await expect(page.locator('#btnProductCopyClientConversation')).toBeVisible();
+  await expect(page.locator('#btnProductCopyMissingInfo')).toBeVisible();
+  await expect(page.locator('#btnProductExportPortfolioLibrary')).toBeVisible();
   await expect(page.locator('#btnProductOptimizePrompts')).toBeVisible();
   await expect(page.locator('[data-product-batch-safety]')).toBeVisible();
   await expect(page.locator('#productImageModelSelect')).toHaveValue('gpt_image_2');
@@ -373,6 +400,16 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     productWebPreviewState: 'empty',
     productWebPreviewItems: 6,
     productWebPreviewImages: 0,
+    hasDownloadStorefrontHtml: true,
+    hasSimpleDecisionBoard: true,
+    productDecisionBuckets: 4,
+    hasPortfolioLibrary: true,
+    hasBatchCostEstimate: true,
+    hasClientConversation: true,
+    clientConversationCards: 4,
+    hasCopyClientConversation: true,
+    hasCopyMissingInfo: true,
+    hasExportPortfolioLibrary: true,
     flowGuideBeforeWebPreview: 4,
     webPreviewBeforeWorkspace: 4,
     templateStarterBeforeGallery: 4,
@@ -396,6 +433,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   expect(afterGenerate.productFinalChecklistFailures).toBeGreaterThan(0);
   expect(afterGenerate.hasClientPerspectiveDelivery).toBe(true);
   expect(afterGenerate.clientPerspectiveDeliveryRate).toBeGreaterThanOrEqual(0);
+  expect(afterGenerate.downloadStorefrontHtmlButtons).toBeGreaterThanOrEqual(1);
+  expect(afterGenerate.productDecisionItems).toBeGreaterThan(0);
+  expect(afterGenerate.batchCostJobs).toBeGreaterThanOrEqual(0);
+  expect(afterGenerate.portfolioLibraryCategories).toBeGreaterThan(0);
+  expect(afterGenerate.portfolioLibraryTotal).toBeGreaterThanOrEqual(0);
+  expect(afterGenerate.clientConversationStatus).toBeTruthy();
   expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
   expect(afterGenerate.showcaseGalleryStatuses).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));

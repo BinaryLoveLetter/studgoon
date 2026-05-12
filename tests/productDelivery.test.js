@@ -9,9 +9,12 @@ import {
   buildProductPortfolioSelection,
   buildProductServiceOffer,
   buildProductStorefrontPage,
+  buildProductClientConversationPack,
+  renderProductClientConversationMarkdown,
   renderProductClientDeliveryMarkdown,
   renderProductFinalDeliveryChecklistMarkdown,
   renderProductOrderSimulationMarkdown,
+  renderProductStorefrontHtml,
   renderProductStorefrontMarkdown,
   scanProductDeliveryPayloadForSecrets,
 } from '../js/product/ProductDelivery.js';
@@ -107,6 +110,9 @@ describe('ProductDelivery', () => {
     const storefrontMarkdown = renderProductStorefrontMarkdown(project);
     const simulationMarkdown = renderProductOrderSimulationMarkdown(project);
     const finalChecklistMarkdown = renderProductFinalDeliveryChecklistMarkdown(project);
+    const storefrontHtml = renderProductStorefrontHtml(project);
+    const conversationPack = buildProductClientConversationPack(project);
+    const conversationMarkdown = renderProductClientConversationMarkdown(project);
 
     expect(portfolio.ready).toBe(true);
     expect(portfolio.selectedShots.length).toBeGreaterThanOrEqual(6);
@@ -172,6 +178,22 @@ describe('ProductDelivery', () => {
     expect(simulationMarkdown).toContain('模拟沟通话术');
     expect(finalChecklistMarkdown).toContain('商品图交付前最终检查清单');
     expect(finalChecklistMarkdown).toContain('最终状态');
+    expect(storefrontHtml).toContain('<!doctype html>');
+    expect(storefrontHtml).toContain('<html lang="zh-CN">');
+    expect(storefrontHtml).toContain('接单展示');
+    expect(storefrontHtml).toContain('精选作品');
+    expect(storefrontHtml).toContain('服务套餐');
+    expect(storefrontHtml).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+    expect(conversationPack.intakeMessage).toContain('商品图');
+    expect(conversationPack.quoteMessage).toContain(conversationPack.recommendedPackage.name);
+    expect(conversationPack.missingInfoMessage).toBeTruthy();
+    expect(conversationPack.deliveryMessage).toContain('精选作品');
+    expect(conversationMarkdown).toContain('商品图客户沟通话术');
+    expect(conversationMarkdown).toContain('需求确认');
+    expect(conversationMarkdown).toContain('报价说明');
+    expect(conversationMarkdown).toContain('补资料提醒');
+    expect(conversationMarkdown).toContain('交付说明');
+    expect(conversationMarkdown).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
     expect(markdown).toContain('客户视角评估');
     expect(finalChecklistMarkdown).toContain('客户视角');

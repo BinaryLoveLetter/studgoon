@@ -23,16 +23,20 @@ import {
 } from './product/ProductImageWorkflow.js';
 import {
   applyProductServicePosterTemplate,
+  buildProductClientConversationPack,
   buildProductClientDeliveryPackage,
   buildProductDeliveryManifest,
+  renderProductClientConversationMarkdown,
   renderProductFinalDeliveryChecklistMarkdown,
   renderProductOrderSimulationMarkdown,
+  renderProductStorefrontHtml,
   renderProductStorefrontMarkdown,
   renderProductClientDeliveryMarkdown,
 } from './product/ProductDelivery.js';
 import {
   buildProductBatchActionSummary,
   buildProductBatchSafetyPlan,
+  buildProductImagePortfolioLibrary,
   getProductOutputFileName,
 } from './product/ProductQuality.js';
 import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
@@ -691,6 +695,16 @@ function handleProductDownloadClientPack() {
   showToast('客户作品集已导出');
 }
 
+function handleProductDownloadStorefrontHtml() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const html = renderProductStorefrontHtml(project);
+  const safeName = (showcase.productName || 'product-storefront').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(html, `${safeName}_接单橱窗.html`, 'text/html;charset=utf-8');
+  showToast('接单橱窗 HTML 已导出');
+}
+
 function handleProductFlowNext(e, target) {
   const action = target.dataset.productFlowNext || '';
   const handlers = {
@@ -748,6 +762,22 @@ function handleProductCopyStorefront() {
   saveProductBriefFromForm();
   const markdown = renderProductStorefrontMarkdown(project);
   copyText(markdown).then(() => showToast('接单橱窗文案已复制')).catch(() => showToast('复制失败', false));
+}
+
+function handleProductCopyClientConversation() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const markdown = renderProductClientConversationMarkdown(project);
+  copyText(markdown).then(() => showToast('客户沟通话术已复制')).catch(() => showToast('复制失败', false));
+}
+
+function handleProductCopyMissingInfo() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const conversation = buildProductClientConversationPack(project);
+  copyText(conversation.missingInfoMessage || '').then(() => showToast('补资料提醒已复制')).catch(() => showToast('复制失败', false));
 }
 
 function handleProductCopyOrderSimulation() {
@@ -844,6 +874,16 @@ function handleProductDownloadManifest() {
   const safeName = (showcase.productName || 'product-delivery').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
   downloadTextFile(JSON.stringify(manifest, null, 2), `${safeName}_商品图交付清单.json`);
   showToast('商品图交付清单已导出');
+}
+
+function handleProductExportPortfolioLibrary() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
+  const library = buildProductImagePortfolioLibrary(project);
+  const safeName = (showcase.productName || 'product-portfolio-library').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(JSON.stringify(library, null, 2), `${safeName}_商品图作品库.json`);
+  showToast(`商品图作品库已导出：${library.total} 张`);
 }
 
 function handleProductCopyAllPrompts() {
@@ -1160,8 +1200,11 @@ const CLICK_HANDLERS = {
   '#btnProductOneClickClientPack': handleProductOneClickClientPack,
   '#btnProductUseLowCostModel': handleProductUseLowCostModel,
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,
+  '.product-download-storefront-html': handleProductDownloadStorefrontHtml,
   '#btnProductCopyClientOffer': handleProductCopyClientOffer,
   '#btnProductCopyStorefront': handleProductCopyStorefront,
+  '#btnProductCopyClientConversation': handleProductCopyClientConversation,
+  '#btnProductCopyMissingInfo': handleProductCopyMissingInfo,
   '#btnProductCopyOrderSimulation': handleProductCopyOrderSimulation,
   '#btnProductCopyFinalChecklist': handleProductCopyFinalChecklist,
   '#btnProductQueueRerunPlan': handleProductQueueRerunPlan,
@@ -1170,6 +1213,7 @@ const CLICK_HANDLERS = {
   '#btnProductCopyRerunBrief': handleProductCopyRerunBrief,
   '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
   '#btnProductDownloadManifest': handleProductDownloadManifest,
+  '#btnProductExportPortfolioLibrary': handleProductExportPortfolioLibrary,
   '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,
   '#btnProductRetryFailedShots': handleProductRetryFailedShots,
   '#btnProductSaveServicePoster': handleProductSaveServicePoster,

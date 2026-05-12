@@ -3,9 +3,12 @@ import {
   buildProductBatchActionSummary,
   buildProductBatchSafetyPlan,
   buildProductClientPerspectiveReport,
+  buildProductDisplayDecisionBoard,
+  buildProductImagePortfolioLibrary,
   buildProductRerunPlan,
   evaluateProductOutputs,
   evaluateProductShotQuality,
+  estimateProductBatchCost,
   getProductOutputFileName,
 } from '../js/product/ProductQuality.js';
 import {
@@ -115,6 +118,47 @@ describe('ProductQuality', () => {
     expect(summary.safety.warnings.map(item => item.id)).toContain('benchmark_review');
     expect(summary.safety.targetCount).toBe(summary.groups.missingIds.length);
     expect(summary.safety.checks.some(check => check.id === 'target_count')).toBe(true);
+
+    const estimate = estimateProductBatchCost(project, { summary });
+    expect(estimate.modelMode.id).toBe('low_cost');
+    expect(estimate.estimatedJobs).toBe(summary.groups.missingIds.length);
+    expect(estimate.recommendedBatchSize).toBeGreaterThan(0);
+    expect(estimate.retryPlan.targetShotIds).toEqual(expect.arrayContaining(summary.groups.rerunIds));
+  });
+
+  it('builds a simple display decision board and categorized image portfolio library', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'electronics_marketplace_demo');
+    showcase.imageModel = 'imge-2';
+    showcase.shots.forEach((shot, index) => {
+      shot.status = 'completed';
+      shot.imageUrl = `portfolio-${index}.png`;
+      shot.prompt = `${shot.prompt} full product visible, product remains the hero, no readable text, commercial use, professional studio lighting`;
+      shot.neg = 'low quality, blurry, watermark, fake logo';
+    });
+    showcase.shots[0].visualStylePresetId = 'studio_packshot_high_key';
+    showcase.shots[1].visualStylePresetId = 'cinematic_shadow';
+    showcase.shots[2].visualStylePresetId = 'flat_vector_illustration';
+    showcase.shots[3].visualStylePresetId = 'clean_instruction_line_art';
+    showcase.shots[4].imageUrl = 'https://placehold.co/1024x1024';
+
+    const board = buildProductDisplayDecisionBoard(project);
+    const library = buildProductImagePortfolioLibrary(project);
+
+    expect(board.total).toBe(showcase.shots.length);
+    expect(board.buckets.showcase.count + board.buckets.download.count).toBeGreaterThan(0);
+    expect(board.buckets.rerun.count + board.buckets.hide.count).toBeGreaterThan(0);
+    expect(board.summary).toContain('推荐展示');
+    expect(library.total).toBeGreaterThan(0);
+    expect(library.allCategories.map(item => item.id)).toEqual(expect.arrayContaining(['marketplace', 'poster', 'illustration', 'line_art']));
+    expect(library.items[0]).toMatchObject({
+      shotId: expect.any(String),
+      fileName: expect.stringContaining('.png'),
+      prompt: expect.any(String),
+      model: 'imge-2',
+    });
+    expect(library.items.some(item => item.categoryId === 'illustration' || item.categoryId === 'line_art')).toBe(true);
   });
 
   it('blocks oversized product batches before they enter the task queue', () => {

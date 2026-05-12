@@ -21,6 +21,52 @@ function uniqueItems(items = []) {
   return [...new Set(items.map(item => toText(item)).filter(Boolean))];
 }
 
+function uniqueById(items = []) {
+  const seen = new Set();
+  return items.filter(item => {
+    const id = toText(item.id || item.shotId);
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+function getShotStyleCategory(shot = {}, quality = {}) {
+  const shotType = getProductImageShotType(shot.typeId);
+  const text = [
+    shot.visualStylePresetId,
+    shot.styleId,
+    shot.promptTemplateId,
+    shot.title,
+    shot.channel,
+    shot.samplePackRole,
+    shot.prompt,
+    shotType.title,
+    shotType.channel,
+  ].map(toText).join(' ').toLowerCase();
+
+  if (/line|线稿|manga|instruction|drawing|sketch/.test(text)) return 'line_art';
+  if (/illustration|插画|vector|watercolor|isometric|anime|动漫|flat/.test(text)) return 'illustration';
+  if (/cinematic|电影|shadow|low_key|dramatic|chiaroscuro/.test(text)) return 'cinematic';
+  if (/poster|海报|campaign|social|cover|广告/.test(text)) return 'poster';
+  if (/fashion|服装|穿搭|apparel|outfit/.test(text)) return 'fashion';
+  if (/white|main|hero|packshot|marketplace|电商|主图/.test(text)) return 'marketplace';
+  if (/photo|摄影|studio|lifestyle|macro|food|jewelry|material/.test(text)) return 'photography';
+  if (quality.commercialDecision?.status === 'showcase_ready') return 'photography';
+  return 'other';
+}
+
+const PRODUCT_PORTFOLIO_CATEGORY_META = {
+  marketplace: { label: '电商主图', description: '白底、平台主图、套餐组合和详情页首屏可复用。' },
+  poster: { label: '海报/广告', description: '适合作为接单展示、活动图、朋友圈和商品广告。' },
+  photography: { label: '摄影质感', description: '商业摄影、棚拍、微距、生活方式和材质光影。' },
+  cinematic: { label: '电影感光影', description: '强氛围、暗调、故事感和高级广告视觉。' },
+  illustration: { label: '插画/动漫', description: '插画、动漫、矢量、等距和风格化商品视觉。' },
+  line_art: { label: '线稿/结构稿', description: '说明图、结构图、漫画线稿和包装草图。' },
+  fashion: { label: '服装/穿搭', description: '服饰、配饰、模特场景和穿搭类商品图。' },
+  other: { label: '其他可复用', description: '暂未归类但可作为作品库素材保留。' },
+};
+
 function buildProductCommercialDecision({ score = 0, status = 'draft', hasImage = false, hasMockImage = false, checks = [], benchmark = {}, promptQuality = {}, deliveryDecision = {}, isLineArt = false } = {}) {
   const risks = [];
   const strengths = [];
@@ -783,6 +829,231 @@ export function buildProductBatchSafetyPlan(projectOrShowcase = {}, options = {}
   const showcase = resolveProductShowcase(projectOrShowcase);
   const summary = options.summary || buildProductBatchActionSummary(showcase, options);
   return buildProductBatchSafetyPlanForSummary(showcase, summary, options);
+}
+
+export function buildProductDisplayDecisionBoard(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const outputReport = options.outputReport || evaluateProductOutputs(showcase);
+  const reportById = new Map((outputReport.shotReports || []).map(report => [report.shotId, report]));
+  const buckets = {
+    showcase: {
+      id: 'showcase',
+      label: '推荐展示',
+      tone: 'emerald',
+      description: '适合放到接单橱窗、作品集或第一屏给客户看。',
+      items: [],
+    },
+    download: {
+      id: 'download',
+      label: '可直接下载交付',
+      tone: 'sky',
+      description: '有真实成图且可下载，可用于打包给客户。',
+      items: [],
+    },
+    rerun: {
+      id: 'rerun',
+      label: '建议重跑',
+      tone: 'amber',
+      description: '质量分、文字风险、占位图或模型实测风险不够稳。',
+      items: [],
+    },
+    hide: {
+      id: 'hide',
+      label: '不建议给客户看',
+      tone: 'rose',
+      description: '失败、阻断、缺图或疑似占位图，先隐藏。',
+      items: [],
+    },
+  };
+
+  shots.forEach((shot, index) => {
+    const quality = reportById.get(shot.id) || evaluateProductShotQuality(shot, showcase);
+    const decisionLevel = quality.deliveryDecision?.level || 'blocked';
+    const commercialStatus = quality.commercialDecision?.status || 'not_recommended';
+    const entry = {
+      shotId: shot.id,
+      index: index + 1,
+      title: shot.title || getProductImageShotType(shot.typeId).title,
+      imageUrl: shot.imageUrl || '',
+      status: toText(shot.status) || 'draft',
+      score: quality.score || 0,
+      qualityLabel: quality.label || '',
+      deliveryDecision: quality.deliveryDecision,
+      commercialDecision: quality.commercialDecision,
+      fileName: quality.downloadable ? getProductOutputFileName(showcase, shot, index) : '',
+      nextAction: decisionLevel === 'deliverable'
+        ? '可加入接单展示'
+        : decisionLevel === 'review'
+          ? '人工复核后再决定是否展示'
+          : decisionLevel === 'rerun'
+            ? '建议加入重跑队列'
+            : '先隐藏，不给客户看',
+      reasons: [...(quality.issues || []), ...(quality.warnings || [])].slice(0, 3),
+    };
+
+    if (commercialStatus === 'showcase_ready' && decisionLevel === 'deliverable') {
+      buckets.showcase.items.push(entry);
+    }
+    if (quality.downloadable && !quality.hasMockImage && ['deliverable', 'review'].includes(decisionLevel)) {
+      buckets.download.items.push(entry);
+    }
+    if (decisionLevel === 'rerun' || quality.hasMockImage || quality.score < (options.rerunThreshold || 78)) {
+      buckets.rerun.items.push(entry);
+    }
+    if (!quality.downloadable || decisionLevel === 'blocked' || commercialStatus === 'not_recommended') {
+      buckets.hide.items.push(entry);
+    }
+  });
+
+  for (const bucket of Object.values(buckets)) {
+    bucket.items = uniqueById(bucket.items).sort((a, b) => b.score - a.score);
+    bucket.count = bucket.items.length;
+  }
+  const total = shots.length;
+  const counts = Object.fromEntries(Object.values(buckets).map(bucket => [bucket.id, bucket.count]));
+  const nextAction = total === 0
+    ? '先生成商品图方案'
+    : buckets.showcase.count >= Math.min(6, total)
+      ? '优先导出橱窗和客户作品集'
+      : buckets.rerun.count
+        ? `先重跑 ${buckets.rerun.count} 张风险图`
+        : buckets.download.count
+          ? '下载可交付成图并整理作品库'
+          : '先生成缺图或补齐 Prompt';
+
+  return {
+    version: 1,
+    ready: buckets.showcase.count >= Math.min(4, Math.max(1, total)),
+    total,
+    counts,
+    buckets,
+    nextAction,
+    summary: `推荐展示 ${counts.showcase} 张，可下载 ${counts.download} 张，建议重跑 ${counts.rerun} 张，不建议展示 ${counts.hide} 张。`,
+  };
+}
+
+export function buildProductImagePortfolioLibrary(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const outputReport = options.outputReport || evaluateProductOutputs(showcase);
+  const reportById = new Map((outputReport.shotReports || []).map(report => [report.shotId, report]));
+  const categoryOrder = ['marketplace', 'poster', 'photography', 'cinematic', 'illustration', 'line_art', 'fashion', 'other'];
+  const categories = Object.fromEntries(categoryOrder.map(id => [id, {
+    id,
+    ...PRODUCT_PORTFOLIO_CATEGORY_META[id],
+    items: [],
+    count: 0,
+  }]));
+
+  shots.forEach((shot, index) => {
+    const quality = reportById.get(shot.id) || evaluateProductShotQuality(shot, showcase);
+    if (!quality.downloadable || quality.hasMockImage) return;
+    const shotType = getProductImageShotType(shot.typeId);
+    const categoryId = getShotStyleCategory(shot, quality);
+    const category = categories[categoryId] || categories.other;
+    const item = {
+      shotId: shot.id,
+      index: index + 1,
+      title: shot.title || shotType.title,
+      categoryId: category.id,
+      categoryLabel: category.label,
+      imageUrl: shot.imageUrl || '',
+      prompt: shot.prompt || '',
+      negativePrompt: shot.neg || '',
+      model: shot.model || showcase.imageModelCustom || showcase.imageModel || DEFAULT_PRODUCT_IMAGE_MODEL,
+      styleId: shot.styleId || shotType.styleId,
+      visualStylePresetId: shot.visualStylePresetId || '',
+      promptTemplateId: shot.promptTemplateId || '',
+      channel: shot.channel || shotType.channel,
+      purpose: shot.samplePackRole || shot.channel || shotType.channel,
+      size: shot.size || shotType.size,
+      status: shot.status || 'completed',
+      qualityScore: quality.score || 0,
+      commercialStatus: quality.commercialDecision?.status || '',
+      deliveryLevel: quality.deliveryDecision?.level || '',
+      generatedAt: shot.completedAt || shot.updatedAt || showcase.updatedAt || '',
+      fileName: getProductOutputFileName(showcase, shot, index),
+    };
+    category.items.push(item);
+  });
+
+  for (const category of Object.values(categories)) {
+    category.items.sort((a, b) => b.qualityScore - a.qualityScore);
+    category.count = category.items.length;
+  }
+  const activeCategories = categoryOrder.map(id => categories[id]).filter(category => category.count > 0);
+  const items = activeCategories.flatMap(category => category.items);
+  return {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    productName: showcase.productName || '',
+    total: items.length,
+    ready: items.length > 0,
+    categories: activeCategories,
+    allCategories: categoryOrder.map(id => categories[id]),
+    items,
+    suggestedShowcaseItems: items
+      .filter(item => item.commercialStatus === 'showcase_ready' || item.deliveryLevel === 'deliverable')
+      .slice(0, 12),
+    summary: items.length
+      ? `作品库已收录 ${items.length} 张成图，覆盖 ${activeCategories.length} 类风格。`
+      : '暂无可收录成图，先生成或重跑真实商品图。',
+  };
+}
+
+export function estimateProductBatchCost(projectOrShowcase = {}, options = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const summary = options.summary || buildProductBatchActionSummary(showcase, options);
+  const mode = options.mode || (summary.groups.missingIds.length ? 'missing' : summary.groups.rerunIds.length ? 'rerun' : 'all');
+  const candidateCount = mode === 'missing'
+    ? summary.groups.missingIds.length
+    : mode === 'rerun'
+      ? summary.groups.rerunIds.length
+      : mode === 'failed'
+        ? summary.groups.failedIds.length
+        : Math.max(summary.groups.missingIds.length, summary.groups.rerunIds.length, summary.metrics.total || 0);
+  const retryCandidates = uniqueItems([
+    ...summary.groups.failedIds,
+    ...summary.groups.rerunIds,
+    ...summary.groups.mockIds,
+  ]).length;
+  const modelMode = summary.modelMode || getProductBatchModelMode(summary.model);
+  const recommendedBatchSize = modelMode.id === 'low_cost' ? 10 : 6;
+  const estimatedJobs = Math.max(0, candidateCount);
+  const estimatedAttempts = estimatedJobs + Math.ceil(retryCandidates * 0.35);
+  const batches = estimatedJobs ? Math.ceil(estimatedJobs / recommendedBatchSize) : 0;
+  const retryPlan = {
+    enabled: retryCandidates > 0,
+    maxAutoRetries: modelMode.id === 'low_cost' ? 2 : 1,
+    targetShotIds: uniqueItems([...summary.groups.failedIds, ...summary.groups.rerunIds, ...summary.groups.mockIds]),
+    reason: retryCandidates
+      ? `失败、风险或占位图共 ${retryCandidates} 张，建议自动重试后再人工复核。`
+      : '当前没有需要自动重试的商品图。',
+  };
+
+  return {
+    version: 1,
+    model: summary.model,
+    modelMode,
+    mode,
+    estimatedJobs,
+    estimatedAttempts,
+    retryCandidates,
+    recommendedBatchSize,
+    estimatedBatches: batches,
+    safeToRun: !!summary.canGenerate && (summary.safety?.safeToQueue ?? true),
+    blockedBy: summary.blockedBy || [],
+    retryPlan,
+    note: modelMode.id === 'low_cost'
+      ? '当前为 imge-2 低价批量模式，适合先跑样片和批量初稿；真实费用以供应商后台为准。'
+      : '当前为非低价或自定义模型，建议小批量验证后再扩大；真实费用以供应商后台为准。',
+    nextAction: !summary.canGenerate
+      ? (summary.blockedBy?.length ? `先补齐 ${summary.blockedBy.join('、')}` : '先生成商品图方案')
+      : estimatedJobs
+        ? `建议分 ${batches} 批执行，每批不超过 ${recommendedBatchSize} 张。`
+        : '暂无需要入队的商品图。',
+  };
 }
 
 export function getProductOutputFileName(showcase = {}, shot = {}, index = 0) {
