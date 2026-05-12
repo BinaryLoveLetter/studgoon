@@ -49,6 +49,8 @@
 | 后端代理密钥 | `backend/services/proxySecrets.js` | — | ✅ 已配置 |
 | Stripe | `backend/services/billing.js` | — | ✅ 已配置 |
 
+> 2026-05-12 live 压测说明：本地 `.env` 当前只含 `VITE_API_PROVIDER` / `VITE_API_MODE`，RunningHub Key 通过一次性进程环境变量提供，未写入 `.env`、代码、测试或进度记录。
+
 ---
 
 ## 需手动操作事项
@@ -70,12 +72,14 @@
 | 2 | app-comic chunk 仍接近 500kB | 🟡 | 当前 499.70kB，零警告但余量偏小 |
 | 3 | Mini-Agent 入队后仍缺少独立的短剧交付包质量门 | 🟡 | 已自动预检入队，下一阶段可做 Agent 产物质检/重跑策略 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
+| 5 | 商品图 live 压测样张尚未进入正式展示图库 | 🟢 | 已有 3 张本地样图，目录在 `local-artifacts/runninghub-live-pressure/2026-05-12T14-44-21-581Z`，不提交仓库 |
 
 ---
 
 ## 变更日志
 
 ### 2026-05-12
+- 商品图真实 API 连续出图压测：使用 RunningHub `imge-2` 低价文生图端点完成 3/3 连续商品图生成，成功率 100%，平均耗时约 137 秒；样张包括护肤瓶白底、冷萃咖啡生活方式图、耳机电商图，均返回 PNG 并保存到 `local-artifacts/runninghub-live-pressure/2026-05-12T14-44-21-581Z`。本次 Key 只通过临时进程环境变量提供，未写入、输出或提交任何真实 API Key。
 - P1-4: `automation.js` 新增 `preflightStoryboardGeneration()` 和 `queueStoryboardGeneration()`，按 importId/storyboardId/panelIds 限定分镜范围，统计 ready/已覆盖/缺 prompt/缺角色/阻塞，并复用 `batchGenerateFromStoryboard()` 入队。
 - P1-4: Agent “转入项目”流程现在会自动把本次导入的可生成分镜提交到 TaskQueue，导入摘要记录 `queued/before/after/queueStatus`，面板展示“已入队 N/M 个分镜”和阻塞数量。
 - P1-4: 扩展 `tests/shortDramaProjectAdapter.test.js` 与 `tests/shortDramaAgentUi.test.js`；验证通过 `node --check js/automation.js`、`node --check js/handlers/handlersShortDramaAgent.js`、`node --check js/render/renderShortDramaAgent.js`、`npm.cmd test -- tests/shortDramaProjectAdapter.test.js tests/shortDramaAgentUi.test.js tests/taskQueue.test.js`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build`。本轮未写入、输出或提交任何真实 API Key。
