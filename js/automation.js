@@ -552,7 +552,14 @@ export function batchGenerateFromProject() {
   return tasks.length;
 }
 
-export function batchGenerateFromStoryboard() {
+function shouldQueueStoryboardPanel(sb, panel, options = {}) {
+  if (options.sourceImportId && sb.sourceImportId !== options.sourceImportId && panel.sourceImportId !== options.sourceImportId) return false;
+  if (options.storyboardId && sb.id !== options.storyboardId) return false;
+  if (options.panelIds?.length && !options.panelIds.includes(panel.id)) return false;
+  return true;
+}
+
+export function batchGenerateFromStoryboard(options = {}) {
   const proj = getCurrentProject();
   if (!proj) return 0;
 
@@ -562,6 +569,7 @@ export function batchGenerateFromStoryboard() {
 
   for (const sb of proj.storyboards) {
     for (const panel of sb.panels) {
+      if (!shouldQueueStoryboardPanel(sb, panel, options)) continue;
       if (panel.prompt && !hasStoryboardRenderAsset(panel, proj)) {
         const charIds = panel.characterIds?.length ? panel.characterIds : (proj.characters[0] ? [proj.characters[0].id] : []);
         const targetCharId = charIds[0];
@@ -692,6 +700,74 @@ function hasStoryboardRenderAsset(panel, proj) {
     return isStoryboardRenderAsset(asset)
       && ['pending', 'running', 'completed'].includes(asset.status);
   });
+}
+
+export function preflightStoryboardGeneration(project = null, options = {}) {
+  const proj = project || getCurrentProject();
+  const sourceImportId = options.sourceImportId || '';
+  const boards = proj?.storyboards || [];
+  const panels = boards.flatMap(sb => (sb.panels || []).map(panel => ({ board: sb, panel })));
+  const scopedPanels = sourceImportId
+    ? panels.filter(({ board, panel }) => board.sourceImportId === sourceImportId || panel.sourceImportId === sourceImportId)
+    : panels;
+  const summary = {
+    total: scopedPanels.length,
+    ready: 0,
+    queuedOrDone: 0,
+    missingPrompt: 0,
+    missingCharacter: 0,
+    blocked: 0,
+    readyPanelIds: [],
+    blockedPanelIds: [],
+    sourceImportId,
+  };
+
+  if (!proj) return summary;
+
+  for (const { panel } of scopedPanels) {
+    const panelId = panel.id || '';
+    if (!panel.prompt) {
+      summary.missingPrompt++;
+      summary.blocked++;
+      if (panelId) summary.blockedPanelIds.push(panelId);
+      continue;
+    }
+
+    if (hasStoryboardRenderAsset(panel, proj)) {
+      summary.queuedOrDone++;
+      continue;
+    }
+
+    const charIds = panel.characterIds?.length
+      ? panel.characterIds
+      : (proj.characters[0] ? [proj.characters[0].id] : []);
+    const hasCharacter = charIds.some(cid => proj.characters.some(char => char.id === cid));
+    if (!hasCharacter) {
+      summary.missingCharacter++;
+      summary.blocked++;
+      if (panelId) summary.blockedPanelIds.push(panelId);
+      continue;
+    }
+
+    summary.ready++;
+    if (panelId) summary.readyPanelIds.push(panelId);
+  }
+
+  return summary;
+}
+
+export function queueStoryboardGeneration(options = {}) {
+  const proj = options.project || getCurrentProject();
+  const before = preflightStoryboardGeneration(proj, options);
+  const queued = before.ready > 0 ? batchGenerateFromStoryboard(options) : 0;
+  const after = preflightStoryboardGeneration(proj, options);
+  return {
+    before,
+    after,
+    queued,
+    queueStatus: getTaskQueue().getStatus(),
+    sourceImportId: options.sourceImportId || '',
+  };
 }
 
 function safeDeliveryFileName(name) {

@@ -23,17 +23,18 @@
 - **摘要**: 基于 Toonflow Multi-Agent 架构，创建 DirectorAgent → WriterAgent → StoryboardAgent 三级短剧流水线
 - **P1-2**: Agent 接入工作台 UI ✅ — 输入/类型/集数选择/一键创作/三阶段进度/结果折叠面板已接入 V3 工作台与旧版 workflow，并持久化到当前项目的 `shortDramaAgent`
 - **P1-3**: Agent 结果转入项目 ✅ — 一键把 Mini-Agent 输出转换为项目角色、待生图资产任务、剧本场景和分镜板，重复转入会替换上一版 Agent 托管脚本/分镜，避免堆重复内容
+- **P1-4**: Agent 分镜自动预检入队 ✅ — 转入项目后按本次 import 范围预检分镜 prompt/角色/已有资产，自动提交可生成分镜到 TaskQueue，并在 Agent 面板展示入队摘要
 - **修改文件**: `js/agents/DirectorAgent.js`, `WriterAgent.js`, `StoryboardAgent.js`, `index.js`, `prompts/*.js`, `js/handlers/handlersShortDramaAgent.js`, `js/render/renderShortDramaAgent.js`, `js/v3/renderWorkflowV3.js`
-- **测试**: `tests/agents.test.js`、`tests/shortDramaAgentUi.test.js`、`tests/shortDramaProjectAdapter.test.js`、`tests/e2e/production-autopilot.spec.js` 覆盖 Agent 流水线、持久化 UI、项目导入映射和工作台可见性
-- **提交**: P1-2 已提交为 a0689c5；P1-3 待本轮提交
+- **测试**: `tests/agents.test.js`、`tests/shortDramaAgentUi.test.js`、`tests/shortDramaProjectAdapter.test.js`、`tests/taskQueue.test.js`、`tests/e2e/production-autopilot.spec.js` 覆盖 Agent 流水线、持久化 UI、项目导入映射、分镜预检入队和工作台可见性
+- **提交**: P1-2 已提交为 a0689c5；P1-3 已提交为 0aa39c3；P1-4 待本轮提交
 
 ---
 
 ## 当前状态
 
-- **测试**: 17 个测试文件 / 161 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
-- **构建**: app-comic 499.71 kB, app-agent-ui 10.29 kB, 零警告 ✅（app-comic 仍接近 500 kB，保留为后续拆包技术债）
-- **工作区**: P1-3 Agent 结果转入项目已验证，待本轮提交
+- **测试**: 17 个测试文件 / 162 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
+- **构建**: app-comic 499.71 kB, app-agent-ui 10.46 kB, 零警告 ✅（app-comic 仍接近 500 kB，保留为后续拆包技术债）
+- **工作区**: P1-4 Agent 分镜自动预检入队已验证，待本轮提交
 
 ---
 
@@ -55,6 +56,7 @@
 
 - [x] 将 Mini-Agent 引擎集成到工作台 UI（V3 工作台 + 旧版 workflow 已接入并验证）
 - [x] 将 Mini-Agent 结果转入项目角色、剧本、分镜和待生图资产任务
+- [x] 将 Mini-Agent 转入后的分镜自动预检并提交到批量生图队列
 - [ ] 修复 render/handler 链的 18 个循环引用（已诊断，需要深度重构）
 - [ ] 部署前确认生产环境 `.env` 配置完整
 
@@ -66,7 +68,7 @@
 |---|------|--------|------|
 | 1 | 18 个循环引用（render/handler 链） | 🟡 | 待处理 |
 | 2 | app-comic chunk 仍接近 500kB | 🟡 | 当前 499.70kB，零警告但余量偏小 |
-| 3 | Mini-Agent 转入项目后尚未自动排入批量生图队列 | 🟡 | 已结构化落库，下一阶段可接 `batchGenerateFromStoryboard()` 或队列预检 |
+| 3 | Mini-Agent 入队后仍缺少独立的短剧交付包质量门 | 🟡 | 已自动预检入队，下一阶段可做 Agent 产物质检/重跑策略 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
 
 ---
@@ -74,6 +76,9 @@
 ## 变更日志
 
 ### 2026-05-12
+- P1-4: `automation.js` 新增 `preflightStoryboardGeneration()` 和 `queueStoryboardGeneration()`，按 importId/storyboardId/panelIds 限定分镜范围，统计 ready/已覆盖/缺 prompt/缺角色/阻塞，并复用 `batchGenerateFromStoryboard()` 入队。
+- P1-4: Agent “转入项目”流程现在会自动把本次导入的可生成分镜提交到 TaskQueue，导入摘要记录 `queued/before/after/queueStatus`，面板展示“已入队 N/M 个分镜”和阻塞数量。
+- P1-4: 扩展 `tests/shortDramaProjectAdapter.test.js` 与 `tests/shortDramaAgentUi.test.js`；验证通过 `node --check js/automation.js`、`node --check js/handlers/handlersShortDramaAgent.js`、`node --check js/render/renderShortDramaAgent.js`、`npm.cmd test -- tests/shortDramaProjectAdapter.test.js tests/shortDramaAgentUi.test.js tests/taskQueue.test.js`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build`。本轮未写入、输出或提交任何真实 API Key。
 - P1-3: 新增 `shortDramaProjectAdapter`，把 Mini-Agent 输出标准化写入项目角色、角色待生图资产、剧本 scenes 和分镜 panels；导入摘要写回 `project.shortDramaAgent.projectImport`。
 - P1-3: Agent 面板新增“转入项目/重新转入项目”入口和导入摘要；导入后跳转分镜板，重复导入会替换上一版 Agent 托管脚本/分镜与未完成资产任务，避免重复堆积。
 - P1-3: 新增 `tests/shortDramaProjectAdapter.test.js`，扩展 `tests/shortDramaAgentUi.test.js` 和 E2E 断言；验证通过 `node --check js/agents/shortDramaProjectAdapter.js`、`node --check js/handlers/handlersShortDramaAgent.js`、`node --check js/render/renderShortDramaAgent.js`、`npm.cmd test -- tests/shortDramaProjectAdapter.test.js tests/shortDramaAgentUi.test.js tests/agents.test.js`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build`。本轮未写入、输出或提交任何真实 API Key。

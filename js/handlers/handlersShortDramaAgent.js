@@ -1,6 +1,7 @@
 import { renderAll } from '../render.js';
 import { runShortDramaPipeline } from '../agents/index.js';
 import { importShortDramaAgentToProject } from '../agents/shortDramaProjectAdapter.js';
+import { queueStoryboardGeneration } from '../automation.js';
 import { forcePersist, getCurrentProject, setView } from '../state.js';
 import { handleActionError, showToast } from '../utils.js';
 import { hideLoading, showLoading } from '../render/skeleton.js';
@@ -178,9 +179,17 @@ export function handleImportShortDramaAgentToProject(e, target) {
   try {
     if (target) target.disabled = true;
     const summary = importShortDramaAgentToProject(proj, proj.shortDramaAgent);
+    const queueResult = queueStoryboardGeneration({ sourceImportId: summary.importId });
+    proj.shortDramaAgent.projectImport.queue = {
+      queued: queueResult.queued,
+      before: queueResult.before,
+      after: queueResult.after,
+      queueStatus: queueResult.queueStatus,
+      queuedAt: new Date().toISOString(),
+    };
     forcePersist();
     setView('storyboards');
-    showToast(`已转入项目：${summary.counts.scenesCreated} 个场景，${summary.counts.panelsCreated} 个分镜，${summary.counts.assetsCreated} 个资产任务`);
+    showToast(`已转入项目：${summary.counts.scenesCreated} 个场景，${summary.counts.panelsCreated} 个分镜，已入队 ${queueResult.queued} 个分镜生图任务`);
     renderAll();
   } catch (err) {
     handleActionError(err, 'Agent 结果转入项目失败', { afterFn: renderAll });

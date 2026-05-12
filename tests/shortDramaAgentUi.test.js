@@ -108,6 +108,14 @@ describe('ShortDramaAgent UI', () => {
         }, result),
         projectImport: {
           importedAt: '2026-05-12T00:00:00.000Z',
+          queue: {
+            queuedAt: '2026-05-12T00:00:01.000Z',
+            queued: 1,
+            before: {
+              total: 1,
+              blocked: 0,
+            },
+          },
           counts: {
             scenesCreated: 1,
             panelsCreated: 1,
@@ -122,6 +130,7 @@ describe('ShortDramaAgent UI', () => {
 
     expect(host.querySelector('[data-short-drama-agent-import="ready"]')).toBeTruthy();
     expect(host.querySelector('[data-short-drama-agent-import="ready"]')?.textContent).toContain('已转入项目数据');
+    expect(host.querySelector('[data-short-drama-agent-import="ready"]')?.textContent).toContain('已入队 1/1 个分镜');
     expect(host.querySelector('#btnImportShortDramaAgentToProject')?.textContent).toContain('重新转入项目');
   });
 

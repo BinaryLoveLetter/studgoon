@@ -33,8 +33,13 @@ function formatDate(value) {
 
 function renderProjectImportBox(projectImport, disabled = false) {
   const counts = projectImport?.counts || {};
+  const queue = projectImport?.queue || {};
+  const queueBefore = queue.before || {};
   const importedAt = formatDate(projectImport?.importedAt);
   const hasImported = !!projectImport?.importedAt;
+  const queueText = queue.queuedAt
+    ? ` · 已入队 ${queue.queued || 0}/${queueBefore.total || 0} 个分镜${queueBefore.blocked ? ` · 阻塞 ${queueBefore.blocked}` : ''}`
+    : '';
   return `
     <div data-short-drama-agent-import="${hasImported ? 'ready' : 'idle'}" class="rounded-lg border border-line/40 bg-bg-800/25 px-3 py-3">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -42,7 +47,7 @@ function renderProjectImportBox(projectImport, disabled = false) {
           <div class="text-xs font-semibold text-gray-200">${hasImported ? '已转入项目数据' : '可转入项目数据'}</div>
           <div class="mt-1 text-[10px] text-gray-500">
             ${hasImported
-              ? `场景 ${counts.scenesCreated || 0} · 分镜 ${counts.panelsCreated || 0} · 资产任务 ${counts.assetsCreated || 0}${importedAt ? ` · ${escapeHtml(importedAt)}` : ''}`
+              ? `场景 ${counts.scenesCreated || 0} · 分镜 ${counts.panelsCreated || 0} · 资产任务 ${counts.assetsCreated || 0}${queueText}${importedAt ? ` · ${escapeHtml(importedAt)}` : ''}`
               : '生成角色、剧本、分镜和待生图资产任务，供后续批量出图使用。'}
           </div>
         </div>

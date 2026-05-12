@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importShortDramaAgentToProject } from '../js/agents/shortDramaProjectAdapter.js';
+import { preflightStoryboardGeneration } from '../js/automation.js';
 
 function makeProject() {
   return {
@@ -105,6 +106,31 @@ describe('short drama project adapter', () => {
     expect(project.storyboards[0].panels[0].characterIds).toContain(project.characters[0].id);
     expect(project.storyboards[0].panels[0].assetIds).toContain(project.characters[0].assets[0].id);
     expect(project.shortDramaAgent.projectImport).toBe(summary);
+
+    const preflight = preflightStoryboardGeneration(project, { sourceImportId: summary.importId });
+    expect(preflight).toMatchObject({
+      total: 1,
+      ready: 1,
+      queuedOrDone: 0,
+      missingPrompt: 0,
+      missingCharacter: 0,
+      blocked: 0,
+    });
+  });
+
+  it('reports blocked storyboard panels before queueing', () => {
+    const project = makeProject();
+    const summary = importShortDramaAgentToProject(project, makeAgentState());
+    project.storyboards[0].panels[0].prompt = '';
+    project.storyboards[0].panels[0].characterIds = [];
+    project.characters = [];
+
+    const preflight = preflightStoryboardGeneration(project, { sourceImportId: summary.importId });
+
+    expect(preflight.ready).toBe(0);
+    expect(preflight.blocked).toBe(1);
+    expect(preflight.missingPrompt).toBe(1);
+    expect(preflight.blockedPanelIds).toEqual([project.storyboards[0].panels[0].id]);
   });
 
   it('replaces previous managed script and storyboard on repeated import', () => {
