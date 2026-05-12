@@ -501,14 +501,14 @@ function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQua
   const steps = [
     {
       id: 'brief',
-      label: '样片与 Brief',
+      label: '商品资料',
       done: briefReady,
       active: !briefReady,
       note: briefReady ? showcase.productName : '等待商品信息',
     },
     {
       id: 'model',
-      label: '模型与模板',
+      label: '出图设置',
       done: briefReady && modelReady && templateReady,
       active: briefReady && !(modelReady && templateReady),
       note: modelReady ? (showcase.imageModelCustom || showcase.imageModel) : '未选模型',
@@ -522,7 +522,7 @@ function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQua
     },
     {
       id: 'prompt',
-      label: 'Prompt 质检',
+      label: '提示词检查',
       done: promptReady,
       active: planReady && !promptReady,
       note: planReady ? `${promptQualityReport.readyCount}/${promptQualityReport.total} 通过` : '等待方案',
@@ -536,7 +536,7 @@ function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQua
     },
     {
       id: 'delivery',
-      label: '交付包',
+      label: '客户交付',
       done: deliveryReady,
       active: allGenerated && !deliveryReady,
       note: selectedCount ? `${selectedCount} 张精选` : '等待成图',
@@ -566,14 +566,14 @@ function buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQua
       action: 'build-plan',
       label: '生成六图方案',
       title: '生成展示方案',
-      detail: '当前 Brief 已可用，下一步生成主图、海报、场景、细节等展示图方案。',
+      detail: '客户商品资料已可用，下一步生成主图、海报、场景、细节等展示图方案。',
       disabled: false,
     };
   } else if (!promptReady) {
     next = {
       action: 'optimize-prompts',
-      label: '优化 Prompt',
-      title: '先过 Prompt 质检',
+      label: '优化提示词',
+      title: '先检查出图提示词',
       detail: '补齐主体完整、文字安全、光影材质和平台适配信息后再批量出图。',
       disabled: false,
     };
@@ -613,9 +613,9 @@ function renderProductAcceptancePanel(acceptance) {
     <div data-product-e2e-acceptance="${escapeHtml(acceptance.status || 'needs_work')}" data-product-e2e-score="${acceptance.score || 0}" class="rounded-xl border ${acceptanceStatusClass(acceptance.status)} p-4">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div class="text-xs font-semibold">端到端验收</div>
+          <div class="text-xs font-semibold">整单完成度</div>
           <h2 class="mt-1 text-lg font-bold">${escapeHtml(acceptance.statusLabel || '待补齐验收项')}</h2>
-          <p class="mt-1 text-xs leading-relaxed text-gray-300">${acceptance.metrics?.readyStages || 0}/${acceptance.metrics?.totalStages || stages.length} 项通过 · Prompt ${acceptance.metrics?.promptQualityScore || 0} · 输出质检 ${acceptance.metrics?.outputAuditRate || 0}%</p>
+          <p class="mt-1 text-xs leading-relaxed text-gray-300">${acceptance.metrics?.readyStages || 0}/${acceptance.metrics?.totalStages || stages.length} 项通过 · 提示词 ${acceptance.metrics?.promptQualityScore || 0} · 成图检查 ${acceptance.metrics?.outputAuditRate || 0}%</p>
         </div>
         <div class="shrink-0 text-left lg:text-right">
           <div class="text-[10px] text-gray-400">验收分</div>
@@ -646,12 +646,13 @@ function renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQu
   const guide = guideOverride || buildProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport);
   return `
     <div data-product-flow-guide="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
-      <div>
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div class="text-xs font-semibold text-accent">接单流程</div>
           <h2 class="mt-1 text-lg font-bold text-gray-100">${escapeHtml(guide.next.title)}</h2>
           <p class="mt-1 text-xs leading-relaxed text-gray-500">${escapeHtml(guide.next.detail)}</p>
         </div>
+        <a href="#productNameInput" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">直接去填商品资料</a>
       </div>
       <div class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-6">
         ${guide.steps.map((step, index) => `
@@ -676,15 +677,15 @@ function renderShowcaseExamplePanel(showcase) {
     <div id="productTemplateStarter" data-product-template-starter="ready" data-product-order-wizard="ready" class="rounded-xl border border-accent/25 bg-bg-900/55 p-4">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div class="text-xs font-semibold text-accent">商品接单向导</div>
-          <h2 class="mt-1 text-xl font-bold text-gray-100">先选你要做什么图</h2>
-          <p class="mt-1 max-w-3xl text-xs leading-relaxed text-gray-500">第一次使用按这个顺序走：先套一组模板或案例，再填商品信息，最后生成套图和客户交付包。参考图库已经放到页面底部，需要找灵感时再看。</p>
+          <div class="text-xs font-semibold text-accent">不会用就从这里开始</div>
+          <h2 class="mt-1 text-xl font-bold text-gray-100">先点一个模板，系统会帮你填好大部分内容</h2>
+          <p class="mt-1 max-w-3xl text-xs leading-relaxed text-gray-500">你只需要先选一种接单场景，下面的商品资料、说明图和套图方案会自动带出来。后面想精修时，再去改商品名、卖点、风格和模型。</p>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center text-[10px] text-gray-400">
           ${[
-            ['1', '选用途/模板'],
-            ['2', '填商品信息'],
-            ['3', '生成交付'],
+            ['1', '套模板'],
+            ['2', '改商品资料'],
+            ['3', '生成给客户看'],
           ].map(([number, label]) => `
             <div class="min-w-[82px] rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
               <div class="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-xs font-bold text-accent">${number}</div>
@@ -696,12 +697,12 @@ function renderShowcaseExamplePanel(showcase) {
       <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div class="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-gray-100">快速做一套商品图</h3>
-            <span class="rounded-full border border-emerald-500/25 px-2 py-0.5 text-[10px] text-emerald-300">推荐</span>
+            <h3 class="text-sm font-semibold text-gray-100">我想直接出一整套图</h3>
+            <span class="rounded-full border border-emerald-500/25 px-2 py-0.5 text-[10px] text-emerald-300">最简单</span>
           </div>
-          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合马上接单展示：一键填商品 Brief、服务说明图和 6 张套图方案。</p>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合接单展示、闲鱼/淘宝服务页、给客户看样板。点一下会自动生成一套商品图方案。</p>
           <label class="mt-3 block">
-            <span class="text-[11px] text-gray-500">选择套图模板</span>
+            <span class="text-[11px] text-gray-500">选择你要接的商品类型</span>
             <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${PRODUCT_SAMPLE_PACKS.map(pack =>
                 `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
@@ -709,17 +710,17 @@ function renderShowcaseExamplePanel(showcase) {
             </select>
           </label>
           <p class="mt-2 min-h-[34px] text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
-          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-medium text-emerald-300 transition">套用成套模板</button>
+          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-medium text-emerald-300 transition">就用这个模板开始</button>
         </div>
 
         <div class="rounded-lg border border-accent/25 bg-accent/5 p-3">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-gray-100">套用一个接单案例</h3>
+            <h3 class="text-sm font-semibold text-gray-100">我想照着案例改</h3>
             <span class="rounded-full border border-accent/25 px-2 py-0.5 text-[10px] text-accent">案例</span>
           </div>
-          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合不知道怎么填：直接复制一份真实接单样板，再改成自己的商品。</p>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合不知道怎么写服务说明、怎么排展示图时使用。先套案例，再把商品换成自己的。</p>
           <label class="mt-3 block">
-            <span class="text-[11px] text-gray-500">选择商品案例</span>
+            <span class="text-[11px] text-gray-500">选择一个现成案例</span>
             <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
               ${PRODUCT_SHOWCASE_EXAMPLES.map(example =>
                 `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
@@ -727,25 +728,25 @@ function renderShowcaseExamplePanel(showcase) {
             </select>
           </label>
           <p class="mt-2 min-h-[34px] text-[11px] leading-relaxed text-gray-400">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)} · ${escapeHtml(selected.sellingPoints)}</p>
-          <button id="btnProductApplyExample" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs font-medium text-accent transition">套用商品案例</button>
+          <button id="btnProductApplyExample" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs font-medium text-accent transition">套用这个案例</button>
         </div>
 
         <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
-          <h3 class="text-sm font-semibold text-gray-100">自己填产品信息</h3>
-          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合已有客户资料：直接进入 Brief 区，填商品名、卖点、平台和风格。</p>
+          <h3 class="text-sm font-semibold text-gray-100">我已经有客户资料</h3>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合客户已经给了商品名、卖点、参考图。直接往下填资料，再生成套图。</p>
           <div class="mt-3 space-y-2 text-[11px] leading-relaxed text-gray-400">
             <div><span class="text-gray-200">先填：</span>商品名称、品类、卖点、外观细节</div>
-            <div><span class="text-gray-200">再选：</span>平台、视觉风格、模板提示词</div>
-            <div><span class="text-gray-200">最后：</span>生成套图并看右侧质检</div>
+            <div><span class="text-gray-200">再选：</span>平台、画面风格、出图模型</div>
+            <div><span class="text-gray-200">最后：</span>生成套图，右侧会告诉你能不能交付</div>
           </div>
           <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-            <a href="#productNameInput" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">去填商品 Brief</a>
-            <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">选择单张模板</a>
+            <a href="#productNameInput" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">去填客户商品资料</a>
+            <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">高级：选单张图用途</a>
           </div>
         </div>
       </div>
       <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
-        <span>参考资料可选：</span>
+        <span>先不用看也可以：</span>
         <a href="#productTemplateGallery" class="rounded-full border border-line bg-bg-800 px-3 py-1 text-gray-300 hover:bg-bg-700">模板图库</a>
         <a href="#productBenchmarkGallery" class="rounded-full border border-line bg-bg-800 px-3 py-1 text-gray-300 hover:bg-bg-700">真实样例库</a>
       </div>
@@ -760,10 +761,10 @@ function renderProductTemplateMapPanel(showcase, promptTemplate, visualStylePres
     <div data-product-template-map="ready" class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">模板地图</h2>
-          <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">这里只显示当前选择，真正操作集中在页面顶部和 Brief 区。</p>
+          <h2 class="text-sm font-semibold text-gray-100">当前选择</h2>
+          <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">这里不用操作，只显示你现在套用的是哪组商品图方案。</p>
         </div>
-        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">P0-2</span>
+        <span class="shrink-0 rounded-full border border-line/60 bg-bg-800/60 px-2 py-0.5 text-[10px] text-gray-400">状态</span>
       </div>
       <div class="mt-3 space-y-2">
         <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
@@ -777,14 +778,14 @@ function renderProductTemplateMapPanel(showcase, promptTemplate, visualStylePres
           <div class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml(selectedExample.category)} · ${escapeHtml(selectedExample.productName)}</div>
         </div>
         <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
-          <div class="text-[10px] text-gray-500">单张 Prompt 模板</div>
+          <div class="text-[10px] text-gray-500">单张图用途</div>
           <div class="mt-1 text-xs font-semibold text-gray-100">${escapeHtml(promptTemplate.name)}</div>
-          <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(visualStylePreset.name)} · 实测 ${benchmarkSummary.success}/${benchmarkSummary.total}</div>
+          <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(visualStylePreset.name)} · 已测样例 ${benchmarkSummary.success}/${benchmarkSummary.total}</div>
         </div>
       </div>
       <div class="mt-3 grid grid-cols-1 gap-2">
-        <a href="#productTemplateStarter" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">回到模板启动区</a>
-        <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">调整单张 Prompt</a>
+        <a href="#productTemplateStarter" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">回到开始选择</a>
+        <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">调整单张图用途</a>
       </div>
     </div>
   `;
@@ -797,7 +798,7 @@ function renderProductTemplateGallery(showcase) {
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
           <h2 class="text-sm font-semibold text-gray-100">商品模板图</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">选择商品类型后直接套用成套 Brief、服务说明和展示图方案。</p>
+          <p class="text-[11px] text-gray-500 mt-0.5">选择商品类型后直接套用成套商品资料、服务说明和展示图方案。</p>
         </div>
         <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">${entries.length} 套模板图</span>
       </div>
@@ -949,7 +950,7 @@ function renderProductReferenceLibrary(showcase) {
           <div>
             <div class="text-xs font-semibold text-accent">可选参考区</div>
             <h2 class="mt-1 text-lg font-bold text-gray-100">需要找灵感时再看这里</h2>
-            <p class="mt-1 text-xs leading-relaxed text-gray-500">这些不是第一步操作入口，只用于查模板、看真实样例和判断商业展示质量。</p>
+            <p class="mt-1 text-xs leading-relaxed text-gray-500">这里不是必填步骤，只是给你看模板、看真实样例、判断哪些图适合拿去接单展示。</p>
           </div>
           <a href="#productTemplateStarter" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">回到接单向导</a>
         </div>
@@ -1343,7 +1344,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
 
 function renderProductOutputManager(showcase, outputReport) {
   const batchSummary = buildProductBatchActionSummary(showcase);
-  const firstIssue = [...outputReport.issues, ...outputReport.warnings][0] || '成品状态正常，可按需下载或复制 Prompt。';
+  const firstIssue = [...outputReport.issues, ...outputReport.warnings][0] || '成品状态正常，可以下载或复制出图提示词。';
   const audit = outputReport.audit || { decisionCounts: {}, topRisks: [], priorityItems: [], outputAuditRate: 0 };
   const decisionCounts = {
     deliverable: audit.decisionCounts?.deliverable || 0,
@@ -1408,13 +1409,13 @@ function renderProductOutputManager(showcase, outputReport) {
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">成品管理</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">集中检查已成图、失败任务、占位图和可交付 Prompt。</p>
+          <h2 class="text-sm font-semibold text-gray-100">成图和下载</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">这里看哪些图已经生成、哪些失败、哪些可以直接发给客户。</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btnProductDownloadAllOutputs" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition" ${outputReport.metrics.downloadable ? '' : 'disabled'}>下载全部成图</button>
-          <button id="btnProductDownloadManifest" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载交付清单</button>
-          <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部 Prompt</button>
+          <button id="btnProductDownloadManifest" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">下载客户清单</button>
+          <button id="btnProductCopyAllPrompts" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制全部提示词</button>
           <button id="btnProductGenerateAll" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">批量生成</button>
           <button id="btnProductRetryFailedShots" class="px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 transition" ${outputReport.metrics.failed ? '' : 'disabled'}>重试失败</button>
         </div>
@@ -1423,7 +1424,7 @@ function renderProductOutputManager(showcase, outputReport) {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-semibold text-gray-100">批量出图指挥</span>
+              <span class="text-xs font-semibold text-gray-100">批量生成控制</span>
               <span class="rounded-full border px-2 py-0.5 text-[10px] ${modelToneClass}">${escapeHtml(batchSummary.modelMode.label)}</span>
             </div>
             <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(batchSummary.nextAction)} · ${escapeHtml(batchSummary.modelMode.note)}</p>
@@ -1452,7 +1453,7 @@ function renderProductOutputManager(showcase, outputReport) {
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-semibold text-gray-100">批量任务看板</span>
+                <span class="text-xs font-semibold text-gray-100">生成任务</span>
                 <span class="rounded-full border px-2 py-0.5 text-[10px] ${storageToneClass}">${escapeHtml(taskBoard.storageLabel)} · ${taskBoard.queueStatus.storageApproxKb || 0} KB</span>
               </div>
               <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(taskBoard.nextAction)} · 覆盖 ${taskBoard.linkedShots}/${(showcase.shots || []).length} 张方案</p>
@@ -1478,7 +1479,7 @@ function renderProductOutputManager(showcase, outputReport) {
           <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-semibold text-gray-100">批量安全阀</span>
+                <span class="text-xs font-semibold text-gray-100">生成前检查</span>
                 <span class="rounded-full border px-2 py-0.5 text-[10px] ${safetyToneClass}">${safety.status === 'blocked' ? '阻止入队' : safety.status === 'review' ? '允许但需复核' : '可入队'}</span>
               </div>
               <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(safety.recommendedAction || '可以安全入队。')}</p>
@@ -1527,8 +1528,8 @@ function renderProductOutputManager(showcase, outputReport) {
       <div data-product-output-audit="ready" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-semibold text-gray-200">输出质检决策</div>
-            <div class="mt-0.5 text-[10px] text-gray-500">按成图状态、占位图、基准模型、线稿风险和 Prompt 质检综合判定。</div>
+            <div class="text-[11px] font-semibold text-gray-200">能不能交付</div>
+            <div class="mt-0.5 text-[10px] text-gray-500">按成图状态、占位图、线稿风险和提示词完整度综合判断。</div>
           </div>
           <span class="${audit.outputAuditRate >= 80 ? 'text-emerald-300' : audit.outputAuditRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${audit.outputAuditRate || 0}%</span>
         </div>
@@ -1559,26 +1560,26 @@ function renderProductOutputManager(showcase, outputReport) {
       <div data-product-commercial-quality="ready" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-semibold text-gray-200">Commercial Quality V2</div>
-            <div class="mt-0.5 text-[10px] text-gray-500">Showcase readiness is calculated from real output, prompt quality, benchmark status and delivery risks.</div>
+            <div class="text-[11px] font-semibold text-gray-200">接单展示质量</div>
+            <div class="mt-0.5 text-[10px] text-gray-500">根据真实成图、提示词完整度、样例测试和交付风险计算。</div>
           </div>
           <span class="${commercialReadyRate >= 80 ? 'text-emerald-300' : commercialReadyRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${commercialReadyRate}%</span>
         </div>
         <div class="mt-3 grid grid-cols-4 gap-2">
           <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
-            <div class="text-[10px] text-gray-500">Score</div>
+            <div class="text-[10px] text-gray-500">分数</div>
             <div class="text-lg font-bold ${averageCommercialScore >= 80 ? 'text-emerald-300' : averageCommercialScore >= 60 ? 'text-amber-300' : 'text-rose-300'}">${averageCommercialScore}</div>
           </div>
           <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
-            <div class="text-[10px] text-emerald-300/80">Showcase</div>
+            <div class="text-[10px] text-emerald-300/80">可展示</div>
             <div class="text-lg font-bold text-emerald-300">${commercialCounts.showcase_ready}</div>
           </div>
           <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
-            <div class="text-[10px] text-amber-300/80">Review</div>
+            <div class="text-[10px] text-amber-300/80">需复核</div>
             <div class="text-lg font-bold text-amber-300">${commercialCounts.review_required}</div>
           </div>
           <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
-            <div class="text-[10px] text-rose-300/80">No delivery</div>
+            <div class="text-[10px] text-rose-300/80">不建议交付</div>
             <div class="text-lg font-bold text-rose-300">${commercialCounts.not_recommended}</div>
           </div>
         </div>
@@ -1586,26 +1587,26 @@ function renderProductOutputManager(showcase, outputReport) {
       <div data-product-client-perspective="${clientPerspective.overallTier || 'needs_work'}" data-product-client-perspective-rate="${clientPerspective.clientReadyRate || 0}" class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 p-3">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-semibold text-gray-200">Client Perspective</div>
+            <div class="text-[11px] font-semibold text-gray-200">客户看到后的效果</div>
             <div class="mt-0.5 text-[10px] text-gray-500">从客户视角评估成图的视觉吸引力、产品还原度和平台适配性</div>
           </div>
           <span class="${clientPerspective.clientReadyRate >= 80 ? 'text-emerald-300' : clientPerspective.clientReadyRate >= 50 ? 'text-amber-300' : 'text-rose-300'} text-sm font-bold">${clientPerspective.clientReadyRate || 0}%</span>
         </div>
         <div class="mt-3 grid grid-cols-4 gap-2">
           <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
-            <div class="text-[10px] text-gray-500">Avg Score</div>
+            <div class="text-[10px] text-gray-500">平均分</div>
             <div class="text-lg font-bold ${clientPerspective.averageClientScore >= 80 ? 'text-emerald-300' : clientPerspective.averageClientScore >= 60 ? 'text-amber-300' : 'text-rose-300'}">${clientPerspective.averageClientScore || 0}</div>
           </div>
           <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
-            <div class="text-[10px] text-emerald-300/80">Excellent</div>
+            <div class="text-[10px] text-emerald-300/80">优秀</div>
             <div class="text-lg font-bold text-emerald-300">${clientTierCounts.excellent}</div>
           </div>
           <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
-            <div class="text-[10px] text-amber-300/80">Good</div>
+            <div class="text-[10px] text-amber-300/80">可用</div>
             <div class="text-lg font-bold text-amber-300">${clientTierCounts.good}</div>
           </div>
           <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
-            <div class="text-[10px] text-rose-300/80">Needs Work</div>
+            <div class="text-[10px] text-rose-300/80">需修改</div>
             <div class="text-lg font-bold text-rose-300">${clientTierCounts.needsWork}</div>
           </div>
         </div>
@@ -1645,30 +1646,30 @@ function renderProductPromptQualityGate(report) {
     <div class="rounded-xl border border-line bg-bg-900/40 p-4">
       <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
-          <h2 class="text-sm font-semibold text-gray-100">Prompt Quality Gate</h2>
-          <p class="text-[11px] text-gray-500 mt-0.5">Batch generation now preflights product identity, visibility, material, lighting, platform fit and text safety.</p>
+          <h2 class="text-sm font-semibold text-gray-100">出图前提示词检查</h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">生成前会检查商品是否清楚、材质光影是否完整、平台要求和文字安全是否够用。</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button id="btnProductOptimizePrompts" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">Optimize prompts</button>
-          <button id="btnProductCopyPromptQualityReport" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">Copy audit</button>
+          <button id="btnProductOptimizePrompts" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">自动补全提示词</button>
+          <button id="btnProductCopyPromptQualityReport" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制检查结果</button>
         </div>
       </div>
       <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
-          <div class="text-[11px] text-gray-500">Prompt score</div>
+          <div class="text-[11px] text-gray-500">提示词分数</div>
           <div class="${`text-xl font-bold ${scoreClass}`}">${report.score || 0}</div>
         </div>
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
-          <div class="text-[11px] text-gray-500">Ready shots</div>
+          <div class="text-[11px] text-gray-500">可生成</div>
           <div class="text-xl font-bold text-emerald-400">${report.readyCount}/${report.total}</div>
         </div>
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
-          <div class="text-[11px] text-gray-500">Need patch</div>
+          <div class="text-[11px] text-gray-500">需补全</div>
           <div class="text-xl font-bold ${report.weakCount ? 'text-amber-400' : 'text-emerald-400'}">${report.weakCount}</div>
         </div>
         <div class="rounded-lg border border-line/70 bg-bg-800/45 p-3">
           <div class="text-[11px] text-gray-500">Status</div>
-          <div class="text-sm font-bold ${report.ready ? 'text-emerald-400' : 'text-amber-400'}">${report.ready ? 'Ready' : 'Preflight'}</div>
+          <div class="text-sm font-bold ${report.ready ? 'text-emerald-400' : 'text-amber-400'}">${report.ready ? '可生成' : '检查中'}</div>
         </div>
       </div>
       <div class="mt-3 rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
@@ -1687,7 +1688,7 @@ function renderProductPromptQualityGate(report) {
                 <span class="truncate text-xs font-semibold text-gray-200">${escapeHtml(item.title)}</span>
                 <span class="shrink-0 text-[11px] text-amber-300">${item.score}</span>
               </div>
-              <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml([...item.issues, ...item.warnings].slice(0, 2).join(' · ') || 'Prompt patch recommended')}</p>
+              <p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">${escapeHtml([...item.issues, ...item.warnings].slice(0, 2).join(' · ') || '建议补全提示词')}</p>
             </div>
           `).join('')}
         </div>
@@ -1783,8 +1784,8 @@ export function renderProductImageView() {
       <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div class="text-xs font-bold text-accent uppercase tracking-widest mb-1">商品图接单展示</div>
-          <h1 class="text-2xl font-bold text-gray-100">AI 商品图批量出图工作台</h1>
-          <p class="text-sm text-gray-500 mt-1">先选商品模板图，再按流程生成、质检和导出客户作品集。</p>
+          <h1 class="text-2xl font-bold text-gray-100">商品图接单助手</h1>
+          <p class="text-sm text-gray-500 mt-1">按“套模板 -> 改商品资料 -> 生成套图 -> 导出给客户”的顺序走就行。</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button id="btnProductFlowNext" data-product-flow-next="${escapeHtml(workflowGuide.next.action)}" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:bg-bg-700 disabled:text-gray-500" ${workflowGuide.next.disabled ? 'disabled' : ''}>下一步</button>
@@ -1803,10 +1804,10 @@ export function renderProductImageView() {
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
               <div class="flex items-center gap-2">
-                <h2 class="text-sm font-semibold text-gray-100">商品 Brief</h2>
+                <h2 class="text-sm font-semibold text-gray-100">客户商品资料</h2>
                 <span class="px-2 py-0.5 rounded-full border text-[11px] ${apiStatus.mode === 'mock' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}">${apiStatus.mode === 'mock' ? 'Mock 生图' : 'Live 生图'}</span>
               </div>
-              <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填入示例 Brief</button>
+              <button id="btnProductDemoBrief" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">填一份示例资料</button>
             </div>
             <div class="space-y-3">
               <label class="block">
@@ -1817,6 +1818,33 @@ export function renderProductImageView() {
                 <span class="text-[11px] text-gray-500">品类</span>
                 <input id="productCategoryInput" value="${escapeHtml(showcase.category || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="护肤品 / 咖啡 / 耳机 / 首饰" />
               </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">卖点</span>
+                <textarea id="productSellingPointsInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="用逗号分隔，如：保湿, 修护, 轻薄">${escapeHtml(showcase.sellingPoints || '')}</textarea>
+              </label>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">包装/外观细节</span>
+                <textarea id="productPackageInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="瓶身、材质、颜色、包装结构">${escapeHtml(showcase.packageDetails || '')}</textarea>
+              </label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">品牌调性</span>
+                  <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
+                </label>
+                <label class="block">
+                  <span class="text-[11px] text-gray-500">目标人群</span>
+                  <input id="productAudienceInput" value="${escapeHtml(showcase.audience || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：都市白领女性" />
+                </label>
+              </div>
+              <label class="block">
+                <span class="text-[11px] text-gray-500">色彩方向</span>
+                <input id="productColorPaletteInput" value="${escapeHtml(showcase.colorPalette || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="白色, 银色, 冰蓝" />
+              </label>
+              <div>
+                <span class="text-[11px] text-gray-500 block mb-1">参考图</span>
+                ${renderReference(showcase)}
+                ${showcase.referenceImageUrl ? `<button id="btnProductClearReference" class="mt-2 text-[11px] text-rose-400 hover:text-rose-300">移除参考图</button>` : ''}
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label class="block">
                   <span class="text-[11px] text-gray-500">品类模板</span>
@@ -1832,10 +1860,10 @@ export function renderProductImageView() {
                 </label>
               </div>
               <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
-                Prompt 知识库：${escapeHtml(categoryTemplate.name)} · ${escapeHtml(platformGuide.name)}
+                系统会按 ${escapeHtml(categoryTemplate.name)} 和 ${escapeHtml(platformGuide.name)} 自动补全出图细节。
               </div>
               <label class="block">
-                <span class="text-[11px] text-gray-500">视觉风格预设</span>
+                <span class="text-[11px] text-gray-500">画面风格</span>
                 <select id="productVisualStylePresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
                   ${visualStyleOptionList(visualStylePreset.id)}
                 </select>
@@ -1846,76 +1874,56 @@ export function renderProductImageView() {
                 <p class="mt-2 text-[11px] leading-relaxed text-accent/85 line-clamp-3">示例：${escapeHtml(visualStylePreset.example)}</p>
               </div>
               <label class="block">
-                <span class="text-[11px] text-gray-500">展示图套图预设</span>
+                <span class="text-[11px] text-gray-500">要给客户看的套图类型</span>
                 <select id="productPortfolioPresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
                   ${optionList(PRODUCT_PORTFOLIO_PRESETS, portfolioPreset.id)}
                 </select>
                 <span class="mt-1 block text-[11px] leading-relaxed text-gray-500">${escapeHtml(portfolioPreset.description)}</span>
               </label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label class="block">
-                  <span class="text-[11px] text-gray-500">模板生图模型</span>
-                  <select id="productImageModelSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                    ${getProductImageModelOptions(showcase, apiConfig)}
-                  </select>
-                </label>
-                <label class="block">
-                  <span class="text-[11px] text-gray-500">模板提示词</span>
-                  <select id="productPromptTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-                    ${promptTemplateOptionList(promptTemplate.id)}
-                  </select>
-                </label>
-              </div>
-              <label class="block">
-                <span class="text-[11px] text-gray-500">自定义模型 ID（可选）</span>
-                <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
-              </label>
-              <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="text-[11px] font-semibold text-accent">当前模板：${escapeHtml(promptTemplate.name)}</div>
-                  <span data-product-benchmark="${escapeHtml(promptTemplateBenchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(promptTemplateBenchmark.status)}">${escapeHtml(promptTemplateBenchmark.label)}</span>
+              <details id="productAdvancedSettings" data-product-advanced-settings="ready" class="rounded-lg border border-line/60 bg-bg-800/35 p-3">
+                <summary class="cursor-pointer text-xs font-semibold text-gray-200">高级设置：模型和单张图用途</summary>
+                <div class="mt-3 space-y-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label class="block">
+                      <span class="text-[11px] text-gray-500">出图模型</span>
+                      <select id="productImageModelSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                        ${getProductImageModelOptions(showcase, apiConfig)}
+                      </select>
+                    </label>
+                    <label class="block">
+                      <span class="text-[11px] text-gray-500">单张图用途</span>
+                      <select id="productPromptTemplateSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                        ${promptTemplateOptionList(promptTemplate.id)}
+                      </select>
+                    </label>
+                  </div>
+                  <label class="block">
+                    <span class="text-[11px] text-gray-500">自定义模型 ID（可选）</span>
+                    <input id="productImageModelCustomInput" value="${escapeHtml(showcase.imageModelCustom || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="如果 RunningHub 有新模型，可手动填入" />
+                  </label>
+                  <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="text-[11px] font-semibold text-accent">当前用途：${escapeHtml(promptTemplate.name)}</div>
+                      <span data-product-benchmark="${escapeHtml(promptTemplateBenchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(promptTemplateBenchmark.status)}">${escapeHtml(promptTemplateBenchmark.label)}</span>
+                    </div>
+                    <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(promptTemplateGroup.stage || promptTemplateGroup.name)} · ${escapeHtml(promptTemplateGroup.description || '')}</div>
+                    <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
+                    <div class="mt-2 text-[11px] leading-relaxed text-gray-500">
+                      imge-2 已测 ${promptTemplateBenchmark.success}/${promptTemplateBenchmark.total || 0}，全部样例 ${benchmarkSummary.success}/${benchmarkSummary.total}；${escapeHtml(promptTemplateBenchmark.notes[0] || '该用途暂无真实样图。')}
+                    </div>
+                    <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">按这个用途添加一张图</button>
+                  </div>
+                  ${renderProductPromptTemplateLayers(promptTemplate.id)}
                 </div>
-                <div class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(promptTemplateGroup.stage || promptTemplateGroup.name)} · ${escapeHtml(promptTemplateGroup.description || '')}</div>
-                <p class="mt-1 text-[11px] leading-relaxed text-gray-400 line-clamp-4">${escapeHtml(promptTemplate.prompt)}</p>
-                <div class="mt-2 text-[11px] leading-relaxed text-gray-500">
-                  imge-2 实测 ${promptTemplateBenchmark.success}/${promptTemplateBenchmark.total || 0}，全局 ${benchmarkSummary.success}/${benchmarkSummary.total}；${escapeHtml(promptTemplateBenchmark.notes[0] || '该模板暂无真实基准样图。')}
-                </div>
-                <button id="btnProductAddTemplateShot" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用模板添加单张</button>
-              </div>
-              ${renderProductPromptTemplateLayers(promptTemplate.id)}
-              <label class="block">
-                <span class="text-[11px] text-gray-500">品牌调性</span>
-                <textarea id="productBrandStyleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="高级、自然、科技感、年轻化">${escapeHtml(showcase.brandStyle || '')}</textarea>
-              </label>
-              <label class="block">
-                <span class="text-[11px] text-gray-500">目标人群</span>
-                <input id="productAudienceInput" value="${escapeHtml(showcase.audience || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：都市白领女性" />
-              </label>
-              <label class="block">
-                <span class="text-[11px] text-gray-500">卖点</span>
-                <textarea id="productSellingPointsInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="用逗号分隔，如：保湿, 修护, 轻薄">${escapeHtml(showcase.sellingPoints || '')}</textarea>
-              </label>
-              <label class="block">
-                <span class="text-[11px] text-gray-500">包装/外观细节</span>
-                <textarea id="productPackageInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="瓶身、材质、颜色、包装结构">${escapeHtml(showcase.packageDetails || '')}</textarea>
-              </label>
-              <label class="block">
-                <span class="text-[11px] text-gray-500">色彩方向</span>
-                <input id="productColorPaletteInput" value="${escapeHtml(showcase.colorPalette || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="白色, 银色, 冰蓝" />
-              </label>
-              <div>
-                <span class="text-[11px] text-gray-500 block mb-1">参考图</span>
-                ${renderReference(showcase)}
-                ${showcase.referenceImageUrl ? `<button id="btnProductClearReference" class="mt-2 text-[11px] text-rose-400 hover:text-rose-300">移除参考图</button>` : ''}
-              </div>
-              <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存 Brief 并刷新 Prompt</button>
+              </details>
+              <button id="btnProductSaveBrief" class="w-full px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-sm text-gray-200 transition">保存商品资料</button>
             </div>
           </div>
 
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
               <div>
-                <h2 class="text-sm font-semibold text-gray-100">服务说明图</h2>
+                <h2 class="text-sm font-semibold text-gray-100">接单说明图</h2>
                 <p class="text-[11px] text-gray-500 mt-0.5">用于说明你做什么、卖什么、能交付哪些商品图。</p>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -1964,7 +1972,7 @@ export function renderProductImageView() {
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
               <div>
-                <h2 class="text-sm font-semibold text-gray-100">展示方案</h2>
+                <h2 class="text-sm font-semibold text-gray-100">要生成的商品图</h2>
                 <p class="text-[11px] text-gray-500 mt-0.5">默认覆盖主图、广告、场景、社媒、细节和套装图。</p>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -1991,7 +1999,7 @@ export function renderProductImageView() {
               <div class="rounded-lg border border-dashed border-line/70 bg-bg-900/50 py-16 text-center">
                 <div class="text-3xl mb-2">📦</div>
                 <div class="text-sm font-semibold text-gray-200">还没有商品图方案</div>
-                <div class="text-xs text-gray-500 mt-1">先保存 Brief，再生成六图方案。</div>
+                <div class="text-xs text-gray-500 mt-1">先保存商品资料，再生成六图方案。</div>
               </div>
             `}
           </div>
@@ -2001,7 +2009,7 @@ export function renderProductImageView() {
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="text-sm font-semibold text-gray-100">质检与交付</h2>
+                <h2 class="text-sm font-semibold text-gray-100">检查和交付</h2>
                 <p class="text-[11px] text-gray-500 mt-0.5">集中看分数、成图、重跑和客户包状态。</p>
               </div>
               <span class="rounded-full border px-2 py-0.5 text-[10px] ${report.ready ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${report.ready ? '可展示' : '待补齐'}</span>

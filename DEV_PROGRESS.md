@@ -120,3 +120,6 @@
 - 更新 `tests/e2e/product-images.spec.js`，新增向导、参考区和工作台排序断言；保留原有 `productSamplePackSelect`、`btnProductApplySamplePack`、`productShowcaseExampleSelect`、`btnProductApplyExample` 操作链。
 - 验证通过 `node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。构建通过但仍有既有 `app-comic` 502.79 kB chunk 警告，后续可单独拆包处理。
 - 当前位置：商品图接单页进入“可用性整理”阶段；本轮完成首屏入口降噪，下一步建议继续做真实预览走查和术语精简，不涉及任何真实 API Key 写入、输出或提交。
+- 商品图接单页新手降噪 V2：首屏改为“不会用就从这里开始”，主入口文案变为“就用这个模板开始 / 套用这个案例 / 去填客户商品资料”；主表单改名为“客户商品资料”，将商品名、品类、卖点、外观、品牌调性、目标人群和参考图前置。
+- 高级模型和单张图用途折叠到“高级设置：模型和单张图用途”，右侧模块文案从 Prompt/Quality Gate/Commercial Quality 等工程词改为“出图前提示词检查 / 成图和下载 / 能不能交付 / 接单展示质量 / 客户看到后的效果”。
+- 更新 `tests/e2e/product-images.spec.js`，新增高级设置展开 helper，验证折叠后的模型、用途模板和模板层仍可操作；验证通过 `node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。构建通过但仍有既有 `app-comic` 503.86 kB chunk 警告。本轮未写入、输出或提交任何真实 API Key。

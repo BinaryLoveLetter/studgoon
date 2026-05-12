@@ -123,6 +123,16 @@ function readProductContract(page) {
   });
 }
 
+async function openProductAdvancedSettings(page) {
+  const advanced = page.locator('#productAdvancedSettings');
+  await expect(advanced).toBeVisible();
+  if ((await advanced.getAttribute('open')) === null) {
+    await page.locator('#productAdvancedSettings summary').click();
+  }
+  await expect(page.locator('#productImageModelSelect')).toBeVisible();
+  await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
@@ -154,16 +164,16 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.getByTitle('更多功能').hover();
   await page.getByText('商品图接单').click();
 
-  await expect(page.getByRole('heading', { name: /AI 商品图批量出图工作台/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /商品图接单助手/ })).toBeVisible();
   await expect(page.locator('[data-product-flow-guide="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'active');
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-template-starter="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-order-wizard="ready"]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '先选你要做什么图' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '快速做一套商品图' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '套用一个接单案例' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '自己填产品信息' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '先点一个模板，系统会帮你填好大部分内容' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '我想直接出一整套图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '我想照着案例改' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '我已经有客户资料' })).toBeVisible();
   await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
   await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
   await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
@@ -176,10 +186,13 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-commercial-benchmark-plan="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(18);
   await expect(page.locator('[data-product-template-map="ready"]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '模板地图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '当前选择' })).toBeVisible();
   await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
   await expect(page.locator('#productPlatformSelect')).toBeVisible();
   await expect(page.locator('#productPortfolioPresetSelect')).toBeVisible();
+  await expect(page.locator('[data-product-advanced-settings="ready"]')).toBeVisible();
+  await expect(page.getByText('高级设置：模型和单张图用途')).toBeVisible();
+  await openProductAdvancedSettings(page);
   await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
   await expect(page.locator('[data-product-template-layers="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-template-layer="ecommerce"]')).toBeVisible();
@@ -193,10 +206,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByText('交付检查通过率')).toBeVisible();
   await expect(page.getByText('示例：').first()).toBeVisible();
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '先选你要做什么图' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '先点一个模板，系统会帮你填好大部分内容' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '成图和下载' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '出图前提示词检查' })).toBeVisible();
   await expect(page.locator('[data-product-batch-commander="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-batch-task-board="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-batch-task-board]')).toHaveAttribute('data-product-batch-task-total', '0');
@@ -224,6 +237,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#btnProductFlowNext').click();
   await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'done');
   await expect(page.locator('#btnProductFlowNext')).not.toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
+  await openProductAdvancedSettings(page);
   await page.locator('#productImageModelSelect').selectOption('rhart_pro_t2i');
   await expect(page.locator('#productImageModelSelect')).toHaveValue('rhart_pro_t2i');
   await page.locator('#productSamplePackSelect').selectOption('electronics_marketplace_demo');
@@ -239,8 +253,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('studio_packshot_high_key');
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 数码商品图批量定制');
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: '服务说明图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '接单说明图' })).toBeVisible();
   await page.locator('#btnProductDemoBrief').click();
+  await openProductAdvancedSettings(page);
   await expect(page.locator('#productCategoryTemplateSelect')).toHaveValue('skincare');
   await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
   await page.locator('#productVisualStylePresetSelect').selectOption('manga_line_art');
@@ -258,12 +273,17 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#btnProductOptimizePrompts').click();
+  await openProductAdvancedSettings(page);
   await page.locator('#productPromptTemplateSelect').selectOption('amazon_compliance_main');
+  await openProductAdvancedSettings(page);
   await page.locator('[data-product-template-layer="poster"] .product-use-template-layer[data-template-id="premium_vertical_ad"]').first().click();
+  await openProductAdvancedSettings(page);
   await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('premium_vertical_ad');
   await page.locator('[data-product-template-layer="ecommerce"] .product-use-template-layer[data-template-id="white_main_clean"]').first().click();
+  await openProductAdvancedSettings(page);
   await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('white_main_clean');
   await page.locator('[data-product-template-layer="ecommerce"] .product-use-template-layer[data-template-id="amazon_compliance_main"]').first().click();
+  await openProductAdvancedSettings(page);
   await expect(page.locator('#productPromptTemplateSelect')).toHaveValue('amazon_compliance_main');
   await page.locator('#btnProductAddTemplateShot').click();
 
