@@ -15,6 +15,7 @@ import {
 } from './ProductBenchmark.js';
 import {
   buildProductRerunPlan,
+  buildProductClientPerspectiveReport,
   evaluateProductOutputs,
   evaluateProductShotQuality,
   getProductOutputFileName,
@@ -290,6 +291,14 @@ export function buildProductDeliveryBrief(showcase = {}, portfolio = null, outpu
     coverage.purposes.length < 4 ? '补齐主图、海报、详情、社媒/线稿等用途覆盖' : '',
     coverage.visualStyles.length < 3 ? '补齐摄影、插画、线稿或光影风格对比' : '',
   ].filter(Boolean);
+  const clientPerspective = buildProductClientPerspectiveReport(showcase);
+  const clientReadyRate = clientPerspective.clientReadyRate || 0;
+  const averageClientScore = clientPerspective.averageClientScore || 0;
+  const clientPerspectiveTier = clientPerspective.overallTier || 'needs_work';
+  clientSummary.push(`客户视角：${clientReadyRate}% 可接单，均分 ${averageClientScore}`);
+  if (clientReadyRate < 80 || averageClientScore < 70) {
+    nextActions.push('客户视角偏低，先优化视觉吸引力、产品还原度和平台适配，再发客户');
+  }
   return {
     status,
     statusLabel,
@@ -301,10 +310,15 @@ export function buildProductDeliveryBrief(showcase = {}, portfolio = null, outpu
       qualityCheckRate: resolvedOutputs.metrics?.qualityCheckRate || 0,
       decisionCounts,
       topRisks,
+      clientReadyRate,
+      averageClientScore,
+      clientPerspectiveTier,
+      clientTierCounts: clientPerspective.tierCounts || { excellent: 0, good: 0, needsWork: 0, total: 0 },
     },
     coverage,
     clientSummary,
     nextActions,
+    clientPerspective,
   };
 }
 
@@ -1007,6 +1021,16 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
       weight: 12,
     }),
     buildFinalChecklistItem({
+      id: 'client_perspective',
+      label: '客户视角质检达标',
+      group: '质检',
+      passed: (deliveryBrief.qualitySummary?.clientReadyRate || 0) >= 80
+        && (deliveryBrief.qualitySummary?.averageClientScore || 0) >= 70,
+      evidence: `客户视角 ${deliveryBrief.qualitySummary?.clientReadyRate || 0}%｜均分 ${deliveryBrief.qualitySummary?.averageClientScore || 0}｜${deliveryBrief.qualitySummary?.clientPerspectiveTier || 'needs_work'}`,
+      action: '提升视觉吸引力、产品还原度和平台适配，确保客户一看就懂、一看就想下单。',
+      weight: 10,
+    }),
+    buildFinalChecklistItem({
       id: 'quote',
       label: '报价与规则可发送',
       group: '沟通',
@@ -1049,6 +1073,9 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
     (metrics.reviewRequired || 0) > 0 ? `${metrics.reviewRequired} 张图建议人工复核后再发客户` : '',
     (quoteSheet.proofPoints || []).length < 3 ? '真实样例背书偏少，建议补充案例说明' : '',
     storefrontPage.status === 'review' ? '橱窗页可分享但建议补齐发布检查' : '',
+    ((deliveryBrief.qualitySummary?.clientTierCounts?.needsWork || 0) > 0)
+      ? `${deliveryBrief.qualitySummary?.clientTierCounts?.needsWork || 0} 张成图客户视角需优化（视觉吸引力、产品还原度或平台适配）`
+      : '',
   ].filter(Boolean);
   const totalWeight = checks.reduce((sum, check) => sum + check.weight, 0);
   const passedWeight = checks.reduce((sum, check) => sum + (check.passed ? check.weight : 0), 0);
@@ -1101,6 +1128,10 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
       secretScanMatches: secretScan.matches.length,
       orderSimulationStatus: orderSimulation.status,
       storefrontStatus: storefrontPage.status,
+      clientReadyRate: deliveryBrief.qualitySummary?.clientReadyRate || 0,
+      averageClientScore: deliveryBrief.qualitySummary?.averageClientScore || 0,
+      clientPerspectiveTier: deliveryBrief.qualitySummary?.clientPerspectiveTier || 'needs_work',
+      clientNeedsWork: deliveryBrief.qualitySummary?.clientTierCounts?.needsWork || 0,
     },
   };
 }
@@ -1111,6 +1142,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
   const portfolio = buildProductPortfolioSelection(showcase);
   const rerunPlan = buildProductRerunPlan(showcase);
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
+  const clientPerspective = deliveryBrief.clientPerspective || buildProductClientPerspectiveReport(showcase);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
@@ -1166,6 +1198,8 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       warnings: quality.warnings,
       prompt: shot.prompt || '',
       negativePrompt: shot.neg || '',
+      clientScore: quality.clientScore || 0,
+      clientChecks: quality.clientChecks || [],
     };
   });
   const manifest = {
@@ -1229,6 +1263,10 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       finalChecklistBlocked: finalChecklist.metrics.blockingChecks,
       finalChecklistSecretFindings: finalChecklist.metrics.secretScanMatches,
       rerunCandidates: rerunPlan.items.length,
+      clientReadyRate: deliveryBrief.qualitySummary?.clientReadyRate || 0,
+      averageClientScore: deliveryBrief.qualitySummary?.averageClientScore || 0,
+      clientPerspectiveScore: deliveryBrief.qualitySummary?.averageClientScore || 0,
+      clientPerspectiveTier: deliveryBrief.qualitySummary?.clientPerspectiveTier || 'needs_work',
     },
     portfolio: {
       ready: portfolio.ready,
@@ -1249,6 +1287,7 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
     issues: outputs.issues,
     warnings: outputs.warnings,
     shots,
+    clientPerspective,
   };
   return redactProductDeliveryPayloadSecrets(manifest);
 }
@@ -1260,6 +1299,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
   const rerunPlan = buildProductRerunPlan(showcase);
   const outputs = evaluateProductOutputs(showcase);
   const deliveryBrief = buildProductDeliveryBrief(showcase, portfolio, outputs, rerunPlan);
+  const clientPerspective = deliveryBrief.clientPerspective || buildProductClientPerspectiveReport(showcase);
   const serviceOffer = buildProductServiceOffer(showcase, portfolio);
   const quoteSheet = buildProductClientQuoteSheet(showcase, portfolio, deliveryBrief, serviceOffer);
   const storefrontPage = buildProductStorefrontPage(showcase, portfolio, deliveryBrief, serviceOffer, quoteSheet);
@@ -1305,6 +1345,7 @@ export function buildProductClientDeliveryPackage(projectOrShowcase = {}, option
       manifest: `${showcase.productName || '商品图'}_商品图交付清单.json`,
       portfolio: `${showcase.productName || '商品图'}_客户作品集.md`,
     },
+    clientPerspective,
   };
   return redactProductDeliveryPayloadSecrets(pack);
 }
@@ -1435,6 +1476,15 @@ export function renderProductFinalDeliveryChecklistMarkdown(projectOrShowcase = 
     '|---|---|---|---|---|',
     checkRows,
     '',
+    '## 客户视角',
+    '',
+    `- 客户可接单率：${pack.clientPerspective?.clientReadyRate || 0}%`,
+    `- 客户视角均分：${pack.clientPerspective?.averageClientScore || 0}`,
+    `- 总体等级：${pack.clientPerspective?.overallLabel || '待评估'}`,
+    `- 优选 ${pack.clientPerspective?.tierCounts?.excellent || 0} / 可接单 ${pack.clientPerspective?.tierCounts?.good || 0} / 需优化 ${pack.clientPerspective?.tierCounts?.needsWork || 0}`,
+    `${(pack.clientPerspective?.topIssues || []).slice(0, 3).map(item => `  - ${item.shotTitle}: ${item.issue}`).join('\n') || ''}`,
+    `${(pack.clientPerspective?.clientReadyRate || 0) < 80 || (pack.clientPerspective?.averageClientScore || 0) < 70 ? '\n**⚠️ 先优化后再发客户**\n' : ''}`,
+    '',
     '## 阻断项',
     '',
     blockerRows,
@@ -1517,6 +1567,16 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
     '### 下一步处理',
     '',
     nextActionRows,
+    '',
+    '## 客户视角评估',
+    '',
+    `- **总体等级**：${pack.clientPerspective?.overallLabel || '待评估'}`,
+    `- **客户可接单率**：${pack.clientPerspective?.clientReadyRate || 0}%（≥80% 才建议接单）`,
+    `- **客户视角均分**：${pack.clientPerspective?.averageClientScore || 0}（满分100）`,
+    `- **等级分布**：优选 ${pack.clientPerspective?.tierCounts?.excellent || 0} 张 / 可接单 ${pack.clientPerspective?.tierCounts?.good || 0} 张 / 需优化 ${pack.clientPerspective?.tierCounts?.needsWork || 0} 张`,
+    pack.clientPerspective?.summary ? `- **总结**：${pack.clientPerspective.summary}` : '',
+    `${(pack.clientPerspective?.topIssues || []).slice(0, 3).length ? '\n**Top 问题**：\n' + pack.clientPerspective.topIssues.slice(0, 3).map(item => `  - ${item.shotTitle}: ${item.issue}`).join('\n') : ''}`,
+    `${(pack.clientPerspective?.clientReadyRate || 0) < 80 || (pack.clientPerspective?.averageClientScore || 0) < 70 ? '\n**⚠️ 先优化后再发客户**\n' : ''}`,
     '',
     '## 报价说明',
     '',

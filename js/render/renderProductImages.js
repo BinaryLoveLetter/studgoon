@@ -916,6 +916,8 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
   const decisionCounts = qualitySummary.decisionCounts || {};
   const nextActions = Array.isArray(brief.nextActions) ? brief.nextActions : [];
   const topRisks = Array.isArray(qualitySummary.topRisks) ? qualitySummary.topRisks : [];
+  const clientPerspective = pack.clientPerspective || brief.clientPerspective || buildProductClientPerspectiveReport(showcase);
+  const clientTierCounts = clientPerspective.tierCounts || { excellent: 0, good: 0, needsWork: 0, total: 0 };
   const quoteSheet = pack.quoteSheet || {};
   const storefront = pack.storefrontPage || buildProductStorefrontPage(showcase, pack.portfolio, brief, pack.serviceOffer, quoteSheet);
   const storefrontMetrics = storefront.metrics || {};
@@ -1100,6 +1102,47 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             .map(item => `<span class="rounded-full border border-current/20 bg-bg-900/45 px-2 py-1 text-[10px] text-gray-300">${escapeHtml(item)}</span>`)
             .join('') || '<span class="text-[10px] text-gray-400">当前没有额外交付风险。</span>'}
         </div>
+      </div>
+      <div data-product-client-perspective-delivery="${clientPerspective.overallTier || 'needs_work'}" data-product-client-perspective-delivery-rate="${clientPerspective.clientReadyRate || 0}" class="mt-4 rounded-lg border ${clientPerspective.clientReadyRate >= 80 ? 'border-emerald-500/30 bg-emerald-500/5' : clientPerspective.clientReadyRate >= 60 ? 'border-amber-500/30 bg-amber-500/5' : 'border-rose-500/30 bg-rose-500/5'} p-3">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-gray-100">客户视角质检</span>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] ${clientPerspective.clientReadyRate >= 80 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : clientPerspective.clientReadyRate >= 60 ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300'}">${escapeHtml(clientPerspective.overallLabel || '待评估')}</span>
+            </div>
+            <p class="mt-1 text-[11px] leading-relaxed text-gray-300">${escapeHtml(clientPerspective.summary || '先补齐商品图和 Prompt，再生成客户视角评估。')}</p>
+          </div>
+          <div class="shrink-0 text-right">
+            <div class="text-[10px] text-gray-400">客户可接单率</div>
+            <div class="text-lg font-bold ${clientPerspective.clientReadyRate >= 80 ? 'text-emerald-300' : clientPerspective.clientReadyRate >= 60 ? 'text-amber-300' : 'text-rose-300'}">${clientPerspective.clientReadyRate || 0}%</div>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-4 gap-2">
+          <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-2">
+            <div class="text-[10px] text-emerald-300/80">优选</div>
+            <div class="text-base font-bold text-emerald-300">${clientTierCounts.excellent}</div>
+          </div>
+          <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-2">
+            <div class="text-[10px] text-amber-300/80">可接单</div>
+            <div class="text-base font-bold text-amber-300">${clientTierCounts.good}</div>
+          </div>
+          <div class="rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-2">
+            <div class="text-[10px] text-rose-300/80">需优化</div>
+            <div class="text-base font-bold text-rose-300">${clientTierCounts.needsWork}</div>
+          </div>
+          <div class="rounded-lg border border-line/60 bg-bg-900/45 px-2 py-2">
+            <div class="text-[10px] text-gray-400">均分</div>
+            <div class="text-base font-bold ${clientPerspective.averageClientScore >= 70 ? 'text-emerald-300' : 'text-amber-300'}">${clientPerspective.averageClientScore || 0}</div>
+          </div>
+        </div>
+        ${clientPerspective.topIssues?.length ? `
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            ${clientPerspective.topIssues.slice(0, 3).map(item => `<span class="rounded-full border border-amber-500/20 bg-amber-500/5 px-2 py-1 text-[10px] text-amber-300/80">${escapeHtml(item.shotTitle)}: ${escapeHtml(item.issue)}</span>`).join('')}
+          </div>
+        ` : ''}
+        ${(clientPerspective.clientReadyRate || 0) < 80 || (clientPerspective.averageClientScore || 0) < 70 ? `
+          <div class="mt-2 text-[10px] text-rose-400">⚠️ 客户视角未达标，先优化后再发客户</div>
+        ` : ''}
       </div>
       <div data-product-client-quote-sheet="ready" class="mt-4 rounded-lg border border-accent/20 bg-accent/5 p-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

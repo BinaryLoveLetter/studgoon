@@ -13,13 +13,15 @@
 - **P0-1**: TaskQueue IndexedDB 硬化 ✅
 - **P0-2**: 商品图模板入口整理 ✅
 - **P0-3**: 批量出图任务看板增强 ✅
-- **P0-4**: 真实接单视角质检升级 ✅ (新增 visual_appeal/brief_fidelity/platform_fit 检查项 + 客户视角报告)
-- **P0-5**: Vite chunk 优化 ✅ (app-comic 502kB → 496kB, comicExport 动态加载)
-- **提交**: 待提交
+- **P0-4**: 真实接单视角质检升级 ✅
+- **P0-5**: Vite chunk 优化 ✅
+- **P1-1**: 客户视角质检交付闭环 ✅ — 接入交付摘要、最终清单、manifest、Markdown、交付包前端卡片、单测与 E2E
+- **提交**: P1-1 待本轮提交；P0/M2 基础提交为 c0f5445
 
 ### M2: Mini-Agent 引擎 (Phase 1) ✅
 - **日期**: 2026-05-12
 - **摘要**: 基于 Toonflow Multi-Agent 架构，创建 DirectorAgent → WriterAgent → StoryboardAgent 三级短剧流水线
+- **P1-2**: Agent 接入工作台 UI 草稿进行中 — 输入/类型/集数选择/一键创作/三阶段进度/结果折叠面板已在工作区但未纳入本轮 P1-1 提交
 - **修改文件**: `js/agents/DirectorAgent.js`, `WriterAgent.js`, `StoryboardAgent.js`, `index.js`, `prompts/*.js`
 - **测试**: `tests/agents.test.js` — 8 个用例全绿
 - **提交**: 待提交
@@ -28,9 +30,9 @@
 
 ## 当前状态
 
-- **测试**: 15 个测试文件 / 154 个测试用例 — 全部通过 ✅
-- **构建**: app-comic 496 kB, 零警告 ✅
-- **工作区**: 有未提交改动 (本次会话所有变更)
+- **测试**: 15 个测试文件 / 154 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
+- **构建**: app-comic 499.55 kB, 零警告 ✅（仍接近 500 kB，保留为后续拆包技术债）
+- **工作区**: 有未提交改动（P1-1 待提交；P1-2 Agent UI 草稿暂不纳入本轮提交）
 
 ---
 
@@ -50,7 +52,7 @@
 ## 需手动操作事项
 > AI 无法执行、需要用户手动操作的事项。
 
-- [ ] 将 Mini-Agent 引擎集成到工作台 UI（6.6 任务已规划未执行，需要设计 UI 交互）
+- [ ] 将 Mini-Agent 引擎集成到工作台 UI（草稿已在工作区，需单独验证并提交）
 - [ ] 修复 render/handler 链的 18 个循环引用（已诊断，需要深度重构）
 - [ ] 部署前确认生产环境 `.env` 配置完整
 
@@ -62,7 +64,7 @@
 |---|------|--------|------|
 | 1 | 18 个循环引用（render/handler 链） | 🟡 | 待处理 |
 | 2 | app-comic chunk 仍接近 500kB | 🟡 | 已优化到 496kB |
-| 3 | Mini-Agent 引擎未集成到工作台 UI | 🟡 | Phase 1.6 待做 |
+| 3 | Mini-Agent 引擎未集成到工作台 UI | 🟡 | 草稿进行中，待单独验证 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
 
 ---
@@ -70,6 +72,9 @@
 ## 变更日志
 
 ### 2026-05-12
+- P1-1: 客户视角质检交付闭环补齐到商品图交付摘要、最终交付清单、manifest、客户交付包、Markdown 导出和交付包前端卡片；最终清单新增 `client_perspective` 强闸门，要求客户可接单率 ≥80% 且客户均分 ≥70。
+- P1-1: manifest 顶层输出完整 `clientPerspective` 报告，每张 shot 输出 `clientScore` 与 `clientChecks`，用于后续自动筛图、重跑和交付审查。
+- P1-1: 验证通过 `node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productQuality.test.js tests/agents.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`；本轮未写入、输出或提交任何真实 API Key。
 - P0-4: 新增客户视角评估维度（visual_appeal/brief_fidelity/platform_fit），新增 `buildProductClientPerspectiveReport()`
 - P0-4: 集成 Client Perspective 面板到商品图工作台
 - P0-5: 诊断 18 个循环引用，将 comicExport.js 改为动态 import

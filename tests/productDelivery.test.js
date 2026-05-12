@@ -50,7 +50,7 @@ describe('ProductDelivery', () => {
     expect(manifest.summary.deliveryStatusLabel).toBe(manifest.deliveryBrief.statusLabel);
     expect(manifest.summary.finalChecklistStatus).toBe('blocked');
     expect(manifest.finalChecklist.safeToDeliver).toBe(false);
-    expect(manifest.finalChecklist.checks).toHaveLength(10);
+    expect(manifest.finalChecklist.checks).toHaveLength(11);
     expect(manifest.finalChecklist.blockingChecks.length).toBeGreaterThan(0);
     expect(manifest.summary.selectedPortfolioShots).toBeGreaterThan(0);
     expect(manifest.deliveryBrief.clientSummary.length).toBeGreaterThanOrEqual(4);
@@ -69,6 +69,20 @@ describe('ProductDelivery', () => {
       }),
     });
     expect(JSON.stringify(manifest)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+    expect(manifest.clientPerspective.clientReadyRate).toBeGreaterThanOrEqual(0);
+    expect(manifest.clientPerspective.averageClientScore).toBeGreaterThanOrEqual(0);
+    expect(manifest.clientPerspective.overallTier).toBeTruthy();
+    expect(manifest.clientPerspective.shotPerspectives.length).toBe(manifest.shots.length);
+    expect(manifest.summary.clientReadyRate).toBeGreaterThanOrEqual(0);
+    expect(manifest.summary.averageClientScore).toBeGreaterThanOrEqual(0);
+    expect(manifest.shots[0].clientScore).toEqual(expect.any(Number));
+    expect(manifest.shots[0].clientChecks).toEqual(expect.any(Array));
+    expect(manifest.finalChecklist.metrics.clientReadyRate).toBeGreaterThanOrEqual(0);
+    expect(manifest.finalChecklist.metrics.averageClientScore).toBeGreaterThanOrEqual(0);
+    expect(manifest.finalChecklist.metrics.clientPerspectiveTier).toBeTruthy();
+    if (manifest.finalChecklist.metrics.clientNeedsWork > 0) {
+      expect(manifest.finalChecklist.manualReviewItems.some(i => i.includes('客户视角需优化'))).toBe(true);
+    }
   });
 
   it('selects client portfolio shots and renders a reusable client markdown package', () => {
@@ -118,11 +132,18 @@ describe('ProductDelivery', () => {
     expect(finalChecklist.readyToSend).toBe(false);
     expect(finalChecklist.safeToDeliver).toBe(false);
     expect(finalChecklist.status).toBe('review');
-    expect(finalChecklist.checks).toHaveLength(10);
+    expect(finalChecklist.checks).toHaveLength(11);
     expect(finalChecklist.blockingChecks).toHaveLength(0);
     expect(finalChecklist.checks.every(check => check.status === 'pass')).toBe(true);
+    expect(finalChecklist.checks.find(check => check.id === 'client_perspective')).toMatchObject({
+      passed: true,
+      group: '质检',
+    });
     expect(brief.status).toBe('ready');
     expect(brief.qualitySummary.outputAuditRate).toBeGreaterThan(0);
+    expect(brief.qualitySummary.clientReadyRate).toBeGreaterThanOrEqual(80);
+    expect(brief.qualitySummary.averageClientScore).toBeGreaterThanOrEqual(70);
+    expect(brief.clientSummary.join('\n')).toContain('客户视角');
     expect(pack.ready).toBe(true);
     expect(pack.storefrontPage.status).toBe('ready');
     expect(pack.manifest.summary.storefrontReady).toBe(true);
@@ -152,6 +173,13 @@ describe('ProductDelivery', () => {
     expect(finalChecklistMarkdown).toContain('商品图交付前最终检查清单');
     expect(finalChecklistMarkdown).toContain('最终状态');
     expect(JSON.stringify(pack)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+    expect(markdown).toContain('客户视角评估');
+    expect(finalChecklistMarkdown).toContain('客户视角');
+    expect(pack.clientPerspective.overallTier).toBeTruthy();
+    expect(pack.clientPerspective.clientReadyRate).toBeGreaterThanOrEqual(80);
+    expect(pack.manifest.clientPerspective.clientReadyRate).toBe(pack.clientPerspective.clientReadyRate);
+    expect(pack.finalChecklist.checks.find(c => c.id === 'client_perspective')).toBeTruthy();
+    expect(pack.finalChecklist.metrics.clientReadyRate).toBeGreaterThanOrEqual(0);
   });
 
   it('marks the final checklist ready only when no blockers or manual reviews remain', () => {

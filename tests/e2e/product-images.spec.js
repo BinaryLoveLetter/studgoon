@@ -92,6 +92,8 @@ function readProductContract(page) {
       productFinalChecklistStatus: document.querySelector('[data-product-final-checklist]')?.getAttribute('data-product-final-checklist') || '',
       productFinalChecklistChecks: document.querySelectorAll('[data-product-final-check]').length,
       productFinalChecklistFailures: document.querySelectorAll('[data-product-final-check-status="fail"]').length,
+      hasClientPerspectiveDelivery: !!document.querySelector('[data-product-client-perspective-delivery]'),
+      clientPerspectiveDeliveryRate: parseInt(document.querySelector('[data-product-client-perspective-delivery-rate]')?.getAttribute('data-product-client-perspective-delivery-rate') || '0', 10),
       hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
@@ -196,6 +198,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-storefront-page]')).toBeVisible();
   await expect(page.locator('[data-product-order-simulation]')).toBeVisible();
   await expect(page.locator('[data-product-final-checklist]')).toBeVisible();
+  await expect(page.locator('[data-product-client-perspective-delivery]')).toBeVisible();
+  await expect(page.locator('[data-product-client-perspective-delivery-rate]')).toBeVisible();
   await expect(page.locator('[data-product-e2e-acceptance]')).toHaveAttribute('data-product-e2e-acceptance', 'needs_work');
   await expect(page.locator('#btnProductGenerateMissing')).toBeVisible();
   await expect(page.locator('#btnProductQueueQualityReruns')).toBeVisible();
@@ -308,7 +312,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     productOrderSimulationStages: 7,
     hasProductFinalChecklist: true,
     productFinalChecklistStatus: 'blocked',
-    productFinalChecklistChecks: 10,
+    productFinalChecklistChecks: 11,
+    hasClientPerspectiveDelivery: true,
     hasEndToEndAcceptance: true,
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,
@@ -330,8 +335,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   expect(afterGenerate.commercialDecisionBadges).toEqual(expect.arrayContaining(['not_recommended']));
   expect(afterGenerate.productStorefrontProofs).toBeGreaterThanOrEqual(3);
   expect(afterGenerate.productOrderSimulationStages).toBe(7);
-  expect(afterGenerate.productFinalChecklistChecks).toBe(10);
+  expect(afterGenerate.productFinalChecklistChecks).toBe(11);
   expect(afterGenerate.productFinalChecklistFailures).toBeGreaterThan(0);
+  expect(afterGenerate.hasClientPerspectiveDelivery).toBe(true);
+  expect(afterGenerate.clientPerspectiveDeliveryRate).toBeGreaterThanOrEqual(0);
   expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
   expect(afterGenerate.showcaseGalleryStatuses).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));
   expect(afterGenerate.benchmarkBadges).toEqual(expect.arrayContaining(['Not benchmarked', 'imge-2 tested']));
