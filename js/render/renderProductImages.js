@@ -961,6 +961,241 @@ function renderProductReferenceLibrary(showcase) {
   `;
 }
 
+function buildProductWebPreviewItems(showcase, clientPack) {
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const shotById = new Map(shots.map(shot => [shot.id, shot]));
+  const storefrontShots = Array.isArray(clientPack?.storefrontPage?.galleryShots)
+    ? clientPack.storefrontPage.galleryShots
+    : [];
+  const storefrontItems = storefrontShots.map((item, index) => {
+    const shot = shotById.get(item.id) || {};
+    const quality = evaluateProductShotQuality(shot, showcase);
+    return {
+      id: item.id || `storefront-${index + 1}`,
+      title: item.title || shot.title || getProductImageShotType(shot.typeId).title,
+      channel: item.purpose || shot.channel || getProductImageShotType(shot.typeId).channel,
+      visualStyle: item.visualStyle || getProductVisualStylePreset(shot.visualStylePresetId).name,
+      size: shot.size || getProductImageShotType(shot.typeId).size,
+      status: shot.status || (item.imageUrl ? 'completed' : 'draft'),
+      imageUrl: item.imageUrl || shot.imageUrl || '',
+      quality,
+    };
+  });
+  const storefrontIds = new Set(storefrontItems.map(item => item.id));
+  const plannedItems = shots
+    .filter(shot => !storefrontIds.has(shot.id))
+    .map((shot, index) => {
+      const shotType = getProductImageShotType(shot.typeId);
+      const style = getProductImageStyle(shot.styleId || shotType.styleId);
+      const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId);
+      return {
+        id: shot.id || `shot-${index + 1}`,
+        title: shot.title || shotType.title,
+        channel: shot.channel || shotType.channel,
+        visualStyle: visualStyle.name || style.name,
+        size: shot.size || shotType.size,
+        status: shot.status || 'draft',
+        imageUrl: shot.imageUrl || '',
+        quality: evaluateProductShotQuality(shot, showcase),
+      };
+    });
+  const items = [...storefrontItems, ...plannedItems].slice(0, 6);
+  if (items.length) return items;
+
+  return PRODUCT_IMAGE_SHOT_TYPES.slice(0, 4).map((shotType, index) => ({
+    id: `planned-${shotType.id}`,
+    title: shotType.title,
+    channel: shotType.channel,
+    visualStyle: getProductImageStyle(shotType.styleId).name,
+    size: shotType.size,
+    status: 'draft',
+    imageUrl: '',
+    quality: {
+      score: 0,
+      label: index === 0 ? '等待资料' : '待生成',
+      level: 'warn',
+      deliveryDecision: { level: 'blocked', label: '待生成' },
+      commercialDecision: { status: 'not_recommended', label: '待生成' },
+    },
+  }));
+}
+
+function renderProductWebPreviewImage(item, options = {}) {
+  const sizeClass = options.hero ? 'aspect-[16/10]' : 'aspect-[4/3]';
+  if (item.imageUrl) {
+    return `
+      <div class="relative ${sizeClass} overflow-hidden bg-bg-800">
+        <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" />
+      </div>
+    `;
+  }
+  return `
+    <div class="${sizeClass} bg-bg-800/70 px-4 py-4">
+      <div class="flex h-full flex-col justify-between rounded-lg border border-dashed border-line/70 bg-bg-900/45 p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-500">WEB PREVIEW</div>
+            <div class="mt-2 max-w-[320px] text-base font-bold leading-tight text-gray-100">${escapeHtml(item.title)}</div>
+          </div>
+          <span class="shrink-0 rounded-full border border-line bg-bg-800 px-2 py-0.5 text-[10px] text-gray-400">${escapeHtml(item.size || '')}</span>
+        </div>
+        <div>
+          <div class="h-16 rounded-lg border border-line/50 bg-bg-800/65"></div>
+          <div class="mt-3 grid grid-cols-3 gap-2">
+            <span class="h-2 rounded-full bg-bg-700"></span>
+            <span class="h-2 rounded-full bg-bg-700"></span>
+            <span class="h-2 rounded-full bg-bg-700"></span>
+          </div>
+          <div class="mt-3 text-[11px] leading-relaxed text-gray-500">生成完成后，这里会自动替换成真实商品图。</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderProductWebPreview(showcase, clientPack, outputReport) {
+  const items = buildProductWebPreviewItems(showcase, clientPack);
+  const imageCount = items.filter(item => !!item.imageUrl).length;
+  const state = imageCount === 0 ? 'empty' : imageCount < items.length ? 'partial' : 'ready';
+  const stateMeta = {
+    empty: {
+      label: '待生成预览',
+      className: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+      note: '还没有真实成图，先按当前方案展示网页排版占位。',
+    },
+    partial: {
+      label: `${imageCount}/${items.length} 已成图`,
+      className: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+      note: '已生成的图会直接显示，未生成的图保留占位。',
+    },
+    ready: {
+      label: '可直接展示',
+      className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+      note: '当前预览已经能模拟客户在网页里看到的成图效果。',
+    },
+  }[state];
+  const heroItem = items.find(item => item.status === 'completed' && item.imageUrl)
+    || items.find(item => item.imageUrl)
+    || items[0];
+  const heroQuality = heroItem?.quality || {};
+  const serviceOffer = clientPack?.serviceOffer || {};
+  const storefront = clientPack?.storefrontPage || {};
+  const metrics = outputReport?.metrics || {};
+  const productLine = serviceOffer.productLine
+    || [showcase.category, getProductPlatformGuide(showcase.platformId).name].filter(Boolean).join(' · ')
+    || '商品图接单展示';
+  const packageName = serviceOffer.recommendedPackage?.name || clientPack?.portfolio?.recommendedPackage?.name || '入门商品图套餐';
+  return `
+    <section data-product-web-preview="ready" data-product-web-preview-state="${escapeHtml(state)}" class="rounded-xl border border-line bg-bg-900/40 p-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div class="text-xs font-semibold text-accent">客户打开网页时会看到什么</div>
+          <h2 class="mt-1 text-lg font-bold text-gray-100">Web 端成图预览</h2>
+          <p class="mt-1 max-w-3xl text-xs leading-relaxed text-gray-500">这里把真实生成图、接单标题、套餐信息和精选作品放到同一个网页预览里。你不用去每张卡片里找图，先看这一块就能判断客户看到的大概效果。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full border px-2.5 py-1 text-[11px] ${stateMeta.className}">${escapeHtml(stateMeta.label)}</span>
+          <a href="#productGeneratedShots" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-[11px] text-gray-300 transition hover:bg-bg-700">查看单张方案</a>
+          <a href="#productDeliveryPanel" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-[11px] text-gray-300 transition hover:bg-bg-700">查看交付检查</a>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.3fr)_320px]">
+        <div data-product-web-preview-hero="${escapeHtml(heroItem?.id || 'empty')}" class="overflow-hidden rounded-lg border border-line/70 bg-bg-950/50">
+          <div class="flex items-center justify-between gap-3 border-b border-line/60 bg-bg-800/65 px-3 py-2">
+            <div class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-rose-400/80"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-amber-400/80"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/80"></span>
+            </div>
+            <div class="min-w-0 flex-1 truncate rounded-full border border-line/50 bg-bg-900/70 px-3 py-1 text-center text-[10px] text-gray-500">studgoon.local/product-showcase/${escapeHtml(showcase.productName || 'preview')}</div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div class="relative">
+              ${renderProductWebPreviewImage(heroItem || {}, { hero: true })}
+              <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                <span class="rounded-full border px-2 py-0.5 text-[10px] ${shotStatusClass(heroItem?.status)}">${escapeHtml(shotStatusLabel(heroItem?.status))}</span>
+                <span class="rounded-full border px-2 py-0.5 text-[10px] ${qualityBadgeClass(heroQuality.level)}">${heroQuality.score || 0} · ${escapeHtml(heroQuality.label || '待生成')}</span>
+              </div>
+            </div>
+            <div class="flex flex-col justify-between border-t border-line/60 bg-bg-900/70 p-4 lg:border-l lg:border-t-0">
+              <div>
+                <div class="text-[11px] text-gray-500">${escapeHtml(productLine)}</div>
+                <h3 class="mt-2 text-xl font-black leading-tight text-gray-100">${escapeHtml(serviceOffer.headline || showcase.serviceTitle || 'AI 商品图定制出图')}</h3>
+                <p class="mt-2 text-xs leading-relaxed text-gray-400">${escapeHtml(serviceOffer.subheadline || showcase.serviceSubtitle || '主图、海报、详情页、社媒封面一站式生成')}</p>
+              </div>
+              <div class="mt-4 space-y-2">
+                <div class="rounded-lg border border-line/60 bg-bg-800/55 px-3 py-2">
+                  <div class="text-[10px] text-gray-500">推荐套餐</div>
+                  <div class="mt-1 text-sm font-semibold text-gray-100">${escapeHtml(packageName)}</div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-lg border border-line/60 bg-bg-800/55 px-2 py-2">
+                    <div class="text-[10px] text-gray-500">已成图</div>
+                    <div class="text-base font-bold text-emerald-300">${metrics.completed || imageCount}</div>
+                  </div>
+                  <div class="rounded-lg border border-line/60 bg-bg-800/55 px-2 py-2">
+                    <div class="text-[10px] text-gray-500">待生成</div>
+                    <div class="text-base font-bold ${metrics.pending ? 'text-amber-300' : 'text-gray-200'}">${metrics.pending || 0}</div>
+                  </div>
+                  <div class="rounded-lg border border-line/60 bg-bg-800/55 px-2 py-2">
+                    <div class="text-[10px] text-gray-500">橱窗</div>
+                    <div class="text-base font-bold text-accent">${escapeHtml(storefront.statusLabel || '待素材')}</div>
+                  </div>
+                </div>
+                <div class="rounded-lg border border-accent/20 bg-accent/5 px-3 py-2 text-[11px] leading-relaxed text-accent/85">${escapeHtml(stateMeta.note)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-line/70 bg-bg-800/35 p-3">
+          <div class="text-xs font-semibold text-gray-100">客户视角判断</div>
+          <div class="mt-3 space-y-2">
+            <div class="flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2">
+              <span class="text-[11px] text-gray-500">网页主图</span>
+              <span class="text-[11px] font-semibold ${heroItem?.imageUrl ? 'text-emerald-300' : 'text-amber-300'}">${heroItem?.imageUrl ? '已显示真实图' : '等待生成'}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2">
+              <span class="text-[11px] text-gray-500">预览作品</span>
+              <span class="text-[11px] font-semibold text-gray-200">${imageCount}/${items.length}</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-bg-900/45 px-3 py-2">
+              <span class="text-[11px] text-gray-500">交付状态</span>
+              <span class="text-[11px] font-semibold text-gray-200">${escapeHtml(clientPack?.deliveryBrief?.statusLabel || '待补齐')}</span>
+            </div>
+          </div>
+          <p class="mt-3 text-[11px] leading-relaxed text-gray-500">如果这里看起来不够像能接单的展示页，先回到单张方案里重跑主图、海报和详情页图。</p>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        ${items.map(item => {
+          const quality = item.quality || {};
+          const decision = quality.deliveryDecision || {};
+          const commercial = quality.commercialDecision || {};
+          return `
+            <article data-product-web-preview-item="${escapeHtml(item.id)}" data-product-web-preview-image="${item.imageUrl ? 'true' : 'false'}" class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/45">
+              ${renderProductWebPreviewImage(item)}
+              <div class="space-y-2 p-2.5">
+                <div>
+                  <div class="truncate text-[11px] font-semibold text-gray-100">${escapeHtml(item.title)}</div>
+                  <div class="mt-0.5 truncate text-[10px] text-gray-500">${escapeHtml(item.channel)} · ${escapeHtml(item.visualStyle)}</div>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <span class="rounded-full border px-2 py-0.5 text-[10px] ${shotStatusClass(item.status)}">${escapeHtml(shotStatusLabel(item.status))}</span>
+                  <span class="rounded-full border px-2 py-0.5 text-[10px] ${deliveryDecisionClass(decision.level)}">${escapeHtml(decision.label || '待生成')}</span>
+                  <span class="rounded-full border px-2 py-0.5 text-[10px] ${commercialDecisionClass(commercial.status)}">${escapeHtml(commercial.label || '待生成')}</span>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+}
+
 function renderClientDeliveryPack(project, showcase, clientPack) {
   const pack = clientPack || buildProductClientDeliveryPackage(project);
   const brief = pack.deliveryBrief || {};
@@ -1794,6 +2029,7 @@ export function renderProductImageView() {
 
       ${renderShowcaseExamplePanel(showcase)}
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
+      ${renderProductWebPreview(showcase, clientPack, outputReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
@@ -1969,7 +2205,7 @@ export function renderProductImageView() {
             </div>
           </div>
 
-          <div class="rounded-xl border border-line bg-bg-900/40 p-4">
+          <div id="productGeneratedShots" class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-4">
               <div>
                 <h2 class="text-sm font-semibold text-gray-100">要生成的商品图</h2>
@@ -2005,7 +2241,7 @@ export function renderProductImageView() {
           </div>
         </section>
 
-        <aside data-product-column="delivery" class="order-3 xl:order-3 space-y-4 min-w-0 xl:sticky xl:top-20">
+        <aside id="productDeliveryPanel" data-product-column="delivery" class="order-3 xl:order-3 space-y-4 min-w-0 xl:sticky xl:top-20">
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex items-center justify-between gap-3">
               <div>

@@ -101,6 +101,17 @@ function readProductContract(page) {
       hasProductTemplateStarter: !!document.querySelector('[data-product-template-starter="ready"]'),
       hasProductTemplateMap: !!document.querySelector('[data-product-template-map="ready"]'),
       hasProductReferenceLibrary: !!document.querySelector('[data-product-reference-library="ready"]'),
+      hasProductWebPreview: !!document.querySelector('[data-product-web-preview="ready"]'),
+      productWebPreviewState: document.querySelector('[data-product-web-preview]')?.getAttribute('data-product-web-preview-state') || '',
+      productWebPreviewHero: document.querySelector('[data-product-web-preview-hero]')?.getAttribute('data-product-web-preview-hero') || '',
+      productWebPreviewItems: document.querySelectorAll('[data-product-web-preview-item]').length,
+      productWebPreviewImages: document.querySelectorAll('[data-product-web-preview-image="true"]').length,
+      flowGuideBeforeWebPreview: !!document.querySelector('[data-product-flow-guide="ready"]') && !!document.querySelector('[data-product-web-preview="ready"]')
+        ? document.querySelector('[data-product-flow-guide="ready"]').compareDocumentPosition(document.querySelector('[data-product-web-preview="ready"]')) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0,
+      webPreviewBeforeWorkspace: !!document.querySelector('[data-product-web-preview="ready"]') && !!document.querySelector('[data-product-workspace-layout="three-column"]')
+        ? document.querySelector('[data-product-web-preview="ready"]').compareDocumentPosition(document.querySelector('[data-product-workspace-layout="three-column"]')) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0,
       templateStarterBeforeGallery: !!document.querySelector('[data-product-template-starter="ready"]') && !!document.querySelector('[data-product-template-gallery="ready"]')
         ? document.querySelector('[data-product-template-starter="ready"]').compareDocumentPosition(document.querySelector('[data-product-template-gallery="ready"]')) & Node.DOCUMENT_POSITION_FOLLOWING
         : 0,
@@ -170,6 +181,11 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-template-starter="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-order-wizard="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-web-preview="ready"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Web 端成图预览' })).toBeVisible();
+  await expect(page.locator('[data-product-web-preview="ready"]')).toHaveAttribute('data-product-web-preview-state', 'empty');
+  await expect(page.locator('[data-product-web-preview-item]')).toHaveCount(4);
+  await expect(page.locator('[data-product-web-preview-image="false"]')).toHaveCount(4);
   await expect(page.getByRole('heading', { name: '先点一个模板，系统会帮你填好大部分内容' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '我想直接出一整套图' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '我想照着案例改' })).toBeVisible();
@@ -244,6 +260,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await page.locator('#btnProductApplySamplePack').click();
   await expect(page.locator('#productNameInput')).toHaveValue('降噪蓝牙耳机');
   await expect(page.getByRole('heading', { name: '产品结构线稿' })).toBeVisible();
+  await expect(page.locator('[data-product-web-preview-item]')).toHaveCount(6);
   await page.locator('#productShowcaseExampleSelect').selectOption('electronics_noise_canceling_earbuds');
   await page.locator('#btnProductApplyExample').click();
   await expect(page.locator('#productNameInput')).toHaveValue('降噪蓝牙耳机');
@@ -273,6 +290,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#btnProductOptimizePrompts').click();
+  await expect(page.locator('[data-product-web-preview-item]')).toHaveCount(6);
+  await expect(page.locator('[data-product-web-preview-hero]')).not.toHaveAttribute('data-product-web-preview-hero', 'empty');
   await openProductAdvancedSettings(page);
   await page.locator('#productPromptTemplateSelect').selectOption('amazon_compliance_main');
   await openProductAdvancedSettings(page);
@@ -350,6 +369,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductTemplateStarter: true,
     hasProductTemplateMap: true,
     hasProductReferenceLibrary: true,
+    hasProductWebPreview: true,
+    productWebPreviewState: 'empty',
+    productWebPreviewItems: 6,
+    productWebPreviewImages: 0,
+    flowGuideBeforeWebPreview: 4,
+    webPreviewBeforeWorkspace: 4,
     templateStarterBeforeGallery: 4,
     workspaceBeforeReferenceLibrary: 4,
     hasProductTemplateGallery: true,

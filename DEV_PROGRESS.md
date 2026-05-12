@@ -123,3 +123,7 @@
 - 商品图接单页新手降噪 V2：首屏改为“不会用就从这里开始”，主入口文案变为“就用这个模板开始 / 套用这个案例 / 去填客户商品资料”；主表单改名为“客户商品资料”，将商品名、品类、卖点、外观、品牌调性、目标人群和参考图前置。
 - 高级模型和单张图用途折叠到“高级设置：模型和单张图用途”，右侧模块文案从 Prompt/Quality Gate/Commercial Quality 等工程词改为“出图前提示词检查 / 成图和下载 / 能不能交付 / 接单展示质量 / 客户看到后的效果”。
 - 更新 `tests/e2e/product-images.spec.js`，新增高级设置展开 helper，验证折叠后的模型、用途模板和模板层仍可操作；验证通过 `node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。构建通过但仍有既有 `app-comic` 503.86 kB chunk 警告。本轮未写入、输出或提交任何真实 API Key。
+- 商品图 Web 端成图预览 V1：在接单向导和三栏工作台之间新增“Web 端成图预览”，把真实成图、网页主图、接单标题、推荐套餐、橱窗状态和 4-6 张预览作品集中展示；未出图时显示网页占位稿，出图后自动替换成真实图片，并提供“查看单张方案 / 查看交付检查”跳转。
+- 更新 `tests/e2e/product-images.spec.js`，覆盖 Web 预览可见性、empty/partial/ready 状态入口、预览项数量、真实图标记、流程区 -> Web 预览 -> 工作台排序，以及生成方案后的预览项稳定性。
+- 验证通过 `node --check js/render/renderProductImages.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`、`git diff --check`。构建通过但仍有既有 `app-comic` 515.51 kB chunk 警告；本轮未写入、输出或提交任何真实 API Key。
+- 当前位置：商品图接单页进入“客户可视化预览”阶段；最新完成的是 Web 端预览闭环。剩余建议：单独拆分商品图/漫画 chunk，继续优化真实成图后的橱窗首屏截图和导出 HTML 预览。
