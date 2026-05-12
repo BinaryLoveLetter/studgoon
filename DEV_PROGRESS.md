@@ -113,3 +113,10 @@
 - 商品图商业化 Benchmark V2 live 扩容
 - 商品图批量生产安全阀
 - 商品图客户报价材料增强
+
+### 2026-05-13
+- 商品图接单工作台 UX 简化 V1：将首屏“模板启动区”重构为“商品接单向导”，用户打开页面先看到三条明确路径：快速做一套商品图、套用一个接单案例、自己填产品信息。
+- 页面结构调整为“接单向导 -> 接单流程 -> 三栏工作台 -> 端到端验收 -> 可选参考区”，把商品模板图库和真实样例库下移到主工作台之后，减少首次使用时的入口干扰。
+- 更新 `tests/e2e/product-images.spec.js`，新增向导、参考区和工作台排序断言；保留原有 `productSamplePackSelect`、`btnProductApplySamplePack`、`productShowcaseExampleSelect`、`btnProductApplyExample` 操作链。
+- 验证通过 `node --check js/render/renderProductImages.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。构建通过但仍有既有 `app-comic` 502.79 kB chunk 警告，后续可单独拆包处理。
+- 当前位置：商品图接单页进入“可用性整理”阶段；本轮完成首屏入口降噪，下一步建议继续做真实预览走查和术语精简，不涉及任何真实 API Key 写入、输出或提交。

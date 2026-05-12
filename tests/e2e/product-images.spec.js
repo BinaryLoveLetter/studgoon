@@ -97,10 +97,15 @@ function readProductContract(page) {
       hasEndToEndAcceptance: !!document.querySelector('[data-product-e2e-acceptance]'),
       endToEndAcceptanceStatus: document.querySelector('[data-product-e2e-acceptance]')?.getAttribute('data-product-e2e-acceptance') || '',
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
+      hasProductOrderWizard: !!document.querySelector('[data-product-order-wizard="ready"]'),
       hasProductTemplateStarter: !!document.querySelector('[data-product-template-starter="ready"]'),
       hasProductTemplateMap: !!document.querySelector('[data-product-template-map="ready"]'),
+      hasProductReferenceLibrary: !!document.querySelector('[data-product-reference-library="ready"]'),
       templateStarterBeforeGallery: !!document.querySelector('[data-product-template-starter="ready"]') && !!document.querySelector('[data-product-template-gallery="ready"]')
         ? document.querySelector('[data-product-template-starter="ready"]').compareDocumentPosition(document.querySelector('[data-product-template-gallery="ready"]')) & Node.DOCUMENT_POSITION_FOLLOWING
+        : 0,
+      workspaceBeforeReferenceLibrary: !!document.querySelector('[data-product-workspace-layout="three-column"]') && !!document.querySelector('[data-product-reference-library="ready"]')
+        ? document.querySelector('[data-product-workspace-layout="three-column"]').compareDocumentPosition(document.querySelector('[data-product-reference-library="ready"]')) & Node.DOCUMENT_POSITION_FOLLOWING
         : 0,
       hasProductTemplateGallery: !!document.querySelector('[data-product-template-gallery="ready"]'),
       hasProductBenchmarkGallery: !!document.querySelector('[data-product-benchmark-gallery="ready"]'),
@@ -154,18 +159,22 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'active');
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-template-starter="ready"]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '先从模板开始' })).toBeVisible();
-  await expect(page.getByText('入口关系')).toBeVisible();
+  await expect(page.locator('[data-product-order-wizard="ready"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '先选你要做什么图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '快速做一套商品图' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '套用一个接单案例' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '自己填产品信息' })).toBeVisible();
+  await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
+  await expect(page.locator('[data-product-column="delivery"]')).toBeVisible();
+  await expect(page.locator('[data-product-reference-library="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-template-gallery="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: '商品模板图' })).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-showcase-gallery-v2="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-commercial-benchmark-plan="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-benchmark-gallery-item]')).toHaveCount(18);
-  await expect(page.locator('[data-product-workspace-layout="three-column"]')).toBeVisible();
-  await expect(page.locator('[data-product-column="templates"]')).toBeVisible();
-  await expect(page.locator('[data-product-column="builder"]')).toBeVisible();
-  await expect(page.locator('[data-product-column="delivery"]')).toBeVisible();
   await expect(page.locator('[data-product-template-map="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: '模板地图' })).toBeVisible();
   await expect(page.locator('#productCategoryTemplateSelect')).toBeVisible();
@@ -184,7 +193,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByText('交付检查通过率')).toBeVisible();
   await expect(page.getByText('示例：').first()).toBeVisible();
   await expect(page.locator('#productShowcaseExampleSelect')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '先从模板开始' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '先选你要做什么图' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '成品管理' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '客户交付包' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Prompt Quality Gate' })).toBeVisible();
@@ -317,9 +326,12 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasEndToEndAcceptance: true,
     endToEndAcceptanceStatus: 'running',
     endToEndAcceptanceStages: 8,
+    hasProductOrderWizard: true,
     hasProductTemplateStarter: true,
     hasProductTemplateMap: true,
+    hasProductReferenceLibrary: true,
     templateStarterBeforeGallery: 4,
+    workspaceBeforeReferenceLibrary: 4,
     hasProductTemplateGallery: true,
     hasProductBenchmarkGallery: true,
     hasShowcaseGalleryV2: true,

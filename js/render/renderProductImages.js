@@ -673,49 +673,81 @@ function renderShowcaseExamplePanel(showcase) {
   const selected = getProductShowcaseExample(showcase.showcaseExampleId || PRODUCT_SHOWCASE_EXAMPLES[0].id);
   const selectedPack = getProductSamplePack(showcase.samplePackId || PRODUCT_SAMPLE_PACKS[0].id);
   return `
-    <div id="productTemplateStarter" data-product-template-starter="ready" class="rounded-xl border border-accent/25 bg-bg-900/55 p-4">
-      <div class="flex items-start justify-between gap-3 mb-3">
+    <div id="productTemplateStarter" data-product-template-starter="ready" data-product-order-wizard="ready" class="rounded-xl border border-accent/25 bg-bg-900/55 p-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div class="text-xs font-semibold text-accent">模板启动区</div>
-          <h2 class="mt-1 text-lg font-bold text-gray-100">先从模板开始</h2>
-          <p class="text-[11px] text-gray-500 mt-1">成套模板图用于一键填 Brief、说明图和展示方案；商品案例用于套用真实接单样板；单张 Prompt 模板在 Brief 区继续细调。</p>
+          <div class="text-xs font-semibold text-accent">商品接单向导</div>
+          <h2 class="mt-1 text-xl font-bold text-gray-100">先选你要做什么图</h2>
+          <p class="mt-1 max-w-3xl text-xs leading-relaxed text-gray-500">第一次使用按这个顺序走：先套一组模板或案例，再填商品信息，最后生成套图和客户交付包。参考图库已经放到页面底部，需要找灵感时再看。</p>
         </div>
-        <span class="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] text-accent">推荐入口</span>
+        <div class="grid grid-cols-3 gap-2 text-center text-[10px] text-gray-400">
+          ${[
+            ['1', '选用途/模板'],
+            ['2', '填商品信息'],
+            ['3', '生成交付'],
+          ].map(([number, label]) => `
+            <div class="min-w-[82px] rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2">
+              <div class="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-xs font-bold text-accent">${number}</div>
+              <div>${label}</div>
+            </div>
+          `).join('')}
+        </div>
       </div>
-      <div class="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">
-        <label class="block">
-          <span class="text-[11px] text-gray-500">成套模板图</span>
-          <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-            ${PRODUCT_SAMPLE_PACKS.map(pack =>
-              `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
-            ).join('')}
-          </select>
-          <p class="mt-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
-          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs text-emerald-300 transition">套用商品模板图</button>
-        </label>
-        <label class="block">
-          <span class="text-[11px] text-gray-500">商品案例</span>
-          <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
-            ${PRODUCT_SHOWCASE_EXAMPLES.map(example =>
-              `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
-            ).join('')}
-          </select>
-          <p class="mt-2 text-[11px] leading-relaxed text-gray-400">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)} · ${escapeHtml(selected.sellingPoints)}</p>
-          <button id="btnProductApplyExample" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">套用商品案例</button>
-        </label>
-        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
-          <div class="text-[11px] font-semibold text-gray-200">入口关系</div>
-          <div class="mt-2 space-y-2 text-[11px] leading-relaxed text-gray-500">
-            <div><span class="text-gray-300">成套模板图</span>：最快生成一整套接单展示。</div>
-            <div><span class="text-gray-300">模板提示词</span>：给单张图换用途和构图。</div>
-            <div><span class="text-gray-300">真实样例库</span>：只用于判断展示质量，不会自动改项目。</div>
+      <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div class="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-gray-100">快速做一套商品图</h3>
+            <span class="rounded-full border border-emerald-500/25 px-2 py-0.5 text-[10px] text-emerald-300">推荐</span>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <a href="#productTemplateGallery" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">看模板图</a>
-            <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">调单张模板</a>
-            <a href="#productBenchmarkGallery" class="rounded-lg border border-line bg-bg-700 px-3 py-1.5 text-[11px] text-gray-300 hover:bg-bg-600">看真实样例</a>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合马上接单展示：一键填商品 Brief、服务说明图和 6 张套图方案。</p>
+          <label class="mt-3 block">
+            <span class="text-[11px] text-gray-500">选择套图模板</span>
+            <select id="productSamplePackSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+              ${PRODUCT_SAMPLE_PACKS.map(pack =>
+                `<option value="${escapeHtml(pack.id)}" ${pack.id === selectedPack.id ? 'selected' : ''}>${escapeHtml(pack.name)}</option>`
+              ).join('')}
+            </select>
+          </label>
+          <p class="mt-2 min-h-[34px] text-[11px] leading-relaxed text-gray-400">${escapeHtml(selectedPack.description)}</p>
+          <button id="btnProductApplySamplePack" class="mt-2 w-full px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-medium text-emerald-300 transition">套用成套模板</button>
+        </div>
+
+        <div class="rounded-lg border border-accent/25 bg-accent/5 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-gray-100">套用一个接单案例</h3>
+            <span class="rounded-full border border-accent/25 px-2 py-0.5 text-[10px] text-accent">案例</span>
+          </div>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合不知道怎么填：直接复制一份真实接单样板，再改成自己的商品。</p>
+          <label class="mt-3 block">
+            <span class="text-[11px] text-gray-500">选择商品案例</span>
+            <select id="productShowcaseExampleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+              ${PRODUCT_SHOWCASE_EXAMPLES.map(example =>
+                `<option value="${escapeHtml(example.id)}" ${example.id === selected.id ? 'selected' : ''}>${escapeHtml(example.name)}</option>`
+              ).join('')}
+            </select>
+          </label>
+          <p class="mt-2 min-h-[34px] text-[11px] leading-relaxed text-gray-400">${escapeHtml(selected.category)} · ${escapeHtml(selected.serviceTitle)} · ${escapeHtml(selected.sellingPoints)}</p>
+          <button id="btnProductApplyExample" class="mt-2 w-full px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs font-medium text-accent transition">套用商品案例</button>
+        </div>
+
+        <div class="rounded-lg border border-line/60 bg-bg-800/45 p-3">
+          <h3 class="text-sm font-semibold text-gray-100">自己填产品信息</h3>
+          <p class="mt-1 min-h-[34px] text-[11px] leading-relaxed text-gray-400">适合已有客户资料：直接进入 Brief 区，填商品名、卖点、平台和风格。</p>
+          <div class="mt-3 space-y-2 text-[11px] leading-relaxed text-gray-400">
+            <div><span class="text-gray-200">先填：</span>商品名称、品类、卖点、外观细节</div>
+            <div><span class="text-gray-200">再选：</span>平台、视觉风格、模板提示词</div>
+            <div><span class="text-gray-200">最后：</span>生成套图并看右侧质检</div>
+          </div>
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <a href="#productNameInput" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">去填商品 Brief</a>
+            <a href="#productPromptTemplateSelect" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-center text-[11px] text-gray-200 hover:bg-bg-600">选择单张模板</a>
           </div>
         </div>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
+        <span>参考资料可选：</span>
+        <a href="#productTemplateGallery" class="rounded-full border border-line bg-bg-800 px-3 py-1 text-gray-300 hover:bg-bg-700">模板图库</a>
+        <a href="#productBenchmarkGallery" class="rounded-full border border-line bg-bg-800 px-3 py-1 text-gray-300 hover:bg-bg-700">真实样例库</a>
       </div>
     </div>
   `;
@@ -906,6 +938,25 @@ function renderProductBenchmarkGallery() {
         `).join('')}
       </div>
     </div>
+  `;
+}
+
+function renderProductReferenceLibrary(showcase) {
+  return `
+    <section data-product-reference-library="ready" class="space-y-4">
+      <div class="rounded-xl border border-line bg-bg-900/35 p-4">
+        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div>
+            <div class="text-xs font-semibold text-accent">可选参考区</div>
+            <h2 class="mt-1 text-lg font-bold text-gray-100">需要找灵感时再看这里</h2>
+            <p class="mt-1 text-xs leading-relaxed text-gray-500">这些不是第一步操作入口，只用于查模板、看真实样例和判断商业展示质量。</p>
+          </div>
+          <a href="#productTemplateStarter" class="rounded-lg border border-line bg-bg-800 px-3 py-2 text-center text-[11px] text-gray-300 hover:bg-bg-700">回到接单向导</a>
+        </div>
+      </div>
+      ${renderProductTemplateGallery(showcase)}
+      ${renderProductBenchmarkGallery()}
+    </section>
   `;
 }
 
@@ -1741,10 +1792,7 @@ export function renderProductImageView() {
       </div>
 
       ${renderShowcaseExamplePanel(showcase)}
-      ${renderProductTemplateGallery(showcase)}
-      ${renderProductBenchmarkGallery()}
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
-      ${renderProductAcceptancePanel(acceptanceReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
@@ -1990,6 +2038,9 @@ export function renderProductImageView() {
           ${renderClientDeliveryPack(project, showcase, clientPack)}
         </aside>
       </div>
+
+      ${renderProductAcceptancePanel(acceptanceReport)}
+      ${renderProductReferenceLibrary(showcase)}
     </div>
   `;
 }
