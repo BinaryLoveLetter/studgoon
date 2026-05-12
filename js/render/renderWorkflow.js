@@ -11,6 +11,7 @@ import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
+import { renderShortDramaAgentPanel } from './renderShortDramaAgent.js';
 
 export function renderWorkflowView() {
   const proj = getCurrentProject();
@@ -91,6 +92,7 @@ export function renderWorkflowView() {
       <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
     </div>
+    <div id="shortDramaAgentMount">${renderShortDramaAgentPanel(proj)}</div>
   `;
 
   setTimeout(() => {

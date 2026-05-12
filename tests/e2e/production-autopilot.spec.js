@@ -82,6 +82,8 @@ test('production autopilot reaches a comic delivery contract without video api',
   ]);
 
   await page.locator('.step-btn[data-step="2"]').click();
+  await expect(page.locator('[data-short-drama-agent-panel]')).toBeVisible();
+  await expect(page.locator('#btnRunShortDramaPipeline')).toBeVisible();
   await page.getByRole('button', { name: /制片|鍒剁墖/ }).first().click();
 
   await expect.poll(() => readAutopilotContract(page), {

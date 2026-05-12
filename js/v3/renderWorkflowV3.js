@@ -31,6 +31,7 @@ import { StoryboardAgent } from './StoryboardAgent.js';
 import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
+import { renderShortDramaAgentPanel } from '../render/renderShortDramaAgent.js';
 
 const $ = sel => document.querySelector(sel);
 
@@ -2186,6 +2187,8 @@ function V3WorkflowApp() {
           }}
         />
       </div>
+
+      <div class="mb-6" dangerouslySetInnerHTML=${{ __html: renderShortDramaAgentPanel(getCurrentProject()) }} />
 
       ${error ? html`
         <div class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">

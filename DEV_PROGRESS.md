@@ -16,23 +16,23 @@
 - **P0-4**: 真实接单视角质检升级 ✅
 - **P0-5**: Vite chunk 优化 ✅
 - **P1-1**: 客户视角质检交付闭环 ✅ — 接入交付摘要、最终清单、manifest、Markdown、交付包前端卡片、单测与 E2E
-- **提交**: P1-1 待本轮提交；P0/M2 基础提交为 c0f5445
+- **提交**: P1-1 已提交为 f291adc；P0/M2 基础提交为 c0f5445
 
 ### M2: Mini-Agent 引擎 (Phase 1) ✅
 - **日期**: 2026-05-12
 - **摘要**: 基于 Toonflow Multi-Agent 架构，创建 DirectorAgent → WriterAgent → StoryboardAgent 三级短剧流水线
-- **P1-2**: Agent 接入工作台 UI 草稿进行中 — 输入/类型/集数选择/一键创作/三阶段进度/结果折叠面板已在工作区但未纳入本轮 P1-1 提交
-- **修改文件**: `js/agents/DirectorAgent.js`, `WriterAgent.js`, `StoryboardAgent.js`, `index.js`, `prompts/*.js`
-- **测试**: `tests/agents.test.js` — 8 个用例全绿
-- **提交**: 待提交
+- **P1-2**: Agent 接入工作台 UI ✅ — 输入/类型/集数选择/一键创作/三阶段进度/结果折叠面板已接入 V3 工作台与旧版 workflow，并持久化到当前项目的 `shortDramaAgent`
+- **修改文件**: `js/agents/DirectorAgent.js`, `WriterAgent.js`, `StoryboardAgent.js`, `index.js`, `prompts/*.js`, `js/handlers/handlersShortDramaAgent.js`, `js/render/renderShortDramaAgent.js`, `js/v3/renderWorkflowV3.js`
+- **测试**: `tests/agents.test.js`、`tests/shortDramaAgentUi.test.js`、`tests/e2e/production-autopilot.spec.js` 覆盖 Agent 流水线、持久化 UI 和工作台可见性
+- **提交**: P1-2 待本轮提交
 
 ---
 
 ## 当前状态
 
-- **测试**: 15 个测试文件 / 154 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
-- **构建**: app-comic 499.55 kB, 零警告 ✅（仍接近 500 kB，保留为后续拆包技术债）
-- **工作区**: 有未提交改动（P1-1 待提交；P1-2 Agent UI 草稿暂不纳入本轮提交）
+- **测试**: 16 个测试文件 / 158 个测试用例 — 全部通过 ✅；E2E 3/3 通过 ✅
+- **构建**: app-comic 499.70 kB, app-agent-ui 8.95 kB, 零警告 ✅（app-comic 仍接近 500 kB，保留为后续拆包技术债）
+- **工作区**: P1-2 Mini-Agent UI 已验证，待本轮提交
 
 ---
 
@@ -52,7 +52,7 @@
 ## 需手动操作事项
 > AI 无法执行、需要用户手动操作的事项。
 
-- [ ] 将 Mini-Agent 引擎集成到工作台 UI（草稿已在工作区，需单独验证并提交）
+- [x] 将 Mini-Agent 引擎集成到工作台 UI（V3 工作台 + 旧版 workflow 已接入并验证）
 - [ ] 修复 render/handler 链的 18 个循环引用（已诊断，需要深度重构）
 - [ ] 部署前确认生产环境 `.env` 配置完整
 
@@ -63,8 +63,8 @@
 | # | 问题 | 严重度 | 状态 |
 |---|------|--------|------|
 | 1 | 18 个循环引用（render/handler 链） | 🟡 | 待处理 |
-| 2 | app-comic chunk 仍接近 500kB | 🟡 | 已优化到 496kB |
-| 3 | Mini-Agent 引擎未集成到工作台 UI | 🟡 | 草稿进行中，待单独验证 |
+| 2 | app-comic chunk 仍接近 500kB | 🟡 | 当前 499.70kB，零警告但余量偏小 |
+| 3 | Mini-Agent 结果尚未自动写入项目剧本/分镜资产 | 🟡 | UI 已接入，下一阶段需做结构化落库与一键转资产 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
 
 ---
@@ -72,6 +72,9 @@
 ## 变更日志
 
 ### 2026-05-12
+- P1-2: Mini-Agent UI 接入 V3 工作台与旧版 workflow，新增 `handleRunShortDramaPipeline()`，运行状态和结果持久化到当前项目的 `shortDramaAgent`，避免 `renderAll()` 后结果丢失。
+- P1-2: 新增短剧 Agent 面板渲染模块，支持待创作/运行中/已生成/失败状态、输入表单、阶段进度、节拍表/剧本/分镜折叠结果，并对用户输入与 Agent 文本做 HTML 转义。
+- P1-2: 新增 `tests/shortDramaAgentUi.test.js` 与 E2E 可见性断言；验证通过 `node --check js/handlers/handlersShortDramaAgent.js`、`node --check js/render/renderShortDramaAgent.js`、`node --check js/render/renderWorkflow.js`、`node --check js/app.js`、`node --check js/v3/renderWorkflowV3.js`、`npm.cmd test -- tests/shortDramaAgentUi.test.js tests/agents.test.js`、`npm.cmd test`、`npm.cmd run test:e2e`、`npm.cmd run build`。本轮未写入、输出或提交任何真实 API Key。
 - P1-1: 客户视角质检交付闭环补齐到商品图交付摘要、最终交付清单、manifest、客户交付包、Markdown 导出和交付包前端卡片；最终清单新增 `client_perspective` 强闸门，要求客户可接单率 ≥80% 且客户均分 ≥70。
 - P1-1: manifest 顶层输出完整 `clientPerspective` 报告，每张 shot 输出 `clientScore` 与 `clientChecks`，用于后续自动筛图、重跑和交付审查。
 - P1-1: 验证通过 `node --check js/product/ProductDelivery.js`、`node --check js/render/renderProductImages.js`、`npm.cmd test -- tests/productDelivery.test.js tests/productQuality.test.js tests/agents.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run test:e2e`；本轮未写入、输出或提交任何真实 API Key。

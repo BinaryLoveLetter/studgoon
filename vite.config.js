@@ -138,6 +138,7 @@ export default defineConfig({
               id.includes('/js/components/PipelinePanel') ||
               id.includes('/js/components/CharacterCard') ||
               id.includes('/js/components/CharacterBible')) return 'app-components-ui';
+          if (id.includes('/js/render/renderShortDramaAgent.js')) return 'app-agent-ui';
           
           if (id.includes('/js/pipeline/') ||
               id.includes('/js/agents/') ||
