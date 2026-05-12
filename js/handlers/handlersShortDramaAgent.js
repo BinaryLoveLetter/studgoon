@@ -1,6 +1,7 @@
 import { renderAll } from '../render.js';
 import { runShortDramaPipeline } from '../agents/index.js';
-import { forcePersist, getCurrentProject } from '../state.js';
+import { importShortDramaAgentToProject } from '../agents/shortDramaProjectAdapter.js';
+import { forcePersist, getCurrentProject, setView } from '../state.js';
 import { handleActionError, showToast } from '../utils.js';
 import { hideLoading, showLoading } from '../render/skeleton.js';
 
@@ -157,6 +158,32 @@ export async function handleRunShortDramaPipeline(e, target) {
     forcePersist();
     hideLoading();
     handleActionError(err, '短剧 Agent 流水线失败', { afterFn: renderAll });
+  } finally {
+    if (target) target.disabled = false;
+  }
+}
+
+export function handleImportShortDramaAgentToProject(e, target) {
+  const proj = getCurrentProject();
+  if (!proj) {
+    showToast('请先选择一个项目', false);
+    return;
+  }
+
+  if (!proj.shortDramaAgent?.result) {
+    showToast('请先生成短剧 Agent 结果', false);
+    return;
+  }
+
+  try {
+    if (target) target.disabled = true;
+    const summary = importShortDramaAgentToProject(proj, proj.shortDramaAgent);
+    forcePersist();
+    setView('storyboards');
+    showToast(`已转入项目：${summary.counts.scenesCreated} 个场景，${summary.counts.panelsCreated} 个分镜，${summary.counts.assetsCreated} 个资产任务`);
+    renderAll();
+  } catch (err) {
+    handleActionError(err, 'Agent 结果转入项目失败', { afterFn: renderAll });
   } finally {
     if (target) target.disabled = false;
   }

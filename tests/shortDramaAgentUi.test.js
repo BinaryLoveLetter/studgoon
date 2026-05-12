@@ -93,6 +93,36 @@ describe('ShortDramaAgent UI', () => {
     expect(host.querySelectorAll('[data-short-drama-agent-beat]')).toHaveLength(1);
     expect(host.querySelectorAll('[data-short-drama-agent-character]')).toHaveLength(2);
     expect(host.querySelector('#shortDramaConceptInput')?.value).toBe('电梯相遇');
+    expect(host.querySelector('#btnImportShortDramaAgentToProject')?.textContent).toContain('转入项目');
+    expect(host.querySelector('[data-short-drama-agent-import="idle"]')).toBeTruthy();
+  });
+
+  it('renders project import summary after transfer', () => {
+    const result = makeAgentResult();
+    const project = {
+      desc: '默认创意',
+      shortDramaAgent: {
+        ...createShortDramaAgentRecord('电梯相遇', {
+          genre: '都市甜宠',
+          episodeCount: 3,
+        }, result),
+        projectImport: {
+          importedAt: '2026-05-12T00:00:00.000Z',
+          counts: {
+            scenesCreated: 1,
+            panelsCreated: 1,
+            assetsCreated: 2,
+          },
+        },
+      },
+    };
+
+    const host = document.createElement('div');
+    host.innerHTML = renderShortDramaAgentPanel(project);
+
+    expect(host.querySelector('[data-short-drama-agent-import="ready"]')).toBeTruthy();
+    expect(host.querySelector('[data-short-drama-agent-import="ready"]')?.textContent).toContain('已转入项目数据');
+    expect(host.querySelector('#btnImportShortDramaAgentToProject')?.textContent).toContain('重新转入项目');
   });
 
   it('renders result HTML safely', () => {

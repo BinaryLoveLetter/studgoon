@@ -43,7 +43,7 @@ import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFi
 import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter, handleGenerateTurnaround, handleGenerateViewAngle, handleGenerateWardrobe, handleCameoVisionScore } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
-import { handleRunShortDramaPipeline } from './handlers/handlersShortDramaAgent.js';
+import { handleImportShortDramaAgentToProject, handleRunShortDramaPipeline } from './handlers/handlersShortDramaAgent.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
 import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF } from './handlers/handlersComic.js';
 import { migrateUnencryptedStorage } from './utils/crypto.js';
@@ -1022,6 +1022,7 @@ const CLICK_HANDLERS = {
   '.wf-step-btn': handleWfStepBtn,
   '#btnWfLlmConfig': handleWfLlmConfig,
   '#btnRunShortDramaPipeline': handleRunShortDramaPipeline,
+  '#btnImportShortDramaAgentToProject': handleImportShortDramaAgentToProject,
   '#btnGenerateLogline': handleGenerateLogline,
   '#btnWfRetry1': handleGenerateLogline,
   '#btnApproveLogline': handleApproveLogline,

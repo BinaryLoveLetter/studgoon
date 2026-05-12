@@ -25,6 +25,35 @@ function resultSummary(result = {}) {
   };
 }
 
+function formatDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString();
+}
+
+function renderProjectImportBox(projectImport, disabled = false) {
+  const counts = projectImport?.counts || {};
+  const importedAt = formatDate(projectImport?.importedAt);
+  const hasImported = !!projectImport?.importedAt;
+  return `
+    <div data-short-drama-agent-import="${hasImported ? 'ready' : 'idle'}" class="rounded-lg border border-line/40 bg-bg-800/25 px-3 py-3">
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-gray-200">${hasImported ? '已转入项目数据' : '可转入项目数据'}</div>
+          <div class="mt-1 text-[10px] text-gray-500">
+            ${hasImported
+              ? `场景 ${counts.scenesCreated || 0} · 分镜 ${counts.panelsCreated || 0} · 资产任务 ${counts.assetsCreated || 0}${importedAt ? ` · ${escapeHtml(importedAt)}` : ''}`
+              : '生成角色、剧本、分镜和待生图资产任务，供后续批量出图使用。'}
+          </div>
+        </div>
+        <button id="btnImportShortDramaAgentToProject" class="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50" ${disabled ? 'disabled' : ''}>
+          ${hasImported ? '重新转入项目' : '转入项目'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
 export function renderShortDramaAgentResult(result = {}) {
   const beatSheet = result.beatSheet || {};
   const script = result.script || {};
@@ -120,6 +149,7 @@ export function renderShortDramaAgentPanel(project = {}) {
   const result = agentState.result || null;
   const status = agentState.status || 'idle';
   const concept = agentState.concept || project.desc || '';
+  const projectImport = agentState.projectImport || null;
   const statusLabel = {
     idle: '待创作',
     running: '运行中',
@@ -174,6 +204,8 @@ export function renderShortDramaAgentPanel(project = {}) {
         </div>
 
         ${agentState.error ? `<div data-short-drama-agent-error class="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300">${escapeHtml(agentState.error)}</div>` : ''}
+
+        ${result ? renderProjectImportBox(projectImport, status === 'running') : ''}
 
         <div id="shortDramaResultBox" class="mt-3">
           ${result ? renderShortDramaAgentResult(result) : '<div class="rounded-lg border border-line/40 bg-bg-800/20 px-3 py-4 text-center text-[11px] text-gray-500">暂无 Agent 结果。</div>'}
