@@ -303,3 +303,13 @@
 - 验证说明：沙箱内 Playwright 首次启动 Chromium 被系统权限拦截，随后在真实项目环境重跑商品图 E2E 通过；内置浏览器插件本轮受本机 `AppData` 权限限制未完成截图，但 E2E 已覆盖真实 Chromium 页面合同。
 - 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
 → 当前位置：商品图接单区已补齐“成图后筛选作品库”的主要体验。下一步建议继续做案例页截图/导出，随后做批量交付 ZIP 打包。
+
+---
+
+## 2026-05-13 商品接单区案例截图/导出
+
+- 本轮完成：精选案例主页在原有 HTML 导出基础上，新增“导出截图说明”和“导出首图 PNG”两个出口；可把已标记案例整理成客户可读 Markdown，或生成 1080x1350 的接单首图画布。
+- 代码范围：`js/product/ProductPortfolioCase.js` 新增案例快照模型、Markdown 渲染和 PNG 画布渲染；`js/app.js` 接入导出按钮；`tests/productPortfolioCase.test.js` 与 `tests/e2e/product-images.spec.js` 增加覆盖。
+- 验证通过：`node --check js/product/ProductPortfolioCase.js`、`node --check js/app.js`、`node --check tests/productPortfolioCase.test.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productPortfolioCase.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。
+- 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
+→ 当前位置：商品接单区已具备“标记案例 → 导出案例页 HTML → 导出说明 Markdown → 导出首图 PNG”的展示闭环。下一步建议做批量交付 ZIP 打包。

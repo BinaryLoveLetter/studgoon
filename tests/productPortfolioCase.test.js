@@ -8,6 +8,9 @@ import {
   getPortfolioFilterOptions,
   buildPortfolioCaseGalleryHtml,
   buildPortfolioCaseExportHtml,
+  buildPortfolioCaseSnapshot,
+  renderPortfolioCaseSnapshotCanvas,
+  renderPortfolioCaseSnapshotMarkdown,
 } from '../js/product/ProductPortfolioCase.js';
 
 function makeShowcase(overrides = {}) {
@@ -181,6 +184,8 @@ describe('ProductPortfolioCase', () => {
       expect(html).toContain('精选案例主页');
       expect(html).toContain('测试商品');
       expect(html).toContain('portfolio-case-id');
+      expect(html).toContain('btnPortfolioExportSnapshotPack');
+      expect(html).toContain('btnPortfolioDownloadSnapshotPng');
     });
 
     it('applies category, purpose, style and search filters before rendering cards', () => {
@@ -222,6 +227,41 @@ describe('ProductPortfolioCase', () => {
       const html = buildPortfolioCaseExportHtml(cases);
       expect(html).toContain('测试商品');
       expect(html).toContain('高保湿');
+    });
+  });
+
+  describe('case snapshot export', () => {
+    it('builds a reusable snapshot model for a marked case', () => {
+      const sc = makeShowcase({ portfolioCaseMarked: true, portfolioCaseMarkedAt: Date.now() });
+      const [caseItem] = getPortfolioCases([{ id: 'p1', showcase: sc }]);
+      const snapshot = buildPortfolioCaseSnapshot(caseItem);
+
+      expect(snapshot.productName).toBe('测试商品');
+      expect(snapshot.sellingPoints).toEqual(expect.arrayContaining(['高保湿', '修护屏障']));
+      expect(snapshot.deliverables).toEqual(expect.arrayContaining(['白底主图', '小红书种草图']));
+      expect(snapshot.stats.map(item => item.label)).toEqual(expect.arrayContaining(['成图数', '质量分', '模型', '状态']));
+      expect(snapshot.markdownFileName).toContain('案例截图说明.md');
+      expect(snapshot.imageFileName).toContain('案例首图.png');
+    });
+
+    it('renders snapshot markdown without leaking internal scripts', () => {
+      const sc = makeShowcase({ portfolioCaseMarked: true, portfolioCaseMarkedAt: Date.now() });
+      const [caseItem] = getPortfolioCases([{ id: 'p1', showcase: sc }]);
+      const markdown = renderPortfolioCaseSnapshotMarkdown(caseItem);
+
+      expect(markdown).toContain('# 测试商品｜案例截图说明');
+      expect(markdown).toContain('## 卖点');
+      expect(markdown).toContain('高保湿');
+      expect(markdown).not.toMatch(/api[_-]?key|Bearer|sk-/i);
+    });
+
+    it('renders snapshot canvas with fixed poster dimensions', () => {
+      const sc = makeShowcase({ portfolioCaseMarked: true, portfolioCaseMarkedAt: Date.now() });
+      const [caseItem] = getPortfolioCases([{ id: 'p1', showcase: sc }]);
+      const canvas = renderPortfolioCaseSnapshotCanvas(caseItem);
+
+      expect(canvas.width).toBe(1080);
+      expect(canvas.height).toBe(1350);
     });
   });
 });

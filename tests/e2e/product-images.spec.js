@@ -104,6 +104,8 @@ function readProductContract(page) {
       hasPromoHeroDownload: !!document.querySelector('#btnPromoHeroDownloadPng'),
       hasPortfolioCaseGallery: !!document.querySelector('[data-product-section="portfolio-case-gallery"]'),
       hasPortfolioCaseExport: !!document.querySelector('#btnPortfolioExportHtml'),
+      hasPortfolioSnapshotExport: !!document.querySelector('#btnPortfolioExportSnapshotPack'),
+      hasPortfolioSnapshotPng: !!document.querySelector('#btnPortfolioDownloadSnapshotPng'),
       hasStressTestWorkbench: !!document.querySelector('[data-product-section="stress-test-workbench"]'),
       stressTestDryRunButtons: document.querySelectorAll('.stress-test-dryrun-btn').length,
       stressTestLiveButtons: document.querySelectorAll('.stress-test-live-btn').length,
@@ -272,6 +274,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-portfolio-filter-panel="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-portfolio-filter="decision"]')).toHaveCount(5);
   await expect(page.locator('[data-product-section="portfolio-case-gallery"]')).toBeVisible();
+  await expect(page.locator('#btnPortfolioExportSnapshotPack')).toBeVisible();
+  await expect(page.locator('#btnPortfolioDownloadSnapshotPng')).toBeVisible();
   await expect(page.locator('[data-product-section="stress-test-workbench"]')).toBeVisible();
   await expect(page.locator('.stress-test-dryrun-btn')).toHaveCount(8);
   await expect(page.locator('.stress-test-live-btn')).toHaveCount(8);
@@ -430,6 +434,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasPromoHeroDownload: true,
     hasPortfolioCaseGallery: true,
     hasPortfolioCaseExport: true,
+    hasPortfolioSnapshotExport: true,
+    hasPortfolioSnapshotPng: true,
     hasStressTestWorkbench: true,
     stressTestDryRunButtons: 8,
     stressTestLiveButtons: 8,

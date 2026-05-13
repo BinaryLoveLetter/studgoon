@@ -42,7 +42,7 @@ import {
 import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
 import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
 import { buildPromoHeroConfig, downloadPromoHero, loadPromoHeroBackgroundImage, renderPromoHeroToCanvas } from './product/ProductPromoHero.js';
-import { markShowcaseAsPortfolioCase, setShowcasePortfolioCase, getPortfolioCases, exportPortfolioCaseHtml } from './product/ProductPortfolioCase.js';
+import { markShowcaseAsPortfolioCase, setShowcasePortfolioCase, getPortfolioCases, exportPortfolioCaseHtml, renderPortfolioCaseSnapshotCanvas, renderPortfolioCaseSnapshotMarkdown } from './product/ProductPortfolioCase.js';
 import { runStressTestDryRun } from './product/ProductStressTest.js';
 import { renderClientFacingDeliveryMarkdown, renderInternalReviewMarkdown } from './product/ProductDeliveryPack.js';
 import { updateOrderStatus, setOrderClient, setOrderQuote, addOrderNote } from './product/ProductOrderManager.js';
@@ -1190,6 +1190,45 @@ function handlePortfolioExportHtml() {
   showToast(`已导出 ${allCases.length} 个案例的 HTML 作品集`);
 }
 
+function getPrimaryPortfolioCase() {
+  const project = getCurrentProject();
+  if (!project) return null;
+  const allCases = getPortfolioCases([project]);
+  return allCases[0] || null;
+}
+
+function handlePortfolioExportSnapshotPack() {
+  const primaryCase = getPrimaryPortfolioCase();
+  if (!primaryCase) {
+    showToast('暂无标记的接单案例，请先标记', false);
+    return;
+  }
+  const markdown = renderPortfolioCaseSnapshotMarkdown(primaryCase);
+  const safeName = (primaryCase.productName || '商品图案例').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(markdown, `${safeName}_案例截图说明.md`, 'text/markdown;charset=utf-8');
+  showToast('案例截图说明已导出');
+}
+
+function handlePortfolioDownloadSnapshotPng() {
+  const primaryCase = getPrimaryPortfolioCase();
+  if (!primaryCase) {
+    showToast('暂无标记的接单案例，请先标记', false);
+    return;
+  }
+  const canvas = renderPortfolioCaseSnapshotCanvas(primaryCase);
+  canvas.toBlob(blob => {
+    if (!blob) {
+      showToast('案例首图 PNG 导出失败', false);
+      return;
+    }
+    const safeName = (primaryCase.productName || '商品图案例').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+    const url = URL.createObjectURL(blob);
+    downloadUrl(url, `${safeName}_案例首图.png`);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast('案例首图 PNG 已导出');
+  }, 'image/png');
+}
+
 function handleStressTestDryRun(e, target) {
   const scenarioId = target.dataset.scenarioId;
   if (!scenarioId) return;
@@ -1538,6 +1577,8 @@ const CLICK_HANDLERS = {
   '#btnPortfolioToggleCaseMark': handlePortfolioToggleCaseMark,
   '.portfolio-case-unmark-btn': handlePortfolioCaseUnmark,
   '#btnPortfolioExportHtml': handlePortfolioExportHtml,
+  '#btnPortfolioExportSnapshotPack': handlePortfolioExportSnapshotPack,
+  '#btnPortfolioDownloadSnapshotPng': handlePortfolioDownloadSnapshotPng,
   '.stress-test-dryrun-btn': handleStressTestDryRun,
   '#btnStressTestClear': handleStressTestClear,
   '.stress-test-live-btn': handleStressTestLive,

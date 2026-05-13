@@ -10,6 +10,8 @@ import { escapeHtml } from '../utils.js';
 const COVER_WIDTH = 400;
 const COVER_HEIGHT = 300;
 const COVER_FONT = '"Microsoft YaHei", "PingFang SC", Arial, sans-serif';
+const SNAPSHOT_WIDTH = 1080;
+const SNAPSHOT_HEIGHT = 1350;
 
 function resolveShowcase(projectOrShowcase) {
   if (projectOrShowcase && projectOrShowcase.productShowcase) return projectOrShowcase.productShowcase;
@@ -220,6 +222,246 @@ export function generatePortfolioCaseCover(item, existingImage = null) {
   return drawCaseCoverCanvas(item, existingImage);
 }
 
+function splitCaseText(value, separator = /[,，、\n]/) {
+  return String(value || '')
+    .split(separator)
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
+function wrapCanvasText(ctx, text, maxWidth, maxLines = 99) {
+  const source = String(text || '').trim();
+  if (!source) return [];
+  const lines = [];
+  let line = '';
+  for (const char of source) {
+    const next = line + char;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = char;
+      if (lines.length >= maxLines) return lines;
+    } else {
+      line = next;
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  return lines;
+}
+
+function drawCanvasRoundRect(ctx, x, y, width, height, radius, fillStyle, strokeStyle = '') {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+  ctx.fillStyle = fillStyle;
+  ctx.fill();
+  if (strokeStyle) {
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function drawCaseSnapshotPill(ctx, label, x, y, options = {}) {
+  const text = String(label || '').trim();
+  if (!text) return { width: 0, height: 0 };
+  ctx.font = `${options.weight || 700} ${options.fontSize || 24}px ${COVER_FONT}`;
+  const width = Math.min(options.maxWidth || 390, ctx.measureText(text).width + (options.paddingX || 28) * 2);
+  const height = options.height || 50;
+  drawCanvasRoundRect(ctx, x, y, width, height, height / 2, options.fill || 'rgba(255,255,255,0.10)', options.stroke || '');
+  ctx.fillStyle = options.color || '#f8fafc';
+  ctx.fillText(text.length > 16 ? `${text.slice(0, 15)}...` : text, x + (options.paddingX || 28), y + height / 2 + 9);
+  return { width, height };
+}
+
+export function buildPortfolioCaseSnapshot(caseItem = {}) {
+  const sellingPoints = splitCaseText(caseItem.sellingPoints).slice(0, 6);
+  const deliverables = splitCaseText(caseItem.serviceDeliverables || '白底主图, 海报, 详情页, 社媒图').slice(0, 6);
+  const suggested = Array.isArray(caseItem.suggestedShowcase) ? caseItem.suggestedShowcase.slice(0, 6) : [];
+  const displayShots = suggested.map(item => ({
+    title: item.title || '精选成图',
+    categoryLabel: item.categoryLabel || item.categoryId || '商品图',
+    imageUrl: item.imageUrl || '',
+    qualityScore: item.qualityScore || 0,
+  }));
+
+  return {
+    version: 1,
+    caseId: caseItem.id || '',
+    productName: caseItem.productName || '商品图案例',
+    title: caseItem.serviceTitle || `${caseItem.productName || '商品'} AI 商品图案例`,
+    subtitle: caseItem.serviceSubtitle || '主图、海报、详情页、社媒封面一站式展示',
+    category: caseItem.category || '商品图',
+    platformId: caseItem.platformId || '',
+    coverImageUrl: caseItem.coverImageUrl || '',
+    sellingPoints,
+    deliverables,
+    displayShots,
+    stats: [
+      { label: '成图数', value: String(caseItem.totalShots || 0) },
+      { label: '质量分', value: String(caseItem.bestQualityScore || 0) },
+      { label: '模型', value: caseItem.coverModel || 'imge-2' },
+      { label: '状态', value: caseItem.commercialStatus || 'portfolio' },
+    ],
+    customerPitch: [
+      caseItem.portfolioSummary || '',
+      caseItem.serviceDeliverables ? `可交付：${caseItem.serviceDeliverables}` : '',
+      caseItem.serviceProcess ? `流程：${caseItem.serviceProcess}` : '',
+    ].filter(Boolean),
+    markdownFileName: `${(caseItem.productName || '商品图案例').replace(/[\\/:*?"<>|]/g, '-')}_案例截图说明.md`,
+    imageFileName: `${(caseItem.productName || '商品图案例').replace(/[\\/:*?"<>|]/g, '-')}_案例首图.png`,
+  };
+}
+
+export function renderPortfolioCaseSnapshotMarkdown(caseItem = {}) {
+  const snapshot = buildPortfolioCaseSnapshot(caseItem);
+  const lines = [
+    `# ${snapshot.productName}｜案例截图说明`,
+    '',
+    `服务标题：${snapshot.title}`,
+    `品类：${snapshot.category}`,
+    `平台：${snapshot.platformId || '通用'}`,
+    `模型：${snapshot.stats.find(item => item.label === '模型')?.value || 'imge-2'}`,
+    `成图数：${snapshot.stats.find(item => item.label === '成图数')?.value || 0}`,
+    `质量分：${snapshot.stats.find(item => item.label === '质量分')?.value || 0}`,
+    '',
+    '## 卖点',
+    ...(snapshot.sellingPoints.length ? snapshot.sellingPoints.map(item => `- ${item}`) : ['- 待补充商品卖点']),
+    '',
+    '## 交付内容',
+    ...(snapshot.deliverables.length ? snapshot.deliverables.map(item => `- ${item}`) : ['- 白底主图', '- 海报', '- 详情页', '- 社媒图']),
+    '',
+    '## 精选成图',
+    ...(snapshot.displayShots.length ? snapshot.displayShots.map(item => `- ${item.title}｜${item.categoryLabel}｜${item.qualityScore} 分`) : ['- 暂无可展示成图']),
+    '',
+    '## 客户说明',
+    ...(snapshot.customerPitch.length ? snapshot.customerPitch.map(item => `- ${item}`) : ['- 适合作为接单案例、店铺首图或客户沟通展示。']),
+  ];
+  return lines.join('\n');
+}
+
+export function renderPortfolioCaseSnapshotCanvas(caseItem = {}, options = {}) {
+  const snapshot = buildPortfolioCaseSnapshot(caseItem);
+  const canvas = document.createElement('canvas');
+  canvas.width = SNAPSHOT_WIDTH;
+  canvas.height = SNAPSHOT_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  const accent = options.accent || '#38bdf8';
+
+  const bg = ctx.createLinearGradient(0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+  bg.addColorStop(0, '#07111f');
+  bg.addColorStop(0.5, '#101827');
+  bg.addColorStop(1, '#14202f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, SNAPSHOT_WIDTH, 10);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.beginPath();
+  ctx.arc(920, 148, 220, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(120, 1190, 280, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `700 26px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.62)';
+  ctx.fillText('AI 商品图案例展示', 72, 112);
+
+  ctx.font = `900 70px ${COVER_FONT}`;
+  ctx.fillStyle = '#ffffff';
+  wrapCanvasText(ctx, snapshot.productName, 760, 2).forEach((line, index) => {
+    ctx.fillText(line, 72, 205 + index * 78);
+  });
+
+  ctx.font = `500 30px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  wrapCanvasText(ctx, snapshot.subtitle, 760, 2).forEach((line, index) => {
+    ctx.fillText(line, 76, 355 + index * 42);
+  });
+
+  const image = options.coverImage || null;
+  drawCanvasRoundRect(ctx, 650, 88, 358, 358, 34, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.13)');
+  if (image) {
+    try {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(650, 88, 358, 358);
+      ctx.clip();
+      ctx.drawImage(image, 650, 88, 358, 358);
+      ctx.restore();
+    } catch (_) {
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.font = `600 30px ${COVER_FONT}`;
+      ctx.fillText('案例图', 786, 280);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.font = `600 30px ${COVER_FONT}`;
+    ctx.fillText('案例图', 786, 280);
+  }
+
+  const statY = 500;
+  snapshot.stats.forEach((item, index) => {
+    const x = 72 + index * 238;
+    drawCanvasRoundRect(ctx, x, statY, 214, 128, 26, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.12)');
+    ctx.font = `700 32px ${COVER_FONT}`;
+    ctx.fillStyle = index === 2 ? '#f8fafc' : accent;
+    ctx.fillText(String(item.value).slice(0, 9), x + 24, statY + 58);
+    ctx.font = `500 21px ${COVER_FONT}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.52)';
+    ctx.fillText(item.label, x + 24, statY + 94);
+  });
+
+  drawCanvasRoundRect(ctx, 72, 680, 936, 214, 30, 'rgba(0,0,0,0.20)', 'rgba(255,255,255,0.12)');
+  ctx.font = `700 25px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillText('核心卖点', 112, 732);
+  let pillX = 112;
+  let pillY = 762;
+  for (const item of snapshot.sellingPoints.length ? snapshot.sellingPoints : ['接单展示', '商品图定制']) {
+    const pill = drawCaseSnapshotPill(ctx, item, pillX, pillY, { fill: 'rgba(56,189,248,0.14)', color: '#dff6ff', maxWidth: 390 });
+    pillX += pill.width + 14;
+    if (pillX > 780) {
+      pillX = 112;
+      pillY += 62;
+    }
+  }
+
+  drawCanvasRoundRect(ctx, 72, 934, 444, 262, 30, 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.12)');
+  drawCanvasRoundRect(ctx, 564, 934, 444, 262, 30, 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.12)');
+  ctx.font = `700 25px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillText('交付内容', 112, 990);
+  ctx.fillText('客户说明', 604, 990);
+
+  ctx.font = `500 27px ${COVER_FONT}`;
+  ctx.fillStyle = '#f8fafc';
+  snapshot.deliverables.slice(0, 4).forEach((item, index) => {
+    ctx.fillText(`${index + 1}. ${item}`.slice(0, 18), 112, 1044 + index * 43);
+  });
+
+  ctx.font = `500 24px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  wrapCanvasText(ctx, snapshot.customerPitch.join('；') || '适合作为接单案例、店铺首图或客户沟通展示。', 344, 4)
+    .forEach((line, index) => ctx.fillText(line, 604, 1044 + index * 38));
+
+  ctx.font = `500 22px ${COVER_FONT}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.46)';
+  ctx.fillText('适合发布到闲鱼 / 淘宝 / 小红书 / 朋友圈接单展示', 72, 1268);
+  drawCanvasRoundRect(ctx, 710, 1232, 298, 74, 22, accent);
+  ctx.font = `800 27px ${COVER_FONT}`;
+  ctx.fillStyle = '#020617';
+  ctx.fillText('可按需定制出图', 756, 1278);
+
+  return canvas;
+}
+
 export function buildPortfolioCaseGalleryHtml(cases = [], options = {}) {
   const filters = options.filters || getPortfolioFilterOptions(cases);
   const activeCategory = options.activeCategory || options.category || '';
@@ -256,6 +498,8 @@ export function buildPortfolioCaseGalleryHtml(cases = [], options = {}) {
       </select>
       <input id="portfolioFilterSearch" type="text" value="${escapeHtml(search)}" placeholder="搜索案例..." class="bg-bg-800 border border-line rounded px-2 py-1 text-xs text-gray-300 w-36 focus:outline-none" />
       <button id="btnPortfolioExportHtml" class="ml-auto px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs text-emerald-300 transition">导出案例页 HTML</button>
+      <button id="btnPortfolioExportSnapshotPack" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs text-sky-300 transition">导出截图说明</button>
+      <button id="btnPortfolioDownloadSnapshotPng" class="px-3 py-1.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">导出首图 PNG</button>
     </div>
   `;
 
