@@ -342,3 +342,38 @@ export async function handleComicExportAllPNG() {
     handleActionError(err, '导出失败');
   }
 }
+
+export async function handleComicThumbnailGrid() {
+  const mod = await import('../comic/comicEditor.js');
+  const container = document.getElementById('comicEditorArea');
+  if (!container || !mod.renderComicThumbnailGrid) return;
+
+  const html = mod.renderComicThumbnailGrid();
+  container.innerHTML = html;
+  showToast('🗂 缩略图总览模式，点击缩略图跳转对应页');
+}
+
+export async function handleComicExportConfirmPrep() {
+  const mod = await import('../comic/comicEditor.js');
+  if (!mod.renderComicExportConfirm) return;
+  const html = mod.renderComicExportConfirm();
+  const overlay = document.createElement('div');
+  overlay.id = 'comicExportConfirmOverlay';
+  overlay.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60';
+  overlay.innerHTML = `<div class="max-w-sm w-full mx-4">${html}</div>`;
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+}
+
+export function handleComicExportConfirm() {
+  const overlay = document.getElementById('comicExportConfirmOverlay');
+  if (overlay) overlay.remove();
+  handleComicExportAllPNG();
+}
+
+export function handleComicExportCancel() {
+  const overlay = document.getElementById('comicExportConfirmOverlay');
+  if (overlay) overlay.remove();
+}

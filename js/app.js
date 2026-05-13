@@ -57,7 +57,7 @@ import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLoglin
 import { handleModalConfirm } from './handlers/handlersModal.js';
 import { handleImportShortDramaAgentToProject, handleRunShortDramaPipeline, handleRunAgentFullPipeline } from './handlers/handlersShortDramaAgent.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
-import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF } from './handlers/handlersComic.js';
+import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF, handleComicThumbnailGrid, handleComicExportConfirmPrep, handleComicExportConfirm, handleComicExportCancel } from './handlers/handlersComic.js';
 import { migrateUnencryptedStorage } from './utils/crypto.js';
 import { setupGlobalErrorHandler } from './utils/errorHandler.js';
 import { startOnboarding, resetOnboarding } from './utils/onboarding.js';
@@ -1465,8 +1465,9 @@ const CLICK_HANDLERS = {
   '#btnComicAutoLayoutEmpty': handleComicAutoLayout,
   '#btnComicPreview': handleComicPreview,
   '#btnComicPreviewClose': handleComicPreviewClose,
-  '#btnComicExportPNG': handleComicExportPNG,
+  '#btnComicExportPNG': handleComicExportConfirmPrep,
   '#btnComicExportPDF': handleComicExportPDF,
+  '#btnComicThumbnailGrid': handleComicThumbnailGrid,
   '.comic-page-tab': handleComicSelectPage,
   '[data-comic-panel-id]': handleComicSelectPanel,
   '.comic-layout-btn': handleComicChangeLayout,

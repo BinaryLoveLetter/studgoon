@@ -82,6 +82,9 @@ export function renderComicView() {
         <button id="btnComicPreview" class="px-4 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 text-sm text-gray-300 transition">
           👁 预览
         </button>
+        <button id="btnComicThumbnailGrid" class="px-4 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 text-sm text-gray-300 transition">
+          🗂 缩略图
+        </button>
         <button id="btnComicExportPNG" class="px-4 py-2 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 text-sm text-violet-400 transition">
           📷 导出PNG
         </button>
@@ -360,4 +363,106 @@ export function renderComicPreview() {
   });
 
   return html;
+}
+
+export function renderComicThumbnailGrid() {
+  const proj = getCurrentProject();
+  if (!proj || comicPages.length === 0) return '';
+
+  const stats = {
+    totalPages: comicPages.length,
+    totalPanels: comicPages.reduce((sum, p) => sum + (p.panels?.length || 0), 0),
+    totalBubbles: comicPages.reduce((sum, p) => sum + (p.panels?.reduce((s, pan) => s + (pan.bubbles?.length || 0), 0) || 0), 0),
+    pagesWithImages: comicPages.filter(p => p.panels?.some(pan => !!pan.imageUrl)).length,
+  };
+
+  let html = `
+    <div class="mb-4 p-3 rounded-lg bg-bg-700/40 border border-line/20">
+      <div class="flex items-center gap-4 text-[11px]">
+        <span class="text-gray-400">📖 ${stats.totalPages} 页</span>
+        <span class="text-gray-400">🖼 ${stats.totalPanels} 分格</span>
+        <span class="text-gray-400">💬 ${stats.totalBubbles} 气泡</span>
+        <span class="text-gray-400">🖼 ${stats.pagesWithImages}/${stats.totalPages} 有素材</span>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+  `;
+
+  comicPages.forEach((page, pageIdx) => {
+    const layoutCSS = getLayoutCSS(page.layoutId);
+    const font = getComicFonts().find(f => f.id === page.fontId) || getComicFonts()[0];
+    const firstImage = page.panels?.find(p => !!p.imageUrl)?.imageUrl || '';
+
+    html += `
+      <div class="group cursor-pointer rounded-lg border border-line/30 bg-bg-700/30 hover:border-accent/40 hover:bg-bg-700/50 transition overflow-hidden"
+        data-comic-page-id="${escapeHtml(page.id)}" onclick="document.getElementById('comicPage_${escapeHtml(page.id)}')?.scrollIntoView({behavior:'smooth',block:'center'})">
+        <div class="aspect-[3/4] relative overflow-hidden bg-bg-900">
+          ${firstImage
+            ? `<img src="${escapeHtml(firstImage)}" class="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition" alt="" />`
+            : `<div class="w-full h-full flex items-center justify-center text-3xl text-gray-700">🖼</div>`
+          }
+          <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+          <div class="absolute bottom-1.5 left-1.5 right-1.5">
+            <div class="text-[10px] text-gray-300 font-medium truncate">第${pageIdx + 1}页</div>
+            <div class="text-[9px] text-gray-500">${page.panels?.length || 0} 格 · ${page.layoutId || '默认'}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+
+  html += `</div>
+    <div class="mt-4 flex items-center gap-2">
+      <button id="btnComicThumbnailBack" class="px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-xs text-gray-300 transition">← 返回编辑</button>
+    </div>
+  `;
+  return html;
+}
+
+export function renderComicExportConfirm() {
+  const proj = getCurrentProject();
+  if (!proj || comicPages.length === 0) return '';
+
+  const stats = {
+    totalPages: comicPages.length,
+    totalPanels: comicPages.reduce((sum, p) => sum + (p.panels?.length || 0), 0),
+    totalBubbles: comicPages.reduce((sum, p) => sum + (p.panels?.reduce((s, pan) => s + (pan.bubbles?.length || 0), 0) || 0), 0),
+    emptyPanels: comicPages.reduce((sum, p) => sum + (p.panels?.filter(pan => !pan.imageUrl).length || 0), 0),
+  };
+
+  const warnings = [];
+  if (stats.emptyPanels > 0) warnings.push(`${stats.emptyPanels} 个分格缺少素材图`);
+  if (stats.totalBubbles === 0) warnings.push('没有添加任何气泡/对白');
+
+  return `
+    <div class="p-4 rounded-xl bg-bg-700/40 border border-line/20">
+      <h3 class="text-sm font-semibold mb-3">📦 导出确认</h3>
+      <div class="grid grid-cols-3 gap-2 text-center text-[11px] mb-3">
+        <div class="rounded bg-bg-800 p-2">
+          <div class="text-lg">${stats.totalPages}</div>
+          <div class="text-gray-500">页数</div>
+        </div>
+        <div class="rounded bg-bg-800 p-2">
+          <div class="text-lg">${stats.totalPanels}</div>
+          <div class="text-gray-500">分格</div>
+        </div>
+        <div class="rounded bg-bg-800 p-2">
+          <div class="text-lg">${stats.totalBubbles}</div>
+          <div class="text-gray-500">对白</div>
+        </div>
+      </div>
+      ${warnings.length > 0 ? `
+        <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 mb-3">
+          ${warnings.map(w => `<div class="text-[11px] text-amber-400">⚠ ${w}</div>`).join('')}
+        </div>
+      ` : ''}
+      <div class="flex items-center gap-2 text-[10px] text-gray-500 mb-3">
+        <span>导出格式包含全部 ${stats.totalPages} 页漫剧，建议导出前先预览确认</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnComicExportConfirm" class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium transition">确认导出</button>
+        <button id="btnComicExportCancel" class="px-4 py-2 rounded-lg bg-bg-700 hover:bg-bg-600 text-xs text-gray-300 transition">取消</button>
+      </div>
+    </div>
+  `;
 }
