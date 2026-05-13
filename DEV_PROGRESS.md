@@ -43,9 +43,9 @@
 - **修改文件**: `js/agents/shortDramaAgentQuality.js`, `js/handlers/handlersShortDramaAgent.js`, `js/agents/shortDramaProjectAdapter.js`
 - **提交**: `1b2c3d4`
 
-### M7: 主线A — 短剧/漫剧全流程自动化 ✅ 4/5完成
+### M7: 主线A — 短剧/漫剧全流程自动化 ✅
 - **日期**: 2026-05-14
-- **提交**: b9b8606, e3ea435, b58c49b, b83a25d
+- **提交**: b9b8606, e3ea435, b58c49b, b83a25d, 52f3e31
 
 #### A1: 短剧概念→成片一键全流程 ✅
 - 新建 `js/pipeline/ProductionPipeline.js` — 8阶段统一管线编排器
@@ -65,12 +65,17 @@
 - renderComicThumbnailGrid() — 缩略图总览 + 点击跳转
 - renderComicExportConfirm() — 导出前确认弹窗
 
+#### A4: 字幕/TTS 集成优化 ✅
+- composeVideo() 按角色分配音色（character.voiceId + character.ttsProvider）
+- SubtitleExportPanel 增强为完整字幕编辑器：
+  - 彩色时间轴总览条（按分镜分段着色）
+  - 点击条目进入内联编辑模式（开始/结束时间 + 文本）
+  - 实时显示每条字幕时长与时间范围
+  - 导出 SRT/VTT 保持兼容
+
 #### A5: 短剧角色一致性锁 ✅
 - batchGenerateFromStoryboard() 自动锁定角色种子
 - 首个素材 simpleHash 锁定，后续分镜复用
-
-#### 剩余
-- **A4: 字幕/TTS 集成优化** — 角色独立音色 + 字幕时间轴可视化
 
 ### 技术债修复
 - renderCommon.js 重复工具函数 → 统一从 renderUtils.js
@@ -112,7 +117,7 @@
 | # | 问题 | 严重度 | 状态 |
 |---|------|--------|------|
 | 1 | 循环依赖已从18降到已修复 | 🟢 | ✅ 已修复 |
-| 2 | A4 字幕/TTS 集成优化 | 🟡 | 待推进 |
+| 2 | A4 字幕/TTS 集成优化 | 🟢 | ✅ 已完成 |
 | 3 | 移动端响应式适配 | 🟢 | 延后 |
 
 ---
@@ -123,9 +128,10 @@
 - A1: 新建 ProductionPipeline.js 8阶段管线编排器 + AgentPipelineProgressBar + V2/V3双入口
 - A2: TaskQueue 指数退避 + BatchProgressPanel 实时进度面板
 - A3: 漫剧缩略图总览 + 导出确认弹窗
+- A4: composeVideo 角色独立音色 + SubtitleExportPanel 可视化时间轴编辑
 - A5: batchGenerate 自动角色种子锁定
 - 技术债：打破3个循环依赖 + renderCommon 去重
-- 提交：b9b8606, e3ea435, b58c49b, b83a25d
+- 提交：b9b8606, e3ea435, b58c49b, b83a25d, 52f3e31
 
 ### 2026-05-13
 - 短剧 Agent 产物质检与导入闸门
