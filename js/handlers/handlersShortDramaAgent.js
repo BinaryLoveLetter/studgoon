@@ -1,6 +1,7 @@
 import { renderAll } from '../render.js';
 import { runShortDramaPipeline } from '../agents/index.js';
 import { importShortDramaAgentToProject } from '../agents/shortDramaProjectAdapter.js';
+import { evaluateShortDramaAgentQuality } from '../agents/shortDramaAgentQuality.js';
 import { queueStoryboardGeneration } from '../automation.js';
 import { forcePersist, getCurrentProject, setView } from '../state.js';
 import { handleActionError, showToast } from '../utils.js';
@@ -41,6 +42,7 @@ export function readShortDramaAgentForm() {
 
 export function createShortDramaAgentRecord(concept, config, result, extra = {}) {
   const summary = result?.summary || {};
+  const qualityReport = extra.qualityReport || (result ? evaluateShortDramaAgentQuality(result) : null);
   return {
     status: extra.status || 'ready',
     concept,
@@ -57,6 +59,7 @@ export function createShortDramaAgentRecord(concept, config, result, extra = {})
       style: summary.style || result?.beatSheet?.style || null,
     },
     result,
+    qualityReport,
     stageLog: Array.isArray(extra.stageLog) ? extra.stageLog : [],
     error: extra.error || '',
   };
@@ -137,10 +140,16 @@ export async function handleRunShortDramaPipeline(e, target) {
       updateProgress(stage);
     });
 
-    proj.shortDramaAgent = createShortDramaAgentRecord(concept, config, result, { stageLog });
+    const qualityReport = evaluateShortDramaAgentQuality(result);
+    proj.shortDramaAgent = createShortDramaAgentRecord(concept, config, result, { stageLog, qualityReport });
     forcePersist();
     hideLoading();
-    showToast(`短剧创作完成：${proj.shortDramaAgent.summary.episodes} 集，${proj.shortDramaAgent.summary.panels} 个分镜`);
+    const qualityText = qualityReport.status === 'pass'
+      ? '质检通过'
+      : qualityReport.status === 'warn'
+        ? '需复核'
+        : '需重跑';
+    showToast(`短剧创作完成：${proj.shortDramaAgent.summary.episodes} 集，${proj.shortDramaAgent.summary.panels} 个分镜，${qualityText}`);
     renderAll();
   } catch (err) {
     proj.shortDramaAgent = {
@@ -176,9 +185,18 @@ export function handleImportShortDramaAgentToProject(e, target) {
     return;
   }
 
+  const qualityReport = proj.shortDramaAgent.qualityReport || evaluateShortDramaAgentQuality(proj.shortDramaAgent.result);
+  proj.shortDramaAgent.qualityReport = qualityReport;
+  if (!qualityReport.importGate?.allowed) {
+    forcePersist();
+    showToast(`Agent 产物未通过转入闸门：${qualityReport.importGate?.message || '请先重跑风险阶段'}`, false);
+    renderAll();
+    return;
+  }
+
   try {
     if (target) target.disabled = true;
-    const summary = importShortDramaAgentToProject(proj, proj.shortDramaAgent);
+    const summary = importShortDramaAgentToProject(proj, proj.shortDramaAgent, { qualityReport });
     const queueResult = queueStoryboardGeneration({ sourceImportId: summary.importId });
     proj.shortDramaAgent.projectImport.queue = {
       queued: queueResult.queued,

@@ -24,9 +24,10 @@
 - **P1-2**: Agent 接入工作台 UI ✅ — 输入/类型/集数选择/一键创作/三阶段进度/结果折叠面板已接入 V3 工作台与旧版 workflow，并持久化到当前项目的 `shortDramaAgent`
 - **P1-3**: Agent 结果转入项目 ✅ — 一键把 Mini-Agent 输出转换为项目角色、待生图资产任务、剧本场景和分镜板，重复转入会替换上一版 Agent 托管脚本/分镜，避免堆重复内容
 - **P1-4**: Agent 分镜自动预检入队 ✅ — 转入项目后按本次 import 范围预检分镜 prompt/角色/已有资产，自动提交可生成分镜到 TaskQueue，并在 Agent 面板展示入队摘要
+- **P1-5**: Agent 产物质检与重跑策略 ✅ — 转入项目前评估导演节拍、剧本结构、分镜可生成性、角色/风格连续性，阻断严重产物并展示重跑建议
 - **修改文件**: `js/agents/DirectorAgent.js`, `WriterAgent.js`, `StoryboardAgent.js`, `index.js`, `prompts/*.js`, `js/handlers/handlersShortDramaAgent.js`, `js/render/renderShortDramaAgent.js`, `js/v3/renderWorkflowV3.js`
 - **测试**: `tests/agents.test.js`、`tests/shortDramaAgentUi.test.js`、`tests/shortDramaProjectAdapter.test.js`、`tests/taskQueue.test.js`、`tests/e2e/production-autopilot.spec.js` 覆盖 Agent 流水线、持久化 UI、项目导入映射、分镜预检入队和工作台可见性
-- **提交**: P1-2 已提交为 a0689c5；P1-3 已提交为 0aa39c3；P1-4 待本轮提交
+- **提交**: P1-2 已提交为 a0689c5；P1-3 已提交为 0aa39c3；P1-5 待本轮提交
 
 ### M3: 商品图接单区商用自助化 V2 ✅
 - **日期**: 2026-05-13
@@ -63,9 +64,9 @@
 
 ## 当前状态
 
-- **测试**: 26 个测试文件 / 414 个测试用例 — 全部通过 ✅
+- **测试**: 26 个测试文件 / 430 个测试用例 — 全部通过 ✅
 - **构建**: `npm.cmd run build` 通过 ✅；所有 chunk < 500kB ✅（循环引用从 18 降到 12）
-- **工作区**: P1/P2 优化已完成，待提交 Git
+- **工作区**: 已从商品图回到短剧区；Mini-Agent 产物质检与导入闸门已完成，待提交 Git
 
 ---
 
@@ -90,6 +91,7 @@
 - [x] 将 Mini-Agent 引擎集成到工作台 UI（V3 工作台 + 旧版 workflow 已接入并验证）
 - [x] 将 Mini-Agent 结果转入项目角色、剧本、分镜和待生图资产任务
 - [x] 将 Mini-Agent 转入后的分镜自动预检并提交到批量生图队列
+- [x] 将 Mini-Agent 结果转入前产物质检和重跑策略接入短剧 Agent 面板
 - [x] 修复 render/handler 链的循环引用（已从 18 降到 12）
 - [ ] 部署前确认生产环境 `.env` 配置完整
 
@@ -101,7 +103,7 @@
 |---|------|--------|------|
 | 1 | 12 个循环引用（render/handler 链） | 🟡 | 已从 18 降到 12，后续可继续优化 |
 | 2 | app-comic chunk 已低于 500kB | ✅ | 已拆分完成，当前 19.45kB |
-| 3 | Mini-Agent 入队后仍缺少独立的短剧交付包质量门 | 🟡 | 已自动预检入队，下一阶段可做 Agent 产物质检/重跑策略 |
+| 3 | Mini-Agent 入队后仍缺少独立的短剧交付包质量门 | ✅ | 已补齐 Agent 产物质检、导入闸门和重跑策略 |
 | 4 | V2 升级路线 Phase 2-6 未开始 | 🟢 | 后续规划 |
 | 5 | 商品图 live 压测样张尚未进入正式展示图库 | 🟢 | 已有 3 张本地样图，目录在 `local-artifacts/runninghub-live-pressure/2026-05-12T14-44-21-581Z`，不提交仓库 |
 
@@ -344,3 +346,15 @@
 - 测试环境：使用临时端口、临时 `STUDGOON_DB_FILE` 和临时 `STUDGOON_STORAGE_ROOT`，测试结束后停止后端进程；未写入仓库内 `backend/data`、`.env`、测试文件或代码。
 - 安全状态：RunningHub Key 只通过一次性进程环境变量传入临时后端；进度记录、代码、日志、diff 和提交内容均不包含真实 API Key 值；归档请求只发送图片 URL 和文件名，不发送供应商 key。
 → 当前位置：商品接单区“真实出图 → 后端代理 → 本地归档 → 本地 URL 可交付”的关键链路已实测通过。下一步可进入真实样张入正式作品库，或继续做 RunningHub 消耗统计/模板成功率记录。
+
+---
+
+## 2026-05-13 短剧 Agent 产物质检与导入闸门
+
+- 本轮完成：短剧区重新接回主线，新增 Mini-Agent 产物质检模块。Agent 输出完成后会评估导演节拍、剧本结构、分镜可生成性、角色/风格连续性，并生成分数、阻断项、复核项和重跑策略。
+- 导入闭环：Agent 结果转入项目之前会先过导入闸门；缺分镜、缺 prompt、缺角色设定等结构性阻断会禁止转入，非阻断质量问题会允许转入但在面板提示复核和重跑建议。
+- UI 范围：短剧 Agent 面板新增“Agent 产物质检”区，展示四个阶段评分、阻断项、复核项和重跑策略；转入卡片同步显示“可直接转入 / 可转入但需复核 / 先重跑再转入”状态。
+- 代码范围：新增 `js/agents/shortDramaAgentQuality.js`；接入 `handlersShortDramaAgent.js`、`shortDramaProjectAdapter.js`、`renderShortDramaAgent.js`；扩展 `tests/shortDramaProjectAdapter.test.js` 与 `tests/shortDramaAgentUi.test.js`。
+- 验证通过：`node --check` 覆盖本轮修改文件；`npm.cmd test -- tests/shortDramaProjectAdapter.test.js tests/shortDramaAgentUi.test.js`；`npm.cmd test -- tests/agents.test.js`；`npm.cmd test`（26 文件 / 430 用例）；`npm.cmd run build`；`npm.cmd run test:e2e -- tests/e2e/production-autopilot.spec.js`。
+- 安全状态：本轮未调用外部 API，未写入、输出或提交任何真实 API Key；`.env` 未进入暂存。
+→ 当前位置：短剧区已从“Agent 生成后直接转入/入队”升级为“Agent 生成 → 产物质检 → 导入闸门 → 分镜预检入队”。下一步建议做短剧交付包质量门：对漫剧页/字幕/角色一致性做最终交付前检查。

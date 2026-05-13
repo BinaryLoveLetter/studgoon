@@ -1,4 +1,5 @@
 import { generateId } from '../data.js';
+import { evaluateShortDramaAgentQuality } from './shortDramaAgentQuality.js';
 
 const SOURCE = 'short-drama-agent';
 const DEFAULT_NEGATIVE = 'blurry, lowres, bad anatomy, extra fingers, watermark, text overlay, logo';
@@ -405,6 +406,12 @@ export function importShortDramaAgentToProject(project, agentState, options = {}
   if (!agentState?.result) throw new Error('没有可转入的 Agent 结果');
 
   ensureProjectShape(project);
+  const qualityReport = options.qualityReport || agentState.qualityReport || evaluateShortDramaAgentQuality(agentState.result);
+  if (options.enforceQualityGate !== false && qualityReport?.importGate && !qualityReport.importGate.allowed) {
+    const err = new Error(qualityReport.importGate.message || 'Agent 产物未通过转入闸门');
+    err.qualityReport = qualityReport;
+    throw err;
+  }
   const importId = generateId('sd_import');
   const removed = options.replaceExisting === false ? { scripts: 0, storyboards: 0, pendingAssets: 0 } : removePreviousManagedOutput(project);
   const result = agentState.result;
@@ -449,10 +456,12 @@ export function importShortDramaAgentToProject(project, agentState, options = {}
       replacedStoryboards: removed.storyboards,
       removedPendingAssets: removed.pendingAssets,
     },
+    qualityReport,
   };
 
   if (!project.shortDramaAgent) project.shortDramaAgent = {};
   project.shortDramaAgent.projectImport = summary;
+  project.shortDramaAgent.qualityReport = qualityReport;
   return summary;
 }
 

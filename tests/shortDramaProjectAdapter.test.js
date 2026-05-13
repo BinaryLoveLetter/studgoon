@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { importShortDramaAgentToProject } from '../js/agents/shortDramaProjectAdapter.js';
+import { evaluateShortDramaAgentQuality } from '../js/agents/shortDramaAgentQuality.js';
 import { preflightStoryboardGeneration } from '../js/automation.js';
 
 function makeProject() {
@@ -78,6 +79,16 @@ function makeAgentState() {
 }
 
 describe('short drama project adapter', () => {
+  it('evaluates agent output before import and builds a rerun plan', () => {
+    const report = evaluateShortDramaAgentQuality(makeAgentState().result);
+
+    expect(report.readyForImport).toBe(true);
+    expect(report.importGate.allowed).toBe(true);
+    expect(report.stageReports.map(stage => stage.key)).toEqual(['beatSheet', 'script', 'storyboard', 'continuity']);
+    expect(report.score).toBeGreaterThan(0);
+    expect(report.rerunPlan).toBeDefined();
+  });
+
   it('imports agent output into project characters, script scenes and storyboard panels', () => {
     const project = makeProject();
     const agentState = makeAgentState();
@@ -106,6 +117,8 @@ describe('short drama project adapter', () => {
     expect(project.storyboards[0].panels[0].characterIds).toContain(project.characters[0].id);
     expect(project.storyboards[0].panels[0].assetIds).toContain(project.characters[0].assets[0].id);
     expect(project.shortDramaAgent.projectImport).toBe(summary);
+    expect(summary.qualityReport.readyForImport).toBe(true);
+    expect(project.shortDramaAgent.qualityReport).toBe(summary.qualityReport);
 
     const preflight = preflightStoryboardGeneration(project, { sourceImportId: summary.importId });
     expect(preflight).toMatchObject({
@@ -131,6 +144,26 @@ describe('short drama project adapter', () => {
     expect(preflight.blocked).toBe(1);
     expect(preflight.missingPrompt).toBe(1);
     expect(preflight.blockedPanelIds).toEqual([project.storyboards[0].panels[0].id]);
+  });
+
+  it('blocks import when agent output has no storyboard panels', () => {
+    const project = makeProject();
+    const agentState = makeAgentState();
+    agentState.result.storyboard.panels = [];
+
+    expect(() => importShortDramaAgentToProject(project, agentState)).toThrow(/分镜|转入|Agent/);
+    expect(project.storyboards).toHaveLength(0);
+  });
+
+  it('can bypass the quality gate for manual recovery imports', () => {
+    const project = makeProject();
+    const agentState = makeAgentState();
+    agentState.result.storyboard.panels = [];
+
+    const summary = importShortDramaAgentToProject(project, agentState, { enforceQualityGate: false });
+
+    expect(summary.qualityReport.readyForImport).toBe(false);
+    expect(project.storyboards).toHaveLength(1);
   });
 
   it('replaces previous managed script and storyboard on repeated import', () => {

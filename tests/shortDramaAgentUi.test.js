@@ -71,6 +71,8 @@ describe('ShortDramaAgent UI', () => {
       characters: 2,
       panels: 1,
     });
+    expect(record.qualityReport).toBeDefined();
+    expect(record.qualityReport.stageReports).toHaveLength(4);
     expect(record.stageLog).toHaveLength(1);
   });
 
@@ -90,11 +92,31 @@ describe('ShortDramaAgent UI', () => {
     expect(host.querySelector('[data-short-drama-agent-panel="ready"]')).toBeTruthy();
     expect(host.querySelector('[data-short-drama-agent-status="ready"]')?.textContent).toContain('已生成');
     expect(host.querySelector('[data-short-drama-agent-result="ready"]')).toBeTruthy();
+    expect(host.querySelector('[data-short-drama-agent-quality]')).toBeTruthy();
     expect(host.querySelectorAll('[data-short-drama-agent-beat]')).toHaveLength(1);
     expect(host.querySelectorAll('[data-short-drama-agent-character]')).toHaveLength(2);
     expect(host.querySelector('#shortDramaConceptInput')?.value).toBe('电梯相遇');
     expect(host.querySelector('#btnImportShortDramaAgentToProject')?.textContent).toContain('转入项目');
     expect(host.querySelector('[data-short-drama-agent-import="idle"]')).toBeTruthy();
+  });
+
+  it('disables project import when quality gate blocks the result', () => {
+    const result = makeAgentResult();
+    result.storyboard.panels = [];
+    const project = {
+      desc: '默认创意',
+      shortDramaAgent: createShortDramaAgentRecord('电梯相遇', {
+        genre: '都市甜宠',
+        episodeCount: 3,
+      }, result),
+    };
+
+    const host = document.createElement('div');
+    host.innerHTML = renderShortDramaAgentPanel(project);
+
+    expect(host.querySelector('[data-short-drama-agent-quality="block"]')).toBeTruthy();
+    expect(host.querySelector('#btnImportShortDramaAgentToProject')?.disabled).toBe(true);
+    expect(host.querySelector('#btnImportShortDramaAgentToProject')?.textContent).toContain('先处理质检');
   });
 
   it('renders project import summary after transfer', () => {
