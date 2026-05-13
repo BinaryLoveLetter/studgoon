@@ -44,6 +44,9 @@ import {
   PRODUCT_PORTFOLIO_PRESETS,
   PRODUCT_SERVICE_POSTER_TEMPLATES,
   PRODUCT_SERVICE_POSTER_THEMES,
+  DELIVERY_TEMPLATES,
+  selectDeliveryTemplate,
+  getDeliveryTemplate,
   buildProductClientDeliveryPackage,
   buildProductClientConversationPack,
   buildProductFinalDeliveryChecklist,
@@ -56,6 +59,7 @@ import {
 import {
   buildProductBatchActionSummary,
   buildProductClientPerspectiveReport,
+  buildProductOptimizationSuggestions,
   buildProductDisplayDecisionBoard,
   buildProductImagePortfolioLibrary,
   evaluateProductOutputs,
@@ -72,7 +76,25 @@ import {
 import { getTaskQueue } from '../automation.js';
 import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
-import { $ } from './renderCommon.js';
+import { $ } from './renderUtils.js';
+import {
+  PROMO_HERO_IDENTITIES,
+  PROMO_HERO_STYLES,
+  buildPromoHeroConfig,
+} from '../product/ProductPromoHero.js';
+import {
+  getPortfolioCases,
+  isShowcasePortfolioCase,
+  buildPortfolioCaseGalleryHtml,
+} from '../product/ProductPortfolioCase.js';
+import {
+  buildStressTestWorkbenchHtml,
+} from '../product/ProductStressTest.js';
+import { buildAestheticScoreHtml, buildBestHeroImageHtml } from '../product/ProductAestheticScore.js';
+import { buildTemplateSuccessRateHtml, buildCategoryTemplateRecommendHtml } from '../product/ProductTemplateSuccessRate.js';
+import { buildOrderManagementHtml } from '../product/ProductOrderManager.js';
+import { buildPricingCalculatorHtml } from '../product/ProductPricingCalculator.js';
+import { buildUsageTrackerHtml } from '../product/ProductUsageTracker.js';
 
 function optionList(items, selectedId) {
   return items.map(item =>
@@ -1347,6 +1369,8 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
         <div class="flex flex-wrap gap-2">
           <button id="btnProductUseLowCostModel" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">切到 imge-2</button>
           <button id="btnProductDownloadClientPack" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户作品集</button>
+          <button id="btnProductDownloadClientFacingMd" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户交付说明</button>
+          <button id="btnProductDownloadInternalReview" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-400 transition">导出内部复盘</button>
           <button id="btnProductCopyClientOffer" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制报价说明</button>
           <button class="product-download-storefront-html px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出橱窗 HTML</button>
         </div>
@@ -1447,6 +1471,24 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             .join('') || '<span class="text-[10px] text-gray-400">当前没有额外交付风险。</span>'}
         </div>
       </div>
+      <div data-product-delivery-template-selector class="mt-3 rounded-lg border border-line/40 bg-bg-900/35 p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-semibold text-gray-300">交付包模板</span>
+        </div>
+        <div class="mt-2 grid grid-cols-3 gap-1.5">
+          ${DELIVERY_TEMPLATES.map(t => {
+            const isCurrent = (showcase.deliveryTemplateId || 'full') === t.id;
+            return `
+              <button data-delivery-template="${t.id}" class="rounded px-2 py-1.5 text-[9px] transition ${isCurrent ? 'bg-accent/15 border border-accent/30 text-accent' : 'bg-bg-800 border border-line text-gray-400 hover:text-gray-200'}">
+                ${t.label}
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div class="mt-1 text-[9px] text-gray-600">
+          ${getDeliveryTemplate(showcase).description}
+        </div>
+      </div>
       <div data-product-client-perspective-delivery="${clientPerspective.overallTier || 'needs_work'}" data-product-client-perspective-delivery-rate="${clientPerspective.clientReadyRate || 0}" class="mt-4 rounded-lg border ${clientPerspective.clientReadyRate >= 80 ? 'border-emerald-500/30 bg-emerald-500/5' : clientPerspective.clientReadyRate >= 60 ? 'border-amber-500/30 bg-amber-500/5' : 'border-rose-500/30 bg-rose-500/5'} p-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1488,6 +1530,54 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           <div class="mt-2 text-[10px] text-rose-400">⚠️ 客户视角未达标，先优化后再发客户</div>
         ` : ''}
       </div>
+      <div data-product-confirmation-link class="mt-4 rounded-lg border border-line/40 bg-bg-900/35 p-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-gray-100">客户确认链接</div>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-400">生成可分享的交付确认摘要，支持一键复制发送给客户确认。</p>
+          </div>
+          <button id="btnProductGenerateConfirmation" class="shrink-0 px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-[10px] text-emerald-300 transition">生成链接</button>
+        </div>
+        <div id="product-confirmation-result" class="mt-3 hidden">
+          <textarea id="product-confirmation-text" readonly class="w-full bg-bg-800 border border-line rounded p-2 text-[10px] text-gray-300 leading-relaxed resize-none h-24"></textarea>
+          <button id="btnProductCopyConfirmation" class="mt-1.5 px-2.5 py-1 rounded bg-bg-800 hover:bg-bg-700 border border-line text-[10px] text-gray-300 transition">复制确认文案</button>
+        </div>
+      </div>
+      ${(() => {
+        const optSuggestions = buildProductOptimizationSuggestions(showcase);
+        if (!optSuggestions.suggestions.length) return '';
+        return `
+          <div data-product-optimization-suggestions="ready" class="mt-4 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold text-gray-100">优化建议</span>
+                  <span class="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] text-sky-300">${optSuggestions.summary}</span>
+                </div>
+                <p class="mt-1 text-[11px] leading-relaxed text-gray-400">以下建议基于客户视角质检结果自动生成，可一键应用到对应 Prompt。</p>
+              </div>
+              ${optSuggestions.autoApplicable ? `<button class="product-apply-all-suggestions px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[10px] text-sky-300 transition">一键应用可自动优化的建议</button>` : ''}
+            </div>
+            <div class="mt-3 space-y-2">
+              ${optSuggestions.suggestions.map(s => `
+                <div data-product-suggestion="${s.id}" class="rounded-lg border border-line/50 bg-bg-900/45 p-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-semibold ${s.priority === 'high' ? 'text-rose-300' : 'text-amber-300'}">${s.priority === 'high' ? '🔴' : '🟡'} ${escapeHtml(s.label)}</span>
+                        <span class="text-[10px] text-gray-500">影响 ${s.affectedShots.length} 张</span>
+                      </div>
+                      <div class="mt-1 text-[10px] text-gray-400">${escapeHtml(s.issue)}</div>
+                      <div class="mt-1 text-[10px] text-sky-300/80">💡 ${escapeHtml(s.action)}</div>
+                    </div>
+                    ${s.autoApplicable ? `<button class="product-apply-suggestion shrink-0 px-2 py-1 rounded bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 text-[9px] text-sky-300 transition" data-suggestion-id="${s.id}" data-suggestion-append="${escapeHtml(s.autoAppend || '')}">应用</button>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      })()}
       <div data-product-client-quote-sheet="ready" class="mt-4 rounded-lg border border-accent/20 bg-accent/5 p-3">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -1688,6 +1778,12 @@ function renderProductSimpleDecisionBoard(showcase, outputReport) {
 
 function renderProductPortfolioLibrary(showcase) {
   const library = buildProductImagePortfolioLibrary(showcase);
+  const isMarked = isShowcasePortfolioCase(showcase);
+  const caseBtn = library.items.length > 0
+    ? `<button id="btnPortfolioToggleCaseMark" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${isMarked ? 'bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300' : 'bg-accent/15 hover:bg-accent/25 border border-accent/30 text-accent'}">
+        ${isMarked ? '⭐ 已标记为接单案例（点击取消）' : '☆ 标记为接单案例'}
+       </button>`
+    : '<span class="text-[10px] text-gray-600">生成成图后可标记为案例</span>';
   const categoryRows = (library.categories.length ? library.categories : library.allCategories.slice(0, 4)).map(category => `
     <div data-product-portfolio-category="${escapeHtml(category.id)}" class="rounded-lg border border-line/60 bg-bg-900/35 p-3">
       <div class="flex items-start justify-between gap-2">
@@ -1713,7 +1809,10 @@ function renderProductPortfolioLibrary(showcase) {
           <div class="text-xs font-semibold text-gray-100">商品图作品库</div>
           <p class="mt-1 text-[11px] leading-relaxed text-gray-500">${escapeHtml(library.summary)}</p>
         </div>
-        <button id="btnProductExportPortfolioLibrary" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-[11px] text-gray-200 transition hover:bg-bg-600" ${library.total ? '' : 'disabled'}>导出作品库 JSON</button>
+        <div class="flex items-center gap-2">
+          ${caseBtn}
+          <button id="btnProductExportPortfolioLibrary" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-[11px] text-gray-200 transition hover:bg-bg-600" ${library.total ? '' : 'disabled'}>导出作品库 JSON</button>
+        </div>
       </div>
       <div class="mt-3 grid grid-cols-1 gap-2 2xl:grid-cols-2">
         ${categoryRows}
@@ -2044,6 +2143,17 @@ function renderProductOutputManager(showcase, outputReport) {
         ${escapeHtml(firstIssue)}
       </div>
       ${renderProductPortfolioLibrary(showcase)}
+      ${(() => {
+        const project = getCurrentProject();
+        if (!project) return '';
+        const allCases = getPortfolioCases([project]);
+        return buildPortfolioCaseGalleryHtml(allCases);
+      })()}
+      ${(() => {
+        const project = getCurrentProject();
+        const runs = project?.stressTestRuns || [];
+        return buildStressTestWorkbenchHtml(runs);
+      })()}
       ${outputReport.metrics.downloadable ? `
         <div class="mt-3 space-y-1.5">
           ${showcase.shots.filter(shot => shot.status === 'completed' && shot.imageUrl).slice(0, 4).map((shot, index) => `
@@ -2122,7 +2232,7 @@ function renderProductPromptQualityGate(report) {
   `;
 }
 
-function renderShotCard(shot) {
+function renderShotCard(shot, showcase = {}) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
   const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId);
@@ -2173,8 +2283,77 @@ function renderShotCard(shot) {
           <button class="product-copy-prompt px-2.5 py-1.5 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-[11px] text-gray-300 transition" data-shot-id="${escapeHtml(shot.id)}">复制 Prompt</button>
           <button class="product-delete-shot px-2.5 py-1.5 rounded-lg bg-bg-800 hover:bg-rose-500/10 border border-line hover:border-rose-500/30 text-[11px] text-gray-400 hover:text-rose-300 transition" data-shot-id="${escapeHtml(shot.id)}">删除</button>
         </div>
+        ${hasImage ? `<div class="mt-3">${buildAestheticScoreHtml(shot.id, shot, showcase)}</div>` : ''}
       </div>
     </article>
+  `;
+}
+
+function renderPromoHeroSection(showcase) {
+  const identityId = (showcase.promoHeroIdentityId || PROMO_HERO_IDENTITIES[0].id);
+  const styleId = (showcase.promoHeroStyleId || PROMO_HERO_STYLES[0].id);
+  const config = buildPromoHeroConfig(identityId, styleId, showcase);
+  const hasBackgroundImage = !!config.backgroundImageUrl;
+  const identityOptions = PROMO_HERO_IDENTITIES.map(i =>
+    `<option value="${escapeHtml(i.id)}" ${i.id === identityId ? 'selected' : ''}>${escapeHtml(i.icon)} ${escapeHtml(i.name)}</option>`).join('');
+  const styleOptions = PROMO_HERO_STYLES.map(s =>
+    `<option value="${escapeHtml(s.id)}" ${s.id === styleId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
+
+  return `
+    <div class="rounded-xl border border-line bg-bg-900/40 p-4" data-product-section="promo-hero">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-100 flex items-center gap-2">
+            <span class="text-base">🖼️</span> 一键生成接单首图 / 宣传图
+          </h2>
+          <p class="text-[11px] text-gray-500 mt-0.5">选身份 + 选风格，自动生成带文字排版的宣传首图。客户一滑到就知道你是干什么的。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnPromoHeroRefreshPreview" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">刷新预览</button>
+          <button id="btnPromoHeroDownloadPng" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">下载 PNG 首图</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4">
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-[11px] text-gray-500">选择身份</span>
+              <select id="promoHeroIdentitySelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                ${identityOptions}
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[11px] text-gray-500">选择风格</span>
+              <select id="promoHeroStyleSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
+                ${styleOptions}
+              </select>
+            </label>
+          </div>
+          <label class="block">
+            <span class="text-[11px] text-gray-500">大标题（留空用默认文案）</span>
+            <input id="promoHeroTitleInput" value="${escapeHtml(showcase.serviceTitle || '')}" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" placeholder="例如：AI 商品图定制出图" />
+          </label>
+          <label class="block">
+            <span class="text-[11px] text-gray-500">副标题（留空用默认文案）</span>
+            <textarea id="promoHeroSubtitleInput" rows="2" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-accent" placeholder="例如：主图、海报、详情页、社媒封面一站式生成">${escapeHtml(showcase.serviceSubtitle || '')}</textarea>
+          </label>
+          <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
+            💡 已经有跑好的商品图？系统会自动把第一张成图套用到首图右侧展示区。当前状态：${hasBackgroundImage ? '已找到可套用成图' : '暂无成图，先显示排版占位'}。
+          </div>
+        </div>
+
+        <div class="relative">
+          <div id="promoHeroPreviewContainer" data-promo-hero-preview="${hasBackgroundImage ? 'has-image' : 'fallback'}" class="rounded-lg border border-line bg-bg-900/60 flex items-center justify-center overflow-hidden" style="min-height:260px">
+            <div class="flex flex-col items-center gap-2 text-gray-500">
+              <span class="text-3xl">🎯</span>
+              <span class="text-[11px]">点击「刷新预览」查看效果</span>
+              <span class="text-[10px] text-gray-600">或点击「下载 PNG 首图」直接导出</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -2218,12 +2397,14 @@ export function renderProductImageView() {
       </div>
 
       ${renderShowcaseExamplePanel(showcase)}
+      ${renderPromoHeroSection(showcase)}
       ${renderProductWorkflowGuide(showcase, outputReport, clientPack, promptQualityReport, workflowGuide)}
       ${renderProductWebPreview(showcase, clientPack, outputReport)}
 
       <div data-product-workspace-layout="three-column" class="grid grid-cols-1 gap-5 xl:grid-cols-[280px_minmax(0,1fr)_360px] 2xl:grid-cols-[320px_minmax(0,1fr)_390px] items-start">
         <section data-product-column="templates" class="order-2 xl:order-1 space-y-4 min-w-0 xl:sticky xl:top-20">
           ${renderProductTemplateMapPanel(showcase, promptTemplate, visualStylePreset, benchmarkSummary)}
+          ${buildTemplateSuccessRateHtml(project, promptTemplate.id)}
         </section>
 
         <section data-product-column="builder" class="order-1 xl:order-2 space-y-4 min-w-0">
@@ -2288,6 +2469,10 @@ export function renderProductImageView() {
               <div class="rounded-lg border border-line/60 bg-bg-800/45 px-3 py-2 text-[11px] leading-relaxed text-gray-400">
                 系统会按 ${escapeHtml(categoryTemplate.name)} 和 ${escapeHtml(platformGuide.name)} 自动补全出图细节。
               </div>
+              ${(() => {
+                const recHtml = buildCategoryTemplateRecommendHtml(project, categoryTemplate.id);
+                return recHtml ? `<div class="mt-2">${recHtml}</div>` : '';
+              })()}
               <label class="block">
                 <span class="text-[11px] text-gray-500">画面风格</span>
                 <select id="productVisualStylePresetSelect" class="mt-1 w-full bg-bg-800 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -2419,7 +2604,7 @@ export function renderProductImageView() {
 
             ${shots.length ? `
               <div class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3">
-                ${shots.map(renderShotCard).join('')}
+                ${shots.map(shot => renderShotCard(shot, showcase)).join('')}
               </div>
             ` : `
               <div class="rounded-lg border border-dashed border-line/70 bg-bg-900/50 py-16 text-center">
@@ -2432,6 +2617,9 @@ export function renderProductImageView() {
         </section>
 
         <aside id="productDeliveryPanel" data-product-column="delivery" class="order-3 xl:order-3 space-y-4 min-w-0 xl:sticky xl:top-20">
+          ${(() => buildOrderManagementHtml(project))()}
+          ${(() => buildPricingCalculatorHtml(project))()}
+          ${(() => buildUsageTrackerHtml(project))()}
           <div class="rounded-xl border border-line bg-bg-900/40 p-4">
             <div class="flex items-center justify-between gap-3">
               <div>
@@ -2464,6 +2652,8 @@ export function renderProductImageView() {
               </div>
             ` : ''}
           </div>
+
+          ${buildBestHeroImageHtml(shots, showcase)}
 
           ${renderProductPromptQualityGate(promptQualityReport)}
 

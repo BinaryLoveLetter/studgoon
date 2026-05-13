@@ -1,5 +1,5 @@
 import { loadData, saveData, generateId } from './data.js';
-import { auditLog } from './audit.js';
+import { auditLog } from './auditLog.js';
 import { debounce } from './utils.js';
 
 const data = loadData();

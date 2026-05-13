@@ -134,8 +134,8 @@ describe('Modal Handler Split', () => {
     expect(mod.handleSubmitToApiModal).toBeTypeOf('function');
   });
 
-  it('handlersWorkflow should re-export handleModalConfirm', async () => {
+  it('handlersWorkflow 不再重导出 handleModalConfirm（已改为 app.js 直接从 handlersModal.js 导入以打破循环引用）', async () => {
     const mod = await import('../js/handlers/handlersWorkflow.js');
-    expect(mod.handleModalConfirm).toBeTypeOf('function');
+    expect(mod.handleModalConfirm).toBeUndefined();
   });
 });

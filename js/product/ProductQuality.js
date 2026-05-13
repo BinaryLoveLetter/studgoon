@@ -1149,3 +1149,86 @@ export function buildProductClientPerspectiveReport(projectOrShowcase = {}) {
         : `${needsWorkCount} 张成图客户视角需优化，优先处理视觉吸引力、产品还原度和平台适配`,
   };
 }
+
+export function buildProductOptimizationSuggestions(projectOrShowcase = {}) {
+  const report = buildProductClientPerspectiveReport(projectOrShowcase);
+  if (report.overallTier === 'excellent') return { suggestions: [], autoApplicable: false, summary: '客户视角已优秀，无需优化' };
+
+  const suggestions = [];
+  const failedChecks = {};
+
+  for (const sp of report.shotPerspectives) {
+    for (const check of sp.clientChecks) {
+      if (!check.passed) {
+        if (!failedChecks[check.id]) {
+          failedChecks[check.id] = { id: check.id, label: check.label, issue: check.issue, shotIds: [], shotTitles: [] };
+        }
+        failedChecks[check.id].shotIds.push(sp.shotId);
+        failedChecks[check.id].shotTitles.push(sp.title);
+      }
+    }
+  }
+
+  const VISUAL_APPEAL_APPENDS = [
+    'cinematic lighting', 'professional composition', 'depth of field',
+    'color palette', 'dramatic atmosphere', 'magazine quality',
+    'golden hour', 'rule of thirds', 'bokeh background',
+  ];
+  const PLATFORM_KEYWORDS = {
+    taobao: 'ecommerce, white background, packshot, detail page, listing',
+    jd: 'ecommerce, white background, packshot, premium, studio lighting',
+    xiaohongshu: 'social media, lifestyle, flat lay, aesthetic, 种草推荐',
+    douyin: 'social media, trendy, viral, 短视频封面',
+    amazon: 'amazon, ecommerce, white background, listing, compliance',
+  };
+
+  for (const [, check] of Object.entries(failedChecks)) {
+    if (check.id === 'visual_appeal') {
+      const appendKeywords = VISUAL_APPEAL_APPENDS.slice(0, 3).join(', ');
+      suggestions.push({
+        id: 'visual_appeal',
+        label: '视觉吸引力',
+        priority: 'high',
+        affectedShots: check.shotTitles,
+        issue: check.issue,
+        action: `在 Prompt 末尾追加视觉关键词：${appendKeywords}`,
+        autoAppend: `, ${appendKeywords}`,
+        autoApplicable: true,
+      });
+    } else if (check.id === 'brief_fidelity') {
+      suggestions.push({
+        id: 'brief_fidelity',
+        label: '产品还原度',
+        priority: 'high',
+        affectedShots: check.shotTitles,
+        issue: check.issue,
+        action: '在 Prompt 开头明确写入产品名称和核心卖点关键词',
+        autoAppend: null,
+        autoApplicable: false,
+      });
+    } else if (check.id === 'platform_fit') {
+      const showcase = resolveProductShowcase(projectOrShowcase);
+      const platformId = toText(showcase.platform || '');
+      const platformKeywords = PLATFORM_KEYWORDS[platformId] || 'ecommerce, social media, advertising';
+      suggestions.push({
+        id: 'platform_fit',
+        label: '平台适配',
+        priority: 'medium',
+        affectedShots: check.shotTitles,
+        issue: check.issue,
+        action: `追加平台关键词：${platformKeywords}`,
+        autoAppend: `, ${platformKeywords}`,
+        autoApplicable: true,
+      });
+    }
+  }
+
+  suggestions.sort((a, b) => (a.priority === 'high' ? -1 : 1));
+
+  const hasAutoApplicable = suggestions.some(s => s.autoApplicable);
+  const summary = suggestions.length === 0
+    ? '客户视角已达标'
+    : `${suggestions.length} 项优化建议，${hasAutoApplicable ? '部分可一键应用' : '需手动调整'}`;
+
+  return { suggestions, autoApplicable: hasAutoApplicable, summary };
+}

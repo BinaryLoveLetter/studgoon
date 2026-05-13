@@ -41,12 +41,19 @@ import {
 } from './product/ProductQuality.js';
 import { applyProductShowcaseExample, getProductSamplePack } from './product/ProductShowcaseExamples.js';
 import { downloadProductServicePoster } from './product/ProductServicePosterExport.js';
+import { buildPromoHeroConfig, downloadPromoHero, loadPromoHeroBackgroundImage, renderPromoHeroToCanvas } from './product/ProductPromoHero.js';
+import { markShowcaseAsPortfolioCase, setShowcasePortfolioCase, getPortfolioCases, exportPortfolioCaseHtml } from './product/ProductPortfolioCase.js';
+import { runStressTestDryRun } from './product/ProductStressTest.js';
+import { renderClientFacingDeliveryMarkdown, renderInternalReviewMarkdown } from './product/ProductDeliveryPack.js';
+import { updateOrderStatus, setOrderClient, setOrderQuote, addOrderNote } from './product/ProductOrderManager.js';
+import { buildQuoteText, calculatePrice } from './product/ProductPricingCalculator.js';
 
 // Handler imports
 import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport, readFileAsDataURL } from './handlers/handlersCommon.js';
 import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter, handleGenerateTurnaround, handleGenerateViewAngle, handleGenerateWardrobe, handleCameoVisionScore } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
-import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration, handleModalConfirm } from './handlers/handlersWorkflow.js';
+import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration } from './handlers/handlersWorkflow.js';
+import { handleModalConfirm } from './handlers/handlersModal.js';
 import { handleImportShortDramaAgentToProject, handleRunShortDramaPipeline } from './handlers/handlersShortDramaAgent.js';
 import { handleBtnGenBible, handleBtnRegenBible, handleBtnGenArcPlan, handleBtnRegenArcPlan, handleBtnGenSingleEp, handleBtnBatchGenEps, handleBtnOneClickCreate, handleToggleEpDetail, handleDelEpisode, handleEpToStoryboard, handleEpCopyScript, handleEpApprove, handleEpRegen, handleBtnSaveSeriesConfig, handleBtnSaveBible, handleBibleDelItemClick, handleBibleAddItemClick } from './handlers/handlersSeries.js';
 import { handleComicAddPage, handleComicAutoLayout, handleComicSelectPage, handleComicSelectPanel, handleComicChangeLayout, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicAddBubble, handleComicDeletePanel, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange, handleComicBubbleTextChange, handleComicBubbleDelete, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicPreview, handleComicPreviewClose, handleComicExportPNG, handleComicExportPDF } from './handlers/handlersComic.js';
@@ -695,6 +702,97 @@ function handleProductDownloadClientPack() {
   showToast('客户作品集已导出');
 }
 
+function handleProductDownloadClientFacingMd() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const showcase = ensureProductShowcase(project);
+  const markdown = renderClientFacingDeliveryMarkdown(project);
+  const safeName = (showcase.productName || 'product-delivery').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(markdown, `${safeName}_交付说明_客户版.md`, 'text/markdown;charset=utf-8');
+  showToast('客户交付说明已导出（不含内部技术细节）');
+}
+
+function handleProductDownloadInternalReview() {
+  const project = getCurrentProject();
+  if (!project) return;
+  saveProductBriefFromForm();
+  const showcase = ensureProductShowcase(project);
+  const markdown = renderInternalReviewMarkdown(project);
+  const safeName = (showcase.productName || 'product-review').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
+  downloadTextFile(markdown, `${safeName}_内部复盘版.md`, 'text/markdown;charset=utf-8');
+  showToast('内部复盘报告已导出（含技术细节）');
+}
+
+function handleProductOrderSaveInfo() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const clientName = document.getElementById('product-order-client-name-input')?.value || '';
+  const quoteVal = parseFloat(document.getElementById('product-order-quote-input')?.value) || 0;
+  setOrderClient(project, clientName, '');
+  setOrderQuote(project, quoteVal);
+  showToast('订单信息已保存');
+}
+
+function handleProductOrderAddNote() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const input = document.getElementById('product-order-note-input');
+  const note = input?.value?.trim();
+  if (!note) return;
+  addOrderNote(project, note);
+  input.value = '';
+  showToast('备注已添加');
+}
+
+function handleProductCopyQuote() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const quote = buildQuoteText(project);
+  navigator.clipboard.writeText(quote).then(() => {
+    showToast('报价文案已复制到剪贴板');
+  }).catch(() => showToast('复制失败'));
+}
+
+function handleProductApplyQuoteToOrder() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const price = calculatePrice({
+    shotCount: parseInt(document.getElementById('product-pricing-shot-count')?.textContent || 8, 10),
+    styleTier: document.getElementById('product-pricing-style-tier')?.value || 'commercial',
+    urgency: document.getElementById('product-pricing-urgency')?.value || 'normal',
+    commercialUse: document.getElementById('product-pricing-commercial-use')?.value || 'brand_small',
+    platformCount: document.getElementById('product-pricing-platform-count')?.value || 'single',
+    revisionRounds: parseInt(document.getElementById('product-pricing-revisions')?.value || 2, 10),
+  });
+  showcase.orderQuoteAmount = price.total;
+  showcase.orderStyleTier = price.styleTier;
+  showcase.orderUrgency = price.urgency;
+  showcase.orderCommercialUse = price.commercialUse;
+  showcase.orderPlatformCount = price.platformCount;
+  showcase.orderRevisionRounds = price.revisionRounds;
+  showToast(`报价 ¥${price.total} 已写入订单`);
+}
+
+function handleProductPricingChange(e) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const currentCount = parseInt(document.getElementById('product-pricing-shot-count')?.textContent || '0', 10) || 0;
+  const delta = e?.target?.closest('.product-pricing-inc') ? 1 : e?.target?.closest('.product-pricing-dec') ? -1 : 0;
+  const nextCount = Math.max(1, currentCount + delta);
+  showcase.orderQuoteShotCount = nextCount;
+  showcase.orderStyleTier = document.getElementById('product-pricing-style-tier')?.value || showcase.orderStyleTier || 'commercial';
+  showcase.orderUrgency = document.getElementById('product-pricing-urgency')?.value || showcase.orderUrgency || 'normal';
+  showcase.orderCommercialUse = document.getElementById('product-pricing-commercial-use')?.value || showcase.orderCommercialUse || 'brand_small';
+  showcase.orderPlatformCount = document.getElementById('product-pricing-platform-count')?.value || showcase.orderPlatformCount || 'single';
+  showcase.orderRevisionRounds = parseInt(document.getElementById('product-pricing-revisions')?.value || showcase.orderRevisionRounds || 2, 10);
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  setTimeout(() => render(true), 100);
+}
+
 function handleProductDownloadStorefrontHtml() {
   const project = getCurrentProject();
   if (!project) return;
@@ -942,6 +1040,160 @@ function handleProductDownloadServicePoster() {
   const showcase = saveProductBriefFromForm() || ensureProductShowcase(project);
   downloadProductServicePoster(showcase, `${showcase.productName || '商品图接单'}_服务说明图.png`);
   showToast('已导出服务说明图 PNG');
+}
+
+async function renderPromoHeroPreview(showToastOnDone = false) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const identityId = document.getElementById('promoHeroIdentitySelect')?.value || showcase.promoHeroIdentityId || 'product_service';
+  const styleId = document.getElementById('promoHeroStyleSelect')?.value || showcase.promoHeroStyleId || 'clean_business';
+  const serviceTitle = document.getElementById('promoHeroTitleInput')?.value || '';
+  const serviceSubtitle = document.getElementById('promoHeroSubtitleInput')?.value || '';
+  showcase.promoHeroIdentityId = identityId;
+  showcase.promoHeroStyleId = styleId;
+  showcase.serviceTitle = serviceTitle;
+  showcase.serviceSubtitle = serviceSubtitle;
+  showcase.updatedAt = Date.now();
+  forcePersist();
+
+  const config = buildPromoHeroConfig(identityId, styleId, showcase);
+  const previewContainer = document.getElementById('promoHeroPreviewContainer');
+  const existingCanvas = previewContainer?.querySelector('canvas');
+  if (existingCanvas) existingCanvas.remove();
+
+  const backgroundImage = await loadPromoHeroBackgroundImage(config.backgroundImageUrl);
+  const canvas = renderPromoHeroToCanvas(config, { backgroundImage });
+  canvas.style.width = '100%';
+  canvas.style.height = 'auto';
+  canvas.style.borderRadius = '8px';
+  if (previewContainer) {
+    previewContainer.innerHTML = '';
+    previewContainer.style.minHeight = 'auto';
+    previewContainer.appendChild(canvas);
+    previewContainer.dataset.promoHeroPreview = backgroundImage ? 'with-image' : 'fallback';
+  }
+  if (showToastOnDone) showToast(backgroundImage ? '首图预览已刷新，已套用当前成图' : '首图预览已刷新，暂无可加载成图');
+}
+
+function handlePromoHeroRefreshPreview() {
+  renderPromoHeroPreview(true).catch(error => {
+    console.error('[ProductPromoHero] preview failed:', error);
+    showToast('首图预览生成失败', false);
+  });
+}
+
+async function handlePromoHeroDownloadPng() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const identityId = document.getElementById('promoHeroIdentitySelect')?.value || showcase.promoHeroIdentityId || 'product_service';
+  const styleId = document.getElementById('promoHeroStyleSelect')?.value || showcase.promoHeroStyleId || 'clean_business';
+  const serviceTitle = document.getElementById('promoHeroTitleInput')?.value || '';
+  const serviceSubtitle = document.getElementById('promoHeroSubtitleInput')?.value || '';
+  showcase.promoHeroIdentityId = identityId;
+  showcase.promoHeroStyleId = styleId;
+  showcase.serviceTitle = serviceTitle;
+  showcase.serviceSubtitle = serviceSubtitle;
+  showcase.updatedAt = Date.now();
+  forcePersist();
+
+  const config = buildPromoHeroConfig(identityId, styleId, showcase);
+  const backgroundImage = await loadPromoHeroBackgroundImage(config.backgroundImageUrl);
+  const ok = downloadPromoHero(config, backgroundImage, {
+    onError: error => console.error('[ProductPromoHero] download failed:', error),
+  });
+  showToast(ok ? '首图 PNG 已下载' : '首图 PNG 导出失败', ok);
+}
+
+function handlePortfolioToggleCaseMark() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const showcase = ensureProductShowcase(project);
+  const result = markShowcaseAsPortfolioCase(showcase);
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast(result.marked ? '已标记为接单案例' : '已取消案例标记');
+  refreshProductView();
+}
+
+function handlePortfolioCaseUnmark(e, target) {
+  const caseId = target.dataset.caseId;
+  const project = getCurrentProject();
+  const targetCase = getPortfolioCases([project]).find(c => c.id === caseId);
+  if (!targetCase) return;
+  const showcase = ensureProductShowcase(project);
+  if (showcase.id !== targetCase.id && project.id !== targetCase.projectId) return;
+  setShowcasePortfolioCase(showcase, false);
+  showcase.updatedAt = Date.now();
+  forcePersist();
+  showToast('已取消案例标记');
+  refreshProductView();
+}
+
+function handlePortfolioExportHtml() {
+  const project = getCurrentProject();
+  if (!project) return;
+  const allCases = getPortfolioCases([project]);
+  if (!allCases.length) {
+    showToast('暂无标记的接单案例，请先标记', false);
+    return;
+  }
+  exportPortfolioCaseHtml(allCases);
+  showToast(`已导出 ${allCases.length} 个案例的 HTML 作品集`);
+}
+
+function handleStressTestDryRun(e, target) {
+  const scenarioId = target.dataset.scenarioId;
+  if (!scenarioId) return;
+  const project = getCurrentProject();
+  if (!project) return;
+
+  const report = runStressTestDryRun(scenarioId);
+  if (!project.stressTestRuns) project.stressTestRuns = [];
+  const existingIdx = project.stressTestRuns.findIndex(r => r.scenarioId === scenarioId);
+  if (existingIdx >= 0) {
+    project.stressTestRuns[existingIdx] = report;
+  } else {
+    project.stressTestRuns.push(report);
+  }
+  project.stressTestUpdatedAt = Date.now();
+  forcePersist();
+
+  const statusText = report.overallPassed ? '✅ 全部通过' : `❌ ${report.passedSteps}/${report.totalSteps} 步通过`;
+  showToast(`压测 [${report.scenarioName.split('—')[0].trim()}] ${statusText}`);
+  refreshProductView();
+}
+
+function handleStressTestClear() {
+  const project = getCurrentProject();
+  if (!project) return;
+  project.stressTestRuns = [];
+  project.stressTestUpdatedAt = Date.now();
+  forcePersist();
+  showToast('压测结果已清除');
+  refreshProductView();
+}
+
+function handleStressTestLive(e, target) {
+  const project = getCurrentProject();
+  if (!project) return;
+  const scenarioId = target.dataset.scenarioId || 'stress_skincare';
+  const report = runStressTestDryRun(scenarioId);
+  if (!report.overallPassed) {
+    if (!project.stressTestRuns) project.stressTestRuns = [];
+    const existingIdx = project.stressTestRuns.findIndex(r => r.scenarioId === scenarioId);
+    if (existingIdx >= 0) project.stressTestRuns[existingIdx] = report;
+    else project.stressTestRuns.push(report);
+    project.stressTestUpdatedAt = Date.now();
+    forcePersist();
+    showToast('Live 出图前置压测未通过，请先处理阻塞项', false);
+    refreshProductView();
+    return;
+  }
+
+  const count = queueProductShots(null, { regenerate: true, forceUnsafe: true });
+  showToast(count > 0 ? `Live 压测已提交 ${count} 张商品图任务` : 'Live 压测没有可提交任务', count > 0);
 }
 
 function handleProductGenerateShot(e, target) {
@@ -1200,6 +1452,19 @@ const CLICK_HANDLERS = {
   '#btnProductOneClickClientPack': handleProductOneClickClientPack,
   '#btnProductUseLowCostModel': handleProductUseLowCostModel,
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,
+  '#btnProductDownloadClientFacingMd': handleProductDownloadClientFacingMd,
+  '#btnProductDownloadInternalReview': handleProductDownloadInternalReview,
+  '#btnProductOrderSaveInfo': handleProductOrderSaveInfo,
+  '#btnProductOrderAddNote': handleProductOrderAddNote,
+  '#btnProductCopyQuote': handleProductCopyQuote,
+  '#btnProductApplyQuoteToOrder': handleProductApplyQuoteToOrder,
+  '.product-pricing-inc': handleProductPricingChange,
+  '.product-pricing-dec': handleProductPricingChange,
+  '#product-pricing-style-tier': handleProductPricingChange,
+  '#product-pricing-urgency': handleProductPricingChange,
+  '#product-pricing-commercial-use': handleProductPricingChange,
+  '#product-pricing-platform-count': handleProductPricingChange,
+  '#product-pricing-revisions': handleProductPricingChange,
   '.product-download-storefront-html': handleProductDownloadStorefrontHtml,
   '#btnProductCopyClientOffer': handleProductCopyClientOffer,
   '#btnProductCopyStorefront': handleProductCopyStorefront,
@@ -1220,9 +1485,26 @@ const CLICK_HANDLERS = {
   '#btnProductApplyServicePosterTemplate': handleProductApplyServicePosterTemplate,
   '#btnProductDownloadServicePoster': handleProductDownloadServicePoster,
   '#btnProductDownloadServicePosterInline': handleProductDownloadServicePoster,
+  '#btnPromoHeroRefreshPreview': handlePromoHeroRefreshPreview,
+  '#btnPromoHeroDownloadPng': handlePromoHeroDownloadPng,
+  '#btnPortfolioToggleCaseMark': handlePortfolioToggleCaseMark,
+  '.portfolio-case-unmark-btn': handlePortfolioCaseUnmark,
+  '#btnPortfolioExportHtml': handlePortfolioExportHtml,
+  '.stress-test-dryrun-btn': handleStressTestDryRun,
+  '#btnStressTestClear': handleStressTestClear,
+  '.stress-test-live-btn': handleStressTestLive,
   '.product-generate-shot': handleProductGenerateShot,
   '.product-copy-prompt': handleProductCopyPrompt,
   '.product-delete-shot': handleProductDeleteShot,
+  '.product-order-transition'(e, target) {
+    const action = target.dataset.orderAction;
+    if (action) {
+      const project = getCurrentProject();
+      if (!project) return;
+      const success = updateOrderStatus(project, action);
+      showToast(success ? '订单状态已更新' : '无效的状态变更');
+    }
+  },
   '#btnProductClearReference': handleProductClearReference,
 };
 

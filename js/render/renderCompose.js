@@ -2,7 +2,7 @@ import { getCurrentProject, openModal, setView } from '../state.js';
 import { escapeHtml, showToast } from '../utils.js';
 import { getComposeState, saveComposeState, getTransitions, getOutputFormats, exportSrtFile, exportVttFile } from '../compose.js';
 import { saveData } from '../data.js';
-import { $ } from './renderCommon.js';
+import { $ } from './renderUtils.js';
 import { mountComponent } from '../components/mount.js';
 import { SubtitleExportPanel } from '../components/PipelinePanel.js';
 import { CAMERA_TRANSITIONS, KEYFRAME_MODES } from '../v3/schema.js';

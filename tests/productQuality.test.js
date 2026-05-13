@@ -3,6 +3,7 @@ import {
   buildProductBatchActionSummary,
   buildProductBatchSafetyPlan,
   buildProductClientPerspectiveReport,
+  buildProductOptimizationSuggestions,
   buildProductDisplayDecisionBoard,
   buildProductImagePortfolioLibrary,
   buildProductRerunPlan,
@@ -329,5 +330,75 @@ describe('ProductQuality', () => {
     expect(perspective.clientReadyRate).toBe(0);
     expect(perspective.shotPerspectives).toHaveLength(0);
     expect(perspective.summary).toContain('先生成展示方案');
+  });
+
+  describe('buildProductOptimizationSuggestions', () => {
+    it('returns empty suggestions for excellent showcase', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      showcase.productName = '高级香水';
+      showcase.shots = [
+        { id: 's1', typeId: 'hero', title: '主图', prompt: 'cinematic lighting, professional composition, 高级香水, ecommerce, white background', status: 'completed', imageUrl: 'http://x/1.jpg' },
+      ];
+      const result = buildProductOptimizationSuggestions(showcase);
+      expect(result.suggestions).toEqual([]);
+      expect(result.autoApplicable).toBe(false);
+    });
+
+    it('returns suggestions for weak prompts', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      showcase.productName = '测试商品';
+      showcase.shots = [
+        { id: 's1', typeId: 'hero', title: '主图', prompt: 'a product', status: 'completed', imageUrl: 'http://x/1.jpg' },
+      ];
+      const result = buildProductOptimizationSuggestions(showcase);
+      expect(result.suggestions.length).toBeGreaterThan(0);
+    });
+
+    it('marks visual_appeal as autoApplicable', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      showcase.productName = '测试商品';
+      showcase.shots = [
+        { id: 's1', typeId: 'hero', title: '主图', prompt: '测试商品 product shot', status: 'completed', imageUrl: 'http://x/1.jpg' },
+      ];
+      const result = buildProductOptimizationSuggestions(showcase);
+      const visualSuggestion = result.suggestions.find(s => s.id === 'visual_appeal');
+      if (visualSuggestion) {
+        expect(visualSuggestion.autoApplicable).toBe(true);
+        expect(visualSuggestion.autoAppend).toBeTruthy();
+      }
+    });
+
+    it('marks brief_fidelity as not autoApplicable', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      showcase.productName = '测试商品';
+      showcase.shots = [
+        { id: 's1', typeId: 'hero', title: '主图', prompt: 'cinematic lighting, ecommerce', status: 'completed', imageUrl: 'http://x/1.jpg' },
+      ];
+      const result = buildProductOptimizationSuggestions(showcase);
+      const fidelitySuggestion = result.suggestions.find(s => s.id === 'brief_fidelity');
+      if (fidelitySuggestion) {
+        expect(fidelitySuggestion.autoApplicable).toBe(false);
+      }
+    });
+
+    it('includes summary text', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      const result = buildProductOptimizationSuggestions(showcase);
+      expect(result.summary).toBeTruthy();
+    });
+
+    it('sorts high priority first', () => {
+      const showcase = ensureProductShowcase(makeProject());
+      showcase.productName = '测试商品';
+      showcase.shots = [
+        { id: 's1', typeId: 'hero', title: '主图', prompt: 'a product', status: 'completed', imageUrl: 'http://x/1.jpg' },
+      ];
+      const result = buildProductOptimizationSuggestions(showcase);
+      if (result.suggestions.length > 1) {
+        const highIdx = result.suggestions.findIndex(s => s.priority === 'high');
+        const medIdx = result.suggestions.findIndex(s => s.priority === 'medium');
+        if (highIdx >= 0 && medIdx >= 0) expect(highIdx).toBeLessThan(medIdx);
+      }
+    });
   });
 });

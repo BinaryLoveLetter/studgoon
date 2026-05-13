@@ -9,7 +9,6 @@ import { batchGenerateFromProject } from '../automation.js';
 import { getComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend } from '../compose.js';
 import { saveAllEditableFields, readProjectConfig, handleFileImport } from './handlersCommon.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
-export { handleModalConfirm } from './handlersModal.js';
 
 export function handleAutoRun(e, target) {
   const conceptInput = document.getElementById('conceptInput');

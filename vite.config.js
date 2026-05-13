@@ -133,6 +133,7 @@ export default defineConfig({
             if (id.includes('stripe')) return 'vendor-stripe';
             return 'vendor';
           }
+          if (id.includes('/js/render/renderUtils.js')) return 'app-utils-core';
           if (id.includes('/js/components/PipelineProgressBar') || 
               id.includes('/js/components/AppearanceConsistencyChecker') ||
               id.includes('/js/components/PipelinePanel') ||
@@ -150,6 +151,8 @@ export default defineConfig({
           if (id.includes('/js/comic/comicExport.js')) return 'app-comic-export';
           if (id.includes('/js/comic/')) return 'app-comic';
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
+          if (id.includes('/js/render/renderProductImages.js')) return 'app-render-product';
+          if (id.includes('/js/render/')) return 'app-render';
           if (id.includes('/js/utils/eventEmitter') || 
               id.includes('/js/utils/errorHandler') || 
               id.includes('/js/utils/characterTemplate') ||

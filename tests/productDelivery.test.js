@@ -17,6 +17,10 @@ import {
   renderProductStorefrontHtml,
   renderProductStorefrontMarkdown,
   scanProductDeliveryPayloadForSecrets,
+  DELIVERY_TEMPLATES,
+  selectDeliveryTemplate,
+  getDeliveryTemplate,
+  generateClientConfirmationLink,
 } from '../js/product/ProductDelivery.js';
 import {
   applyProductSamplePack,
@@ -323,5 +327,145 @@ describe('ProductDelivery', () => {
       patternId: expect.any(String),
     });
     expect(JSON.stringify(scan)).not.toContain(value);
+  });
+});
+
+describe('DELIVERY_TEMPLATES', () => {
+  it('has three templates', () => {
+    expect(DELIVERY_TEMPLATES.length).toBe(3);
+  });
+
+  it('compact has minimal sections', () => {
+    const compact = DELIVERY_TEMPLATES.find(t => t.id === 'compact');
+    expect(compact.sections.length).toBe(3);
+  });
+
+  it('branded has the most sections', () => {
+    const branded = DELIVERY_TEMPLATES.find(t => t.id === 'branded');
+    expect(branded.sections.length).toBeGreaterThan(5);
+  });
+
+  it('selectDeliveryTemplate sets template id on showcase', () => {
+    const showcase = {};
+    selectDeliveryTemplate(showcase, 'compact');
+    expect(showcase.deliveryTemplateId).toBe('compact');
+  });
+
+  it('getDeliveryTemplate returns correct template', () => {
+    const template = getDeliveryTemplate({});
+    expect(template.id).toBe('full');
+  });
+
+  it('getDeliveryTemplate returns fallback for unknown id', () => {
+    const showcase = { deliveryTemplateId: 'unknown' };
+    const template = getDeliveryTemplate(showcase);
+    expect(template).toBeDefined();
+    expect(template.id).toBe('full');
+  });
+
+  it('getDeliveryTemplate respects showcase.deliveryTemplateId', () => {
+    const showcase = { deliveryTemplateId: 'compact' };
+    const template = getDeliveryTemplate(showcase);
+    expect(template.id).toBe('compact');
+  });
+});
+
+describe('generateClientConfirmationLink', () => {
+  it('returns confirmation data with id', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.id).toBeTruthy();
+    expect(result.generatedAt).toBeGreaterThan(0);
+  });
+
+  it('includes product name', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.productName).toBeTruthy();
+  });
+
+  it('includes status and score', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.status).toBeTruthy();
+    expect(typeof result.score).toBe('number');
+  });
+
+  it('includes shot counts', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.totalShots).toBeGreaterThan(0);
+    expect(typeof result.completedShots).toBe('number');
+  });
+
+  it('generates shareable text', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.shareableText).toContain('商品图交付确认');
+    expect(result.shareableText).toContain('成图进度');
+    expect(result.shareableText).toContain('客户视角可接单率');
+  });
+
+  it('shareable text includes delivery status indicator', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const result = generateClientConfirmationLink(project);
+    expect(result.shareableText).toMatch(/✅|⚠️/);
+  });
+});
+
+describe('checklist weight display', () => {
+  it('every check has a weight', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const checklist = buildProductFinalDeliveryChecklist(project);
+    for (const check of checklist.checks) {
+      expect(typeof check.weight).toBe('number');
+      expect(check.weight).toBeGreaterThan(0);
+    }
+  });
+
+  it('score uses weighted calculation', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const checklist = buildProductFinalDeliveryChecklist(project);
+    const totalWeight = checklist.checks.reduce((s, c) => s + c.weight, 0);
+    const passedWeight = checklist.checks.reduce((s, c) => s + (c.passed ? c.weight : 0), 0);
+    const expectedScore = totalWeight ? Math.round((passedWeight / totalWeight) * 100) : 0;
+    expect(checklist.score).toBe(expectedScore);
+  });
+
+  it('high-weight checks are generation and output_audit', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const checklist = buildProductFinalDeliveryChecklist(project);
+    const gen = checklist.checks.find(c => c.id === 'generation');
+    const audit = checklist.checks.find(c => c.id === 'output_audit');
+    expect(gen.weight).toBeGreaterThanOrEqual(10);
+    expect(audit.weight).toBeGreaterThanOrEqual(10);
+  });
+
+  it('markdown includes weight column', () => {
+    const project = makeProject();
+    const showcase = ensureProductShowcase(project);
+    applyProductSamplePack(showcase, 'skincare_client_demo');
+    const md = renderProductFinalDeliveryChecklistMarkdown(project);
+    expect(md).toContain('权重');
+    expect(md).toContain('加权');
+    expect(md).toContain('权重分布');
   });
 });

@@ -99,6 +99,18 @@ function readProductContract(page) {
       endToEndAcceptanceStages: document.querySelectorAll('[data-product-e2e-stage]').length,
       hasProductOrderWizard: !!document.querySelector('[data-product-order-wizard="ready"]'),
       hasProductTemplateStarter: !!document.querySelector('[data-product-template-starter="ready"]'),
+      hasPromoHero: !!document.querySelector('[data-product-section="promo-hero"]'),
+      promoHeroPreviewState: document.querySelector('[data-promo-hero-preview]')?.getAttribute('data-promo-hero-preview') || '',
+      hasPromoHeroDownload: !!document.querySelector('#btnPromoHeroDownloadPng'),
+      hasPortfolioCaseGallery: !!document.querySelector('[data-product-section="portfolio-case-gallery"]'),
+      hasPortfolioCaseExport: !!document.querySelector('#btnPortfolioExportHtml'),
+      hasStressTestWorkbench: !!document.querySelector('[data-product-section="stress-test-workbench"]'),
+      stressTestDryRunButtons: document.querySelectorAll('.stress-test-dryrun-btn').length,
+      stressTestLiveButtons: document.querySelectorAll('.stress-test-live-btn').length,
+      hasClientFacingMdExport: !!document.querySelector('#btnProductDownloadClientFacingMd'),
+      hasInternalReviewExport: !!document.querySelector('#btnProductDownloadInternalReview'),
+      hasOrderManagement: !!document.querySelector('#btnProductOrderSaveInfo'),
+      hasPricingCalculator: !!document.querySelector('#btnProductCopyQuote'),
       hasProductTemplateMap: !!document.querySelector('[data-product-template-map="ready"]'),
       hasProductReferenceLibrary: !!document.querySelector('[data-product-reference-library="ready"]'),
       hasProductWebPreview: !!document.querySelector('[data-product-web-preview="ready"]'),
@@ -197,6 +209,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-flow-step="brief"]')).toHaveAttribute('data-product-flow-status', 'active');
   await expect(page.locator('#btnProductFlowNext')).toHaveAttribute('data-product-flow-next', 'apply-sample-pack');
   await expect(page.locator('[data-product-template-starter="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-section="promo-hero"]')).toBeVisible();
+  await expect(page.locator('#btnPromoHeroDownloadPng')).toBeVisible();
   await expect(page.locator('[data-product-order-wizard="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-web-preview="ready"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Web 端成图预览' })).toBeVisible();
@@ -250,6 +264,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-decision-bucket]')).toHaveCount(4);
   await expect(page.locator('[data-product-batch-cost-estimate="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-portfolio-library="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-section="portfolio-case-gallery"]')).toBeVisible();
+  await expect(page.locator('[data-product-section="stress-test-workbench"]')).toBeVisible();
+  await expect(page.locator('.stress-test-dryrun-btn')).toHaveCount(8);
+  await expect(page.locator('.stress-test-live-btn')).toHaveCount(8);
   await expect(page.locator('[data-product-client-conversation="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-client-conversation-card]')).toHaveCount(4);
   await expect(page.locator('[data-product-batch-task-board]')).toHaveAttribute('data-product-batch-task-total', '0');
@@ -268,6 +286,10 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
+  await expect(page.locator('#btnProductDownloadClientFacingMd')).toBeVisible();
+  await expect(page.locator('#btnProductDownloadInternalReview')).toBeVisible();
+  await expect(page.locator('#btnProductOrderSaveInfo')).toBeVisible();
+  await expect(page.locator('#btnProductCopyQuote')).toBeVisible();
   await expect(page.locator('#btnProductCopyClientConversation')).toBeVisible();
   await expect(page.locator('#btnProductCopyMissingInfo')).toBeVisible();
   await expect(page.locator('#btnProductExportPortfolioLibrary')).toBeVisible();
@@ -394,6 +416,18 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     endToEndAcceptanceStages: 8,
     hasProductOrderWizard: true,
     hasProductTemplateStarter: true,
+    hasPromoHero: true,
+    promoHeroPreviewState: 'fallback',
+    hasPromoHeroDownload: true,
+    hasPortfolioCaseGallery: true,
+    hasPortfolioCaseExport: true,
+    hasStressTestWorkbench: true,
+    stressTestDryRunButtons: 8,
+    stressTestLiveButtons: 8,
+    hasClientFacingMdExport: true,
+    hasInternalReviewExport: true,
+    hasOrderManagement: true,
+    hasPricingCalculator: true,
     hasProductTemplateMap: true,
     hasProductReferenceLibrary: true,
     hasProductWebPreview: true,

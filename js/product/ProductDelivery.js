@@ -256,6 +256,76 @@ function getProductShotPortfolioPurpose(shot = {}) {
   return toText(shot.samplePackRole) || toText(shot.channel) || getProductImageShotType(shot.typeId).channel;
 }
 
+export const DELIVERY_TEMPLATES = [
+  {
+    id: 'compact',
+    label: '简洁版',
+    description: '仅含核心成图、报价和检查清单',
+    sections: ['shots', 'quote', 'checklist'],
+  },
+  {
+    id: 'full',
+    label: '详细版',
+    description: '包含完整作品集、交付摘要、流程模拟',
+    sections: ['shots', 'portfolio', 'quote', 'checklist', 'brief', 'simulation'],
+  },
+  {
+    id: 'branded',
+    label: '品牌版',
+    description: '带品牌橱窗、服务海报和案例背书',
+    sections: ['shots', 'portfolio', 'quote', 'checklist', 'brief', 'simulation', 'storefront', 'poster', 'cases'],
+  },
+];
+
+export function selectDeliveryTemplate(projectOrShowcase = {}, templateId = 'full') {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  showcase.deliveryTemplateId = templateId;
+  return showcase.deliveryTemplateId;
+}
+
+export function getDeliveryTemplate(projectOrShowcase = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const templateId = showcase.deliveryTemplateId || 'full';
+  return DELIVERY_TEMPLATES.find(t => t.id === templateId) || DELIVERY_TEMPLATES[1];
+}
+
+export function generateClientConfirmationLink(projectOrShowcase = {}) {
+  const showcase = resolveProductShowcase(projectOrShowcase);
+  const brief = buildProductDeliveryBrief(showcase);
+  const finalChecklist = buildProductFinalDeliveryChecklist(projectOrShowcase);
+  const productName = toText(showcase.productName) || '商品图';
+  const confirmationId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const confirmationData = {
+    id: confirmationId,
+    generatedAt: Date.now(),
+    productName,
+    status: finalChecklist.status,
+    statusLabel: finalChecklist.statusLabel,
+    readyToSend: finalChecklist.readyToSend,
+    score: finalChecklist.score,
+    clientReadyRate: brief.qualitySummary?.clientReadyRate || 0,
+    averageClientScore: brief.qualitySummary?.averageClientScore || 0,
+    totalShots: (showcase.shots || []).length,
+    completedShots: (showcase.shots || []).filter(s => s.status === 'completed').length,
+    totalPrice: brief.qualitySummary?.estimatedTotalPrice || 0,
+    nextActions: finalChecklist.nextActions.slice(0, 3),
+  };
+
+  return {
+    ...confirmationData,
+    shareableText: [
+      `【${confirmationData.productName} — 商品图交付确认】`,
+      `状态：${confirmationData.statusLabel}`,
+      `成图进度：${confirmationData.completedShots}/${confirmationData.totalShots} 张`,
+      `客户视角可接单率：${confirmationData.clientReadyRate}%`,
+      `交付质量分：${confirmationData.score}`,
+      `预估总价：¥${confirmationData.totalPrice}`,
+      confirmationData.readyToSend ? '✅ 可直接交付' : `⚠️ ${confirmationData.nextActions[0] || '仍有待处理项'}`,
+    ].join('\n'),
+  };
+}
+
 export function buildProductDeliveryBrief(showcase = {}, portfolio = null, outputs = null, rerunPlan = null) {
   const resolvedPortfolio = portfolio || buildProductPortfolioSelection(showcase);
   const resolvedOutputs = outputs || evaluateProductOutputs(showcase);
@@ -1696,16 +1766,18 @@ export function renderProductFinalDeliveryChecklistMarkdown(projectOrShowcase = 
   const pack = buildProductClientDeliveryPackage(projectOrShowcase, options);
   const checklist = pack.finalChecklist || buildProductFinalDeliveryChecklist(projectOrShowcase, options);
   const checkRows = (checklist.checks || []).map(item =>
-    `| ${item.group} | ${item.label} | ${item.status} | ${item.evidence} | ${item.action} |`
-  ).join('\n') || '| - | 暂无 | - | - | - |';
-  const blockerRows = (checklist.blockingChecks || []).map(item => `- ${item.label}：${item.action}`).join('\n') || '- 无阻断项';
+    `| ${item.group} | ${item.label} | ${item.status} | ${item.weight} | ${item.evidence} | ${item.action} |`
+  ).join('\n') || '| - | 暂无 | - | - | - | - |';
+  const blockerRows = (checklist.blockingChecks || []).map(item => `- ${item.label}（权重 ${item.weight}）：${item.action}`).join('\n') || '- 无阻断项';
   const reviewRows = (checklist.manualReviewItems || []).map(item => `- ${item}`).join('\n') || '- 无额外人工复核项';
   const nextRows = (checklist.nextActions || []).map(item => `- ${item}`).join('\n') || '- 暂无下一步动作';
+  const totalWeight = (checklist.checks || []).reduce((sum, c) => sum + c.weight, 0);
+  const passedWeight = (checklist.checks || []).reduce((sum, c) => sum + (c.passed ? c.weight : 0), 0);
   return [
     '# 商品图交付前最终检查清单',
     '',
     `- 最终状态：${checklist.statusLabel || checklist.status}`,
-    `- 检查得分：${checklist.score || 0}`,
+    `- 检查得分：${checklist.score || 0}（加权：通过 ${passedWeight}/${totalWeight}）`,
     `- 检查通过率：${checklist.passRate || 0}%`,
     `- 无阻断项：${checklist.notBlocked ? '是' : '否'}`,
     `- 可直接发客户：${checklist.readyToSend ? '是' : '否'}`,
@@ -1715,9 +1787,13 @@ export function renderProductFinalDeliveryChecklistMarkdown(projectOrShowcase = 
     '',
     '## 检查项',
     '',
-    '| 分组 | 检查项 | 状态 | 证据 | 处理动作 |',
-    '|---|---|---|---|---|',
+    '| 分组 | 检查项 | 状态 | 权重 | 证据 | 处理动作 |',
+    '|---|---|---|---|---|---|',
     checkRows,
+    '',
+    '## 权重分布',
+    '',
+    ...((checklist.checks || []).map(c => `- **${c.label}**（权重 ${c.weight}）：${c.passed ? '✅ 通过' : '❌ 未通过'}`)),
     '',
     '## 客户视角',
     '',

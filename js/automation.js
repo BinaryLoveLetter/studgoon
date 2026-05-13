@@ -22,6 +22,8 @@ import {
 } from './store/taskQueueStore.js';
 import { EventEmitter } from './utils/eventEmitter.js';
 import { createTask } from './utils/taskFactory.js';
+import { recordTemplateRun } from './product/ProductTemplateSuccessRate.js';
+import { recordApiCall } from './product/ProductUsageTracker.js';
 
 const MAX_RETRIES = 3;
 const CONCURRENT_LIMIT = 3;
@@ -462,6 +464,18 @@ function updateProductShotFromTask(task, updates) {
     updatedAt: Date.now(),
   });
   showcase.updatedAt = Date.now();
+
+  if (updates.status === 'completed' || updates.status === 'failed') {
+    const templateId = shot.promptTemplateId || '';
+    if (templateId) {
+      recordTemplateRun(project, templateId, shot.id, updates.status);
+    }
+    if (updates.status === 'completed') {
+      const model = project.productShowcase?.imageModelCustom || project.productShowcase?.imageModel || 'gpt-image-2';
+      recordApiCall(project, model, task.compositeCount || 1);
+    }
+  }
+
   saveData(data);
   return shot;
 }

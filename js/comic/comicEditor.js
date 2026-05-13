@@ -1,7 +1,7 @@
 import { getCurrentProject, getData } from '../state.js';
 import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
-import { $, emptyState } from '../render/renderCommon.js';
+import { $, emptyState } from '../render/renderUtils.js';
 import {
   getPanelLayouts, getBubbleTypes, getBubblePositions, getComicFonts,
   getLayoutCSS, getPanelGridArea, getBubbleCSS,
