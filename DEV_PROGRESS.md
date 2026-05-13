@@ -323,3 +323,14 @@
 - 验证通过：`node --check js/product/ProductDeliveryPack.js`、`node --check js/app.js`、`node --check js/render/renderProductImages.js`、`node --check tests/productDeliveryPack.test.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productDeliveryPack.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`git diff --check`。
 - 安全状态：本轮未写入、输出或提交任何真实 API Key；`.env` 未进入暂存；ZIP 导出逻辑只读取成品图 URL 和交付文档内容，不记录密钥值。
 → 当前位置：商品接单区已补齐“案例展示 → 作品库筛选 → 首图/案例导出 → 批量交付 ZIP”的商用交付闭环。下一步建议进入可选精修：真实图片跨域下载成功率提升、ZIP 内容预览、交付包模板分档，或转回短剧/漫剧全流程自动化。
+
+---
+
+## 2026-05-13 商品图成图本地归档稳定化
+
+- 本轮完成：新增“出图后自动归档”闭环。商品图任务完成后会在后端已配置且已登录时调用本地 storage 归档接口，把远程图片或 data URL 保存为 `/api/storage/local/...` 对象；未配置后端或归档失败不会阻断出图，会在 shot 上记录 `imageArchiveStatus` 和错误原因。
+- 后端范围：`backend/services/storage.js` 新增 data URL/远程图片归档、图片 MIME/大小限制、私有地址与重定向安全检查；`backend/server.js` 新增 `POST /api/storage/archive-url`。
+- 前端范围：`js/backendClient.js` 新增归档客户端；`js/automation.js` 在商品图任务完成后自动尝试归档；作品库、Web 预览、橱窗/manifest/交付 ZIP 优先使用 `archivedImageUrl`，并在卡片上显示“已本地归档/归档待处理/未归档”状态。
+- 验证通过：`node --check` 覆盖 storage/server/backendClient/automation/render/E2E；`npm.cmd test -- tests/backendContracts.test.js tests/backendProxySecrets.test.js tests/productQuality.test.js tests/taskQueue.test.js tests/productDeliveryPack.test.js`；`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`；`npm.cmd test`；`npm.cmd run build`。
+- 安全状态：本轮未写入、输出或提交任何真实 API Key；归档请求只发送图片 URL 和文件名，不发送供应商 key；`.env` 未进入暂存。
+→ 当前位置：商品接单区已从“远程 URL 可用”升级为“优先本地可控资源交付”。下一步建议做真实后端登录状态下的归档实测，或继续转向短剧/漫剧自动化主线。

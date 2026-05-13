@@ -10,7 +10,7 @@ import { addComment, getComments, getVersions, listProjects, saveProject } from 
 import { enqueueRenderJob, getRenderJob } from './services/render.js';
 import { listMarketplaceItems, publishMarketplaceItem } from './services/marketplace.js';
 import { enqueueLoraTraining, enqueueVoiceClone, getAiJob, runContinuityCheck } from './services/aiAssets.js';
-import { getLocalObjectPath, migrateLocalToCloudHint, putObject } from './services/storage.js';
+import { archiveRemoteObject, getLocalObjectPath, migrateLocalToCloudHint, putObject } from './services/storage.js';
 import { initPostgresSchema } from './services/postgres.js';
 import { validateRegistration, validateProjectSave, validateMarketplaceItem, validateRenderJob } from './middleware/validate.js';
 import { rateLimit } from './middleware/rateLimit.js';
@@ -207,6 +207,17 @@ app.post('/api/storage/upload', authGuard, upload.single('file'), async (req, re
   if (!req.file) return res.status(400).json({ error: 'missing file' });
   const obj = await putObject(req.file.originalname, req.file.buffer);
   res.json(obj);
+});
+
+app.post('/api/storage/archive-url', authGuard, async (req, res) => {
+  try {
+    const obj = await archiveRemoteObject(req.body?.sourceUrl, {
+      originalName: req.body?.fileName || req.body?.originalName,
+    });
+    res.json(obj);
+  } catch (err) {
+    sendServiceError(res, err);
+  }
 });
 
 app.get('/api/storage/local/:fileName', publicRateLimit, (req, res) => {

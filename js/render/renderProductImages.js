@@ -1003,7 +1003,7 @@ function buildProductWebPreviewItems(showcase, clientPack) {
       visualStyle: item.visualStyle || getProductVisualStylePreset(shot.visualStylePresetId).name,
       size: shot.size || getProductImageShotType(shot.typeId).size,
       status: shot.status || (item.imageUrl ? 'completed' : 'draft'),
-      imageUrl: item.imageUrl || shot.imageUrl || '',
+      imageUrl: shot.archivedImageUrl || item.imageUrl || shot.imageUrl || '',
       quality,
     };
   });
@@ -1021,7 +1021,7 @@ function buildProductWebPreviewItems(showcase, clientPack) {
         visualStyle: visualStyle.name || style.name,
         size: shot.size || shotType.size,
         status: shot.status || 'draft',
-        imageUrl: shot.imageUrl || '',
+        imageUrl: shot.archivedImageUrl || shot.imageUrl || '',
         quality: evaluateProductShotQuality(shot, showcase),
       };
     });
@@ -2265,7 +2265,9 @@ function renderShotCard(shot, showcase = {}) {
   const shotType = getProductImageShotType(shot.typeId);
   const style = getProductImageStyle(shot.styleId || shotType.styleId);
   const visualStyle = getProductVisualStylePreset(shot.visualStylePresetId);
-  const hasImage = !!shot.imageUrl;
+  const displayImageUrl = shot.archivedImageUrl || shot.imageUrl || '';
+  const hasImage = !!displayImageUrl;
+  const archiveStatus = shot.imageArchiveStatus || '';
   const quality = evaluateProductShotQuality(shot);
   const qualityNotes = [...quality.issues, ...quality.warnings].slice(0, 2).join(' · ');
   const passedChecks = quality.checks.filter(check => check.passed).length;
@@ -2276,7 +2278,7 @@ function renderShotCard(shot, showcase = {}) {
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
         ${hasImage
-          ? `<img src="${escapeHtml(shot.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(shot.title)}" />`
+          ? `<img src="${escapeHtml(displayImageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(shot.title)}" />`
           : `<div class="absolute inset-0 flex items-center justify-center px-5 text-center">
               <div>
                 <div class="text-2xl mb-2">📦</div>
@@ -2299,6 +2301,7 @@ function renderShotCard(shot, showcase = {}) {
           <span data-product-benchmark="${escapeHtml(benchmark.status)}" class="rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(benchmark.status)}">${escapeHtml(benchmark.label)}</span>
           <span data-product-delivery-decision="${escapeHtml(decision.level || 'blocked')}" class="rounded-full border px-2 py-0.5 text-[10px] ${deliveryDecisionClass(decision.level)}">${escapeHtml(decision.label || '暂不可交付')}</span>
           <span data-product-commercial-decision="${escapeHtml(commercial.status || 'not_recommended')}" class="rounded-full border px-2 py-0.5 text-[10px] ${commercialDecisionClass(commercial.status)}">${escapeHtml(commercial.label || 'Not recommended')}</span>
+          ${archiveStatus ? `<span data-product-image-archive-status="${escapeHtml(archiveStatus)}" class="rounded-full border px-2 py-0.5 text-[10px] ${archiveStatus === 'archived' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : archiveStatus === 'failed' ? 'border-amber-500/25 bg-amber-500/10 text-amber-300' : 'border-line/60 bg-bg-800 text-gray-400'}">${archiveStatus === 'archived' ? '已本地归档' : archiveStatus === 'failed' ? '归档待处理' : '未归档'}</span>` : ''}
           ${quality.checks.slice(0, 5).map(check => `
             <span class="rounded-full border px-2 py-0.5 text-[10px] ${check.passed ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-300'}">${check.passed ? '✓' : '!'} ${escapeHtml(check.label)}</span>
           `).join('')}

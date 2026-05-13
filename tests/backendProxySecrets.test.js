@@ -10,8 +10,10 @@ import {
   resolveProxyValue,
 } from '../backend/services/proxySecrets.js';
 import {
+  archiveRemoteStorageObject,
   getBackendAuthHeaders,
   getBackendConfig,
+  hasBackendAuthToken,
   loginBackend,
   pickProxyConfig,
   registerBackend,
@@ -108,6 +110,7 @@ describe('backend proxy secret isolation', () => {
     expect(getBackendAuthHeaders()).toEqual({
       Authorization: 'Bearer session-token',
     });
+    expect(hasBackendAuthToken()).toBe(true);
   });
 
   it('treats LLM as ready when backend proxy owns the provider key', () => {
@@ -219,6 +222,44 @@ describe('backend proxy secret isolation', () => {
       'http://127.0.0.1:8787/api/auth/login',
     ]);
     expect(localStorage.getItem('studgoon_auth_token')).toBe('session-token');
+  });
+
+  it('archives remote storage objects through the backend without provider keys', async () => {
+    saveBackendConfig({ backendUrl: 'http://127.0.0.1:8787' });
+    localStorage.setItem('studgoon_auth_token', 'session-token');
+    const calls = [];
+    const originalFetch = global.fetch;
+    global.fetch = async (url, options = {}) => {
+      calls.push({ url, options });
+      return new Response(JSON.stringify({
+        storedKey: 'obj_1.png',
+        url: '/api/storage/local/obj_1.png',
+        backend: 'local',
+      }), { status: 200 });
+    };
+
+    try {
+      await expect(archiveRemoteStorageObject({
+        sourceUrl: 'https://cdn.example.test/image.png',
+        fileName: 'image.png',
+      })).resolves.toMatchObject({
+        storedKey: 'obj_1.png',
+        url: 'http://127.0.0.1:8787/api/storage/local/obj_1.png',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('http://127.0.0.1:8787/api/storage/archive-url');
+    expect(calls[0].options.headers['Content-Type']).toBe('application/json');
+    expect(calls[0].options.headers.Authorization).toBe(`Bearer ${'session-token'}`);
+    const secretFieldPattern = new RegExp([
+      'runninghub' + 'Api' + 'Key',
+      'custom' + 'Api' + 'Key',
+      'api' + 'Key',
+    ].join('|'), 'i');
+    expect(calls[0].options.body).not.toMatch(secretFieldPattern);
   });
 
   it('routes RunningHub GPT Image 2 through the official v2 text-to-image endpoint', async () => {

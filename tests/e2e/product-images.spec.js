@@ -65,6 +65,8 @@ function readProductContract(page) {
       hasProductShotIds: productTasks.every(task => !!task.productShotId),
       hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
       hasDeliveryZipExport: !!document.querySelector('#btnProductDownloadDeliveryZip'),
+      archivedImageBadges: document.querySelectorAll('[data-product-image-archive-status="archived"]').length,
+      portfolioArchivedImages: document.querySelectorAll('[data-product-portfolio-library-item] img[src*="/api/storage/local/"]').length,
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
@@ -373,6 +375,24 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.getByRole('heading', { name: '白底主图' }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '高级广告海报' }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Amazon compliance main' })).toBeVisible();
+  await page.evaluate(async () => {
+    const state = await import('/js/state.js');
+    const data = await import('/js/data.js');
+    const app = await import('/js/app.js');
+    const project = state.getCurrentProject();
+    const showcase = project?.productShowcase;
+    const shot = showcase?.shots?.[0];
+    if (shot) {
+      shot.status = 'completed';
+      shot.imageUrl = 'https://cdn.example.test/e2e-product-original.png';
+      shot.archivedImageUrl = 'http://127.0.0.1:8787/api/storage/local/e2e-product.png';
+      shot.imageArchiveStatus = 'archived';
+      data.saveData(state.getData());
+      app.render();
+    }
+  });
+  await expect(page.locator('[data-product-image-archive-status="archived"]').first()).toBeVisible();
+  await expect(page.locator('[data-product-portfolio-library-item] img[src*="/api/storage/local/"]').first()).toBeVisible();
 
   await page.locator('#btnProductGenerateAll').click();
   await page.locator('#btnProductCopyAllPrompts').click();
@@ -410,6 +430,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductShotIds: true,
     hasClientPack: true,
     hasDeliveryZipExport: true,
+    archivedImageBadges: 1,
+    portfolioArchivedImages: 0,
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
     hasBatchCommander: true,
@@ -433,7 +455,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductOrderWizard: true,
     hasProductTemplateStarter: true,
     hasPromoHero: true,
-    promoHeroPreviewState: 'fallback',
+    promoHeroPreviewState: 'has-image',
     hasPromoHeroDownload: true,
     hasPortfolioCaseGallery: true,
     hasPortfolioCaseExport: true,
@@ -450,9 +472,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasProductTemplateMap: true,
     hasProductReferenceLibrary: true,
     hasProductWebPreview: true,
-    productWebPreviewState: 'empty',
+    productWebPreviewState: 'partial',
     productWebPreviewItems: 6,
-    productWebPreviewImages: 0,
+    productWebPreviewImages: 1,
     hasDownloadStorefrontHtml: true,
     hasSimpleDecisionBoard: true,
     productDecisionBuckets: 4,

@@ -188,4 +188,83 @@ describe('TaskQueue change events', () => {
       storageFallbackRisk: true,
     });
   });
+
+  it('marks product image archive as skipped when backend auth is unavailable', async () => {
+    vi.doMock('../js/store/taskQueueStore.js', () => ({
+      buildTaskQueueStorageMeta: vi.fn((tasks = [], storageBackend = 'indexeddb') => ({
+        version: 1,
+        storageBackend,
+        total: tasks.length,
+        statusCounts: {},
+        updatedAt: 1,
+        approxBytes: 0,
+        approxKb: 0,
+        largeQueue: false,
+        fallbackRisk: false,
+      })),
+      loadLegacyTaskQueue: vi.fn(() => []),
+      loadPersistedTaskQueue: vi.fn().mockResolvedValue({ tasks: [], storageBackend: 'indexeddb' }),
+      savePersistedTaskQueue: vi.fn().mockResolvedValue({ storageBackend: 'indexeddb' }),
+      saveTaskQueueMeta: vi.fn((tasks, storageBackend) => ({
+        version: 1,
+        storageBackend,
+        total: tasks.length,
+        statusCounts: {},
+        updatedAt: 1,
+        approxBytes: 0,
+        approxKb: 0,
+        largeQueue: false,
+        fallbackRisk: false,
+      })),
+    }));
+    vi.doMock('../js/api.js', () => ({
+      submitAndPoll: vi.fn().mockResolvedValue({
+        images: [{ url: 'data:image/png;base64,aGVsbG8=' }],
+      }),
+      getApiStatus: vi.fn(() => ({ isReady: true })),
+      isMockMode: vi.fn(() => false),
+    }));
+
+    const { addProject, getData, setCurrentProject } = await import('../js/state.js');
+    const { ensureProductShowcase } = await import('../js/product/ProductImageWorkflow.js');
+    const { getTaskQueue, waitForTaskQueueIdle } = await import('../js/automation.js');
+    const project = addProject('归档测试项目', '');
+    setCurrentProject(project.id);
+    const showcase = ensureProductShowcase(project);
+    showcase.productName = '归档测试商品';
+    showcase.shots = [{
+        id: 'shot-archive-no-backend',
+      title: '主图',
+      typeId: 'main_product',
+      styleId: 'clean_commercial',
+      status: 'pending',
+      imageUrl: '',
+      prompt: 'test product image',
+      size: '1024x1024',
+    }];
+
+    const queue = getTaskQueue();
+    await queue.whenStorageReady();
+    queue.add({
+      id: 'job-archive-local-missing',
+      type: 'generate-image',
+      projId: project.id,
+      productShotId: 'shot-archive-no-backend',
+      source: 'product-showcase',
+      prompt: 'test product image',
+      size: '1024x1024',
+    });
+    await waitForTaskQueueIdle({ timeoutMs: 10000, pollMs: 50 });
+
+    const updated = getData().projects
+      .find(item => item.id === project.id)
+      .productShowcase.shots[0];
+    expect(updated).toMatchObject({
+      status: 'completed',
+      taskId: 'job-archive-local-missing',
+      imageArchiveStatus: 'skipped',
+      imageArchiveError: 'backend_not_configured',
+    });
+    expect(updated.imageUrl).toBe('data:image/png;base64,aGVsbG8=');
+  });
 });

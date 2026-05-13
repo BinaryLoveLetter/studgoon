@@ -121,6 +121,29 @@ describe('backend storage contracts', () => {
     expect(() => storage.getLocalObjectPath('../db.json')).toThrow('invalid file name');
   });
 
+  it('archives image data URLs into local storage objects', async () => {
+    const { storage } = await loadBackendModules();
+
+    const object = await storage.archiveRemoteObject('data:image/png;base64,aW1hZ2UtYnl0ZXM=', {
+      originalName: 'product-shot',
+    });
+    const localPath = storage.getLocalObjectPath(object.storedKey);
+
+    expect(object.key).toBe('product-shot.png');
+    expect(object.contentType).toBe('image/png');
+    expect(object.sourceKind).toBe('data-url');
+    expect(object.url).toBe(`/api/storage/local/${encodeURIComponent(object.storedKey)}`);
+    expect(fs.readFileSync(localPath, 'utf8')).toBe('image-bytes');
+  });
+
+  it('rejects private archive source URLs before fetching', async () => {
+    const { storage } = await loadBackendModules();
+
+    await expect(storage.archiveRemoteObject('http://localhost:8787/private.png', {
+      originalName: 'blocked.png',
+    })).rejects.toThrow('private archive source is not allowed');
+  });
+
   it('mounts Stripe webhooks before the global JSON parser', () => {
     const serverPath = path.resolve(process.cwd(), 'backend/server.js');
     const source = fs.readFileSync(serverPath, 'utf8');

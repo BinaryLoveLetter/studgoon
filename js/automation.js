@@ -24,12 +24,22 @@ import { EventEmitter } from './utils/eventEmitter.js';
 import { createTask } from './utils/taskFactory.js';
 import { recordTemplateRun } from './product/ProductTemplateSuccessRate.js';
 import { recordApiCall } from './product/ProductUsageTracker.js';
+import { archiveRemoteStorageObject, hasBackendAuthToken, hasBackendProxy } from './backendClient.js';
+import { getProductOutputFileName } from './product/ProductQuality.js';
 
 const MAX_RETRIES = 3;
 const CONCURRENT_LIMIT = 3;
 const AUTO_RETRY_DELAY = 2000;
 
 const PRIORITY = { CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
+
+function shouldArchiveProductResult(url = '') {
+  const value = String(url || '').trim();
+  if (!value) return false;
+  if (/^https?:\/\/placehold\.co\//i.test(value)) return false;
+  if (/^data:image\/svg\+xml/i.test(value)) return false;
+  return /^https?:\/\//i.test(value) || /^data:image\/(?:png|jpe?g|webp|gif);/i.test(value);
+}
 
 function resolveDeliveryMode(options = {}) {
   if (options.deliveryMode === 'video') return 'video';
@@ -334,9 +344,17 @@ class TaskQueue {
           taskId: next.id,
         });
       } else if (next.productShotId) {
+        const archive = await archiveProductTaskResult(next);
         updateProductShotFromTask(next, {
           status: 'completed',
           imageUrl: next.resultUrl,
+          ...(archive ? {
+            archivedImageUrl: archive.url,
+            archivedStorageKey: archive.storedKey || '',
+            imageArchiveStatus: archive.status,
+            imageArchiveError: archive.error || '',
+            imageArchivedAt: archive.archivedAt || Date.now(),
+          } : {}),
           taskId: next.id,
         });
       }
@@ -478,6 +496,49 @@ function updateProductShotFromTask(task, updates) {
 
   saveData(data);
   return shot;
+}
+
+async function archiveProductTaskResult(task) {
+  if (!task?.productShotId || !shouldArchiveProductResult(task.resultUrl)) return null;
+  if (!hasBackendProxy() || !hasBackendAuthToken()) {
+    return {
+      status: 'skipped',
+      error: 'backend_not_configured',
+      url: '',
+      archivedAt: Date.now(),
+    };
+  }
+
+  const data = getData();
+  const project = data.projects.find(item => item.id === task.projId) || getCurrentProject();
+  const showcase = project ? ensureProductShowcase(project) : {};
+  const shots = Array.isArray(showcase.shots) ? showcase.shots : [];
+  const shot = shots.find(item => item.id === task.productShotId) || {};
+  const index = Math.max(0, shots.findIndex(item => item.id === task.productShotId));
+  const fileName = getProductOutputFileName(showcase, shot, index >= 0 ? index : 0);
+
+  try {
+    const archived = await archiveRemoteStorageObject({
+      sourceUrl: task.resultUrl,
+      fileName,
+    });
+    return {
+      status: 'archived',
+      url: archived.url,
+      storedKey: archived.storedKey || '',
+      size: archived.size || 0,
+      contentType: archived.contentType || '',
+      sourceKind: archived.sourceKind || '',
+      archivedAt: archived.archivedAt || new Date().toISOString(),
+    };
+  } catch (err) {
+    return {
+      status: 'failed',
+      error: err.message || 'archive_failed',
+      url: '',
+      archivedAt: Date.now(),
+    };
+  }
 }
 
 export async function waitForTaskQueueIdle(options = {}) {

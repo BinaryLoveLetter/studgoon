@@ -64,6 +64,10 @@ export function getBackendAuthHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+export function hasBackendAuthToken() {
+  return !!localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
 export function getBackendJsonHeaders() {
   return {
     'Content-Type': 'application/json',
@@ -142,4 +146,29 @@ export async function loginBackend({ backendUrl, email, password }) {
   saveBackendConfig({ backendUrl });
   saveBackendAuthToken(data.token);
   return data;
+}
+
+export async function archiveRemoteStorageObject({ sourceUrl, fileName, backendUrl } = {}) {
+  const base = normalizeBackendUrl(backendUrl);
+  const resp = await fetch(`${base}/api/storage/archive-url`, {
+    method: 'POST',
+    headers: getBackendJsonHeaders(),
+    body: JSON.stringify({ sourceUrl, fileName }),
+  });
+  const text = await resp.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text };
+  }
+  if (!resp.ok) {
+    throw new Error(data.error || `归档图片失败 (${resp.status})`);
+  }
+  return {
+    ...data,
+    url: data.url && data.url.startsWith('/api/')
+      ? `${base}${data.url}`
+      : data.url,
+  };
 }

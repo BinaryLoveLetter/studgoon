@@ -166,7 +166,9 @@ function buildDeliveryFolderStructure(showcase = {}, pack = null) {
     shotId: shot.id,
     title: shot.title,
     purpose: toText(getProductImageShotType(shot.typeId).channel || getProductImageShotType(shot.typeId).title),
-    imageUrl: shot.imageUrl,
+    imageUrl: shot.archivedImageUrl || shot.imageUrl,
+    originalImageUrl: shot.imageUrl,
+    archiveStatus: shot.imageArchiveStatus || '',
     size: shot.size,
   }));
 

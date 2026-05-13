@@ -585,7 +585,7 @@ export function buildProductStorefrontPage(showcase = {}, portfolio = null, deli
       title: shot.title || getProductImageShotType(shot.typeId).title,
       purpose: item.purpose || shot.channel || getProductImageShotType(shot.typeId).channel,
       visualStyle: item.visualStyle?.name || getProductVisualStylePreset(shot.visualStylePresetId).name,
-      imageUrl: shot.imageUrl || '',
+      imageUrl: shot.archivedImageUrl || shot.imageUrl || '',
       qualityScore: item.quality?.score || 0,
       commercialStatus: commercial.status || (decision.level === 'deliverable' ? 'showcase_ready' : 'review_required'),
       commercialLabel: commercial.label || decision.label || '待复核',
@@ -1033,7 +1033,7 @@ export function buildProductFinalDeliveryChecklist(projectOrShowcase = {}, optio
       promptTemplateId: shot.promptTemplateId || '',
       prompt: shot.prompt || '',
       negativePrompt: shot.neg || '',
-      imageUrl: shot.imageUrl || '',
+      imageUrl: shot.archivedImageUrl || shot.imageUrl || '',
       referenceImageUrl: shot.referenceImageUrl || '',
       model: shot.model || showcase.imageModelCustom || showcase.imageModel || '',
     })),
@@ -1272,8 +1272,8 @@ export function buildProductDeliveryManifest(projectOrShowcase = {}) {
       deliveryDecision: quality.deliveryDecision,
       commercialDecision: quality.commercialDecision,
       directDeliverable: quality.directDeliverable,
-      imageUrl: shot.imageUrl || '',
-      fileName: shot.imageUrl ? getProductOutputFileName(showcase, shot, index) : '',
+      imageUrl: shot.archivedImageUrl || shot.imageUrl || '',
+      fileName: (shot.archivedImageUrl || shot.imageUrl) ? getProductOutputFileName(showcase, shot, index) : '',
       qualityScore: quality.score,
       qualityLabel: quality.label,
       promptQualityScore: quality.promptQuality?.score ?? evaluateProductPromptQuality(showcase, shot).score,
@@ -1839,7 +1839,7 @@ export function renderProductClientDeliveryMarkdown(projectOrShowcase = {}, opti
   const selectedRows = pack.portfolio.selectedShots.map((item, index) => {
     const shot = item.shot;
     const decision = item.quality.deliveryDecision || {};
-    return `| ${index + 1} | ${shot.title || '商品图'} | ${item.purpose} | ${item.visualStyle.name} | ${item.quality.score} | ${decision.label || '待复核'} | ${shot.imageUrl || '未成图'} |`;
+    return `| ${index + 1} | ${shot.title || '商品图'} | ${item.purpose} | ${item.visualStyle.name} | ${item.quality.score} | ${decision.label || '待复核'} | ${shot.archivedImageUrl || shot.imageUrl || '未成图'} |`;
   }).join('\n');
   const packageRows = pack.serviceOffer.packages.map(item =>
     `| ${item.name} | ${item.priceLabel} | ${item.deliverableCount} 张左右 | ${item.includes.join('、')} |`

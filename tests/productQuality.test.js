@@ -52,6 +52,35 @@ describe('ProductQuality', () => {
     expect(rerunPlan.items.some(item => item.promptPatch.includes('full product visible'))).toBe(true);
   });
 
+  it('uses archived image URLs for the portfolio library while keeping the original URL', () => {
+    const showcase = {
+      productName: '归档商品',
+      imageModel: 'imge-2',
+      shots: [
+        {
+          id: 's-archived',
+          typeId: 'main_product',
+          styleId: 'clean_commercial',
+          title: '归档主图',
+          prompt: 'cinematic lighting, professional composition, ecommerce main product image',
+          status: 'completed',
+          imageUrl: 'https://cdn.example.test/original.png',
+          archivedImageUrl: 'http://127.0.0.1:8787/api/storage/local/obj_1.png',
+          imageArchiveStatus: 'archived',
+          size: '1024x1024',
+        },
+      ],
+    };
+
+    const library = buildProductImagePortfolioLibrary(showcase);
+
+    expect(library.items[0]).toMatchObject({
+      imageUrl: 'http://127.0.0.1:8787/api/storage/local/obj_1.png',
+      originalImageUrl: 'https://cdn.example.test/original.png',
+      archiveStatus: 'archived',
+    });
+  });
+
   it('classifies output delivery decisions for direct delivery, review and rerun', () => {
     const project = makeProject();
     const showcase = ensureProductShowcase(project);
