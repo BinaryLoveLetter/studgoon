@@ -287,8 +287,11 @@ export function renderShortDramaAgentPanel(project = {}) {
             </select>
           </label>
 
-          <button id="btnRunShortDramaPipeline" class="ml-auto rounded-lg border border-accent/30 bg-accent/15 px-4 py-2 text-xs font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50" ${status === 'running' ? 'disabled' : ''}>
-            一键创作
+          <button id="btnRunShortDramaPipeline" class="rounded-lg border border-accent/30 bg-accent/15 px-3 py-2 text-xs font-semibold text-accent transition hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50" ${status === 'running' ? 'disabled' : ''}>
+            🎬 一键创作
+          </button>
+          <button id="btnRunAgentFullPipeline" class="rounded-lg border border-purple-500/30 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-300 transition hover:bg-purple-500/25 disabled:cursor-not-allowed disabled:opacity-50" title="Agent生成+质检+导入+批量生图+合成导出" ${status === 'running' ? 'disabled' : ''}>
+            🚀 全流程
           </button>
         </div>
 

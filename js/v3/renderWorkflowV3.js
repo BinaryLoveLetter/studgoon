@@ -30,6 +30,7 @@ import { EpisodeWriterAgent } from './EpisodeWriterAgent.js';
 import { StoryboardAgent } from './StoryboardAgent.js';
 import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
+import { PipelineProgressBar, AgentPipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
 import { renderShortDramaAgentPanel } from '../render/renderShortDramaAgent.js';
 
@@ -107,6 +108,7 @@ function V3WorkflowApp() {
   const [qualityRefreshKey, setQualityRefreshKey] = useState(0);
   const [productionRefreshKey, setProductionRefreshKey] = useState(0);
   const [productionRun, setProductionRun] = useState({ running: false, step: '', progress: 0 });
+  const [agentPipelineState, setAgentPipelineState] = useState(null);
 
   const pipelineRef = useRef(null);
   const autoSaveTimer = useRef(null);
@@ -188,6 +190,17 @@ function V3WorkflowApp() {
       pipeline.off('lightReview', onLightReview);
       pipeline.off('stepError', onStepError);
     };
+  }, []);
+
+  useEffect(() => {
+    const poll = () => {
+      if (typeof window !== 'undefined' && window._agentPipelineState) {
+        setAgentPipelineState({ ...window._agentPipelineState });
+      }
+    };
+    poll();
+    const interval = setInterval(poll, 500);
+    return () => clearInterval(interval);
   }, []);
 
   const runStep = useCallback(async (stepKey, agentInput = {}) => {
@@ -2189,6 +2202,17 @@ function V3WorkflowApp() {
       </div>
 
       <div class="mb-6" dangerouslySetInnerHTML=${{ __html: renderShortDramaAgentPanel(getCurrentProject()) }} />
+
+      ${agentPipelineState?.stages ? html`
+        <div class="mb-6">
+          <${AgentPipelineProgressBar}
+            progressState=${agentPipelineState}
+            onStageClick=${(stage, idx) => { console.log(`[V3 AgentPipeline] Stage ${stage.key} (${stage.status}) clicked`); }}
+            onRetry=${() => { const btn = document.getElementById('btnRunAgentFullPipeline'); if (btn) btn.click(); }}
+            onCancel=${() => { if (typeof window !== 'undefined') window._agentPipelineState = null; setAgentPipelineState(null); }}
+          />
+        </div>
+      ` : null}
 
       ${error ? html`
         <div class="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">

@@ -7,7 +7,7 @@ import { IMAGE_TEMPLATES } from '../providers/image.js';
 import { $ } from './renderUtils.js';
 import { mountComponent } from '../components/mount.js';
 import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
-import { PipelineProgressBar } from '../components/PipelineProgressBar.js';
+import { PipelineProgressBar, AgentPipelineProgressBar } from '../components/PipelineProgressBar.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
@@ -89,6 +89,7 @@ export function renderWorkflowView() {
     <div id="wfContent" class="rain-overlay">${contentHtml}</div>
     <div class="mt-6 space-y-4">
       <div id="productionQualityMount"></div>
+      <div id="agentPipelineMount"></div>
       <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
     </div>
@@ -123,6 +124,26 @@ export function renderWorkflowView() {
         },
         onError: (err) => {
           console.error('[Pipeline] Error:', err);
+        },
+      });
+    }
+
+    const agentPipelineMount = $('#agentPipelineMount');
+    if (agentPipelineMount) {
+      mountComponent(AgentPipelineProgressBar, '#agentPipelineMount', {
+        progressState: typeof window !== 'undefined' ? window._agentPipelineState || null : null,
+        onStageClick: (stage, idx) => {
+          console.log(`[AgentPipeline] Stage ${stage.key} (${stage.status}) clicked`);
+        },
+        onRetry: () => {
+          const btn = document.getElementById('btnRunAgentFullPipeline');
+          if (btn) btn.click();
+        },
+        onCancel: () => {
+          if (typeof window !== 'undefined') {
+            window._agentPipelineState = null;
+          }
+          renderWorkflowView();
         },
       });
     }

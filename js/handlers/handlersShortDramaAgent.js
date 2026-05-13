@@ -215,3 +215,91 @@ export function handleImportShortDramaAgentToProject(e, target) {
     if (target) target.disabled = false;
   }
 }
+
+export async function handleRunAgentFullPipeline(e, target) {
+  const { concept, config } = readShortDramaAgentForm();
+  if (!concept) {
+    showToast('请输入短剧创意概念', false);
+    return;
+  }
+
+  const proj = getCurrentProject();
+  if (!proj) {
+    showToast('请先选择一个项目', false);
+    return;
+  }
+
+  if (target) target.disabled = true;
+  proj.shortDramaAgent = {
+    ...(proj.shortDramaAgent || {}),
+    status: 'running',
+    concept,
+    config: {
+      genre: config.genre,
+      episodeCount: config.episodeCount,
+      durationPerEpisode: config.durationPerEpisode,
+    },
+    startedAt: new Date().toISOString(),
+    error: '',
+  };
+  forcePersist();
+
+  const progressState = {
+    stages: {},
+    isRunning: true,
+    message: '正在启动 Agent 全流程...',
+    subProgress: 0,
+  };
+  window._agentPipelineState = progressState;
+  renderProgressShell();
+  showLoading('Agent 全流程正在启动...');
+
+  try {
+    const { runFullProductionPipeline } = await import('../pipeline/ProductionPipeline.js');
+    const result = await runFullProductionPipeline(concept, {
+      ...config,
+      enforceQualityGate: config.enforceQualityGate !== false,
+    }, (progress) => {
+      progressState.stages[progress.stage] = {
+        status: progress.status,
+        data: { message: progress.message },
+      };
+      progressState.subProgress = progress.progress;
+      progressState.isRunning = progress.status === 'running';
+      window._agentPipelineState = { ...progressState };
+    });
+
+    window._agentPipelineState = {
+      stages: result.stages,
+      isRunning: false,
+      message: result.message,
+      subProgress: 100,
+    };
+
+    proj.shortDramaAgent.status = result.success ? 'ready' : 'error';
+    proj.shortDramaAgent.error = result.error || '';
+    forcePersist();
+    hideLoading();
+
+    if (result.success) {
+      showToast(`全流程完成：${result.result?.agentSummary?.episodes || 0}集 ${result.result?.agentSummary?.panels || 0}分镜`);
+    } else {
+      showToast(`全流程部分完成：${result.message}`, !result.error);
+    }
+    renderAll();
+  } catch (err) {
+    window._agentPipelineState = {
+      stages: { pipeline: { status: 'failed', data: { message: err.message } } },
+      isRunning: false,
+      message: err.message,
+      subProgress: 0,
+    };
+    proj.shortDramaAgent.status = 'error';
+    proj.shortDramaAgent.error = err.message;
+    forcePersist();
+    hideLoading();
+    handleActionError(err, 'Agent 全流程失败', { afterFn: renderAll });
+  } finally {
+    if (target) target.disabled = false;
+  }
+}
