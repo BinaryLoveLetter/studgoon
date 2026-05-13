@@ -1,4 +1,4 @@
-import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharacterSeed } from './state.js';
+import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharacterSeed, unlockCharacterSeed } from './state.js';
 import { submitAndPoll, isMockMode, getApiStatus } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
@@ -666,6 +666,17 @@ export function batchGenerateFromStoryboard(options = {}) {
         const targetChar = proj.characters.find(c => c.id === targetCharId);
         if (!targetChar) continue;
 
+        if (!targetChar.lockedSeed && !targetChar.visualLocked) {
+          const seedStr = [
+            targetChar.name || '',
+            targetChar.bible?.appearance || '',
+            targetChar.bible?.styleHint || '',
+            ...(targetChar.consistencyAnchors || []).map(a => a.description || ''),
+          ].filter(Boolean).join('|');
+          const seed = simpleHash(seedStr || targetCharId);
+          lockCharacterSeed(targetCharId, seed);
+        }
+
         const { promptSuffix, referenceImages: charRefImages } = buildMultiRefInjection(charIds, proj);
         const enhancedPrompt = promptSuffix ? `${panel.prompt}, ${promptSuffix}` : panel.prompt;
         const refImages = collectReferenceImages(targetChar);
@@ -730,6 +741,17 @@ function enhancePromptWithBible(prompt, char) {
     parts.push(`character appearance: ${bible.appearance}`);
   }
   return parts.join(', ');
+}
+
+function simpleHash(str) {
+  let h1 = 5381;
+  let h2 = 52711;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = (((h1 << 5) + h1) + c) | 0;
+    h2 = (((h2 << 6) + h2) + c) | 0;
+  }
+  return Math.abs(h1 ^ h2);
 }
 
 function collectReferenceImages(char) {
