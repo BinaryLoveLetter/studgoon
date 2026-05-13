@@ -1369,6 +1369,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
         <div class="flex flex-wrap gap-2">
           <button id="btnProductUseLowCostModel" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">切到 imge-2</button>
           <button id="btnProductDownloadClientPack" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户作品集</button>
+          <button id="btnProductDownloadDeliveryZip" class="px-3 py-2 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-xs text-accent transition">一键下载交付 ZIP</button>
           <button id="btnProductDownloadClientFacingMd" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">导出客户交付说明</button>
           <button id="btnProductDownloadInternalReview" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-400 transition">导出内部复盘</button>
           <button id="btnProductCopyClientOffer" class="px-3 py-2 rounded-lg bg-bg-800 hover:bg-bg-700 border border-line text-xs text-gray-300 transition">复制报价说明</button>

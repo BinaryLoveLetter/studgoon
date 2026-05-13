@@ -313,3 +313,13 @@
 - 验证通过：`node --check js/product/ProductPortfolioCase.js`、`node --check js/app.js`、`node --check tests/productPortfolioCase.test.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productPortfolioCase.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。
 - 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
 → 当前位置：商品接单区已具备“标记案例 → 导出案例页 HTML → 导出说明 Markdown → 导出首图 PNG”的展示闭环。下一步建议做批量交付 ZIP 打包。
+
+---
+
+## 2026-05-13 商品接单区批量交付 ZIP 打包
+
+- 本轮完成：客户交付包新增“一键下载交付 ZIP”入口，自动整理 README、客户交付说明、manifest、内部复盘、图片下载清单和可抓取的成品图；若图片因跨域、本地权限或无效链接无法写入 ZIP，会生成“未打包图片”清单，不阻断整包导出。
+- 代码范围：`js/product/ProductDeliveryPack.js` 新增无第三方依赖 ZIP 写入器、交付 ZIP 计划和 Blob 生成逻辑；`js/render/renderProductImages.js` 新增交付 ZIP 按钮；`js/app.js` 接入异步下载处理；`tests/productDeliveryPack.test.js` 与 `tests/e2e/product-images.spec.js` 增加覆盖。
+- 验证通过：`node --check js/product/ProductDeliveryPack.js`、`node --check js/app.js`、`node --check js/render/renderProductImages.js`、`node --check tests/productDeliveryPack.test.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productDeliveryPack.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd test`、`npm.cmd run build`、`git diff --check`。
+- 安全状态：本轮未写入、输出或提交任何真实 API Key；`.env` 未进入暂存；ZIP 导出逻辑只读取成品图 URL 和交付文档内容，不记录密钥值。
+→ 当前位置：商品接单区已补齐“案例展示 → 作品库筛选 → 首图/案例导出 → 批量交付 ZIP”的商用交付闭环。下一步建议进入可选精修：真实图片跨域下载成功率提升、ZIP 内容预览、交付包模板分档，或转回短剧/漫剧全流程自动化。

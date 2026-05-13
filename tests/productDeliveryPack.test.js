@@ -3,6 +3,9 @@ import {
   renderClientFacingDeliveryMarkdown,
   renderInternalReviewMarkdown,
   buildDeliveryPackExports,
+  buildProductDeliveryZipBlob,
+  buildProductDeliveryZipPlan,
+  createZipBlob,
 } from '../js/product/ProductDeliveryPack.js';
 
 function makeShowcase(overrides = {}) {
@@ -241,6 +244,74 @@ describe('ProductDeliveryPack', () => {
       });
       expect(result.deliverableCount).toBe(0);
       expect(result.exports.client).toBeDefined();
+    });
+  });
+
+  describe('delivery ZIP packaging', () => {
+    it('builds a ZIP packaging plan with documents and image entries', () => {
+      const plan = buildProductDeliveryZipPlan(makeShowcase());
+
+      expect(plan.zipFileName).toContain('.zip');
+      expect(plan.folderName).toContain('交付包');
+      expect(plan.files.some(file => file.path.includes('README_先看我.md'))).toBe(true);
+      expect(plan.files.some(file => file.path.includes('交付说明_客户版.md'))).toBe(true);
+      expect(plan.files.some(file => file.path.includes('内部复盘版.md'))).toBe(true);
+      expect(plan.files.some(file => file.path.includes('图片下载清单.md'))).toBe(true);
+      expect(plan.imageEntries).toHaveLength(2);
+      expect(plan.summary.totalPlannedFiles).toBe(plan.files.length + plan.imageEntries.length);
+    });
+
+    it('creates a valid ZIP blob for text entries without extra dependencies', async () => {
+      const blob = createZipBlob([
+        { path: 'demo/hello.txt', data: new TextEncoder().encode('hello') },
+      ], { date: new Date('2026-05-13T00:00:00Z') });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+
+      expect(blob.type).toBe('application/zip');
+      expect(bytes[0]).toBe(0x50);
+      expect(bytes[1]).toBe(0x4b);
+      expect(bytes[2]).toBe(0x03);
+      expect(bytes[3]).toBe(0x04);
+    });
+
+    it('builds a delivery ZIP blob and records unfetchable images instead of failing', async () => {
+      const plan = buildProductDeliveryZipPlan(makeShowcase());
+      const result = await buildProductDeliveryZipBlob(makeShowcase(), { plan });
+      const bytes = new Uint8Array(await result.blob.arrayBuffer());
+
+      expect(result.blob.type).toBe('application/zip');
+      expect(bytes[0]).toBe(0x50);
+      expect(result.plan.zipFileName).toContain('.zip');
+      expect(result.skippedImages.length).toBe(plan.imageEntries.length);
+      expect(result.entries.some(entry => entry.path.includes('未打包图片.md'))).toBe(true);
+      expect(JSON.stringify(result.plan)).not.toMatch(/api[_-]?key|sk-[a-z0-9]/i);
+    });
+
+    it('writes fetchable data URL images into the ZIP entries', async () => {
+      const showcase = makeShowcase({
+        shots: [
+          {
+            id: 'shot-data-url',
+            title: '可打包图片',
+            typeId: 'main_product',
+            styleId: 'clean_commercial',
+            visualStylePresetId: 'commercial_photo_clean',
+            prompt: 'test image',
+            neg: '',
+            status: 'completed',
+            imageUrl: 'data:image/png;base64,aGVsbG8=',
+            size: '1024x1024',
+          },
+        ],
+      });
+      const plan = buildProductDeliveryZipPlan(showcase);
+      const result = await buildProductDeliveryZipBlob(showcase, { plan });
+
+      expect(result.skippedImages).toHaveLength(0);
+      expect(result.entries.some(entry =>
+        entry.path === plan.imageEntries[0].path && entry.data instanceof Uint8Array && entry.data.length > 0
+      )).toBe(true);
+      expect(result.entries.some(entry => entry.path.includes('未打包图片.md'))).toBe(false);
     });
   });
 });

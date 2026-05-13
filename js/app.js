@@ -44,7 +44,7 @@ import { downloadProductServicePoster } from './product/ProductServicePosterExpo
 import { buildPromoHeroConfig, downloadPromoHero, loadPromoHeroBackgroundImage, renderPromoHeroToCanvas } from './product/ProductPromoHero.js';
 import { markShowcaseAsPortfolioCase, setShowcasePortfolioCase, getPortfolioCases, exportPortfolioCaseHtml, renderPortfolioCaseSnapshotCanvas, renderPortfolioCaseSnapshotMarkdown } from './product/ProductPortfolioCase.js';
 import { runStressTestDryRun } from './product/ProductStressTest.js';
-import { renderClientFacingDeliveryMarkdown, renderInternalReviewMarkdown } from './product/ProductDeliveryPack.js';
+import { buildProductDeliveryZipBlob, renderClientFacingDeliveryMarkdown, renderInternalReviewMarkdown } from './product/ProductDeliveryPack.js';
 import { updateOrderStatus, setOrderClient, setOrderQuote, addOrderNote } from './product/ProductOrderManager.js';
 import { buildQuoteText, calculatePrice } from './product/ProductPricingCalculator.js';
 
@@ -700,6 +700,24 @@ function handleProductDownloadClientPack() {
   const safeName = (showcase.productName || 'product-portfolio').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60);
   downloadTextFile(markdown, `${safeName}_客户作品集.md`, 'text/markdown;charset=utf-8');
   showToast('客户作品集已导出');
+}
+
+async function handleProductDownloadDeliveryZip() {
+  const project = getCurrentProject();
+  if (!project) return;
+  try {
+    saveProductBriefFromForm();
+    showToast('正在整理交付 ZIP...');
+    const result = await buildProductDeliveryZipBlob(project);
+    const url = URL.createObjectURL(result.blob);
+    downloadUrl(url, result.plan.zipFileName);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const skipped = result.skippedImages?.length || 0;
+    showToast(skipped ? `交付 ZIP 已导出，${skipped} 张图片需按清单手动下载` : '交付 ZIP 已导出');
+  } catch (error) {
+    console.error('[ProductDeliveryZip] export failed:', error);
+    showToast('交付 ZIP 导出失败', false);
+  }
 }
 
 function handleProductDownloadClientFacingMd() {
@@ -1538,6 +1556,7 @@ const CLICK_HANDLERS = {
   '#btnProductOneClickClientPack': handleProductOneClickClientPack,
   '#btnProductUseLowCostModel': handleProductUseLowCostModel,
   '#btnProductDownloadClientPack': handleProductDownloadClientPack,
+  '#btnProductDownloadDeliveryZip': handleProductDownloadDeliveryZip,
   '#btnProductDownloadClientFacingMd': handleProductDownloadClientFacingMd,
   '#btnProductDownloadInternalReview': handleProductDownloadInternalReview,
   '#btnProductOrderSaveInfo': handleProductOrderSaveInfo,

@@ -64,6 +64,7 @@ function readProductContract(page) {
       productPromptScoresReady: productTasks.every(task => (task.meta?.promptQualityScore || 0) >= 80),
       hasProductShotIds: productTasks.every(task => !!task.productShotId),
       hasClientPack: !!document.querySelector('#btnProductDownloadClientPack'),
+      hasDeliveryZipExport: !!document.querySelector('#btnProductDownloadDeliveryZip'),
       hasRealSampleLibrary: !!document.querySelector('.product-use-sample-pack'),
       hasPromptQualityGate: !!document.querySelector('#btnProductOptimizePrompts'),
       hasBatchCommander: !!document.querySelector('[data-product-batch-commander="ready"]'),
@@ -297,6 +298,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#btnProductCopyRerunBrief')).toBeVisible();
   await expect(page.locator('#btnProductUseLowCostModel')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientPack')).toBeVisible();
+  await expect(page.locator('#btnProductDownloadDeliveryZip')).toBeVisible();
   await expect(page.locator('#btnProductDownloadClientFacingMd')).toBeVisible();
   await expect(page.locator('#btnProductDownloadInternalReview')).toBeVisible();
   await expect(page.locator('#btnProductOrderSaveInfo')).toBeVisible();
@@ -407,6 +409,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     productPromptScoresReady: true,
     hasProductShotIds: true,
     hasClientPack: true,
+    hasDeliveryZipExport: true,
     hasRealSampleLibrary: true,
     hasPromptQualityGate: true,
     hasBatchCommander: true,
