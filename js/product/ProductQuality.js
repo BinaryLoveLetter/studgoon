@@ -56,6 +56,85 @@ function getShotStyleCategory(shot = {}, quality = {}) {
   return 'other';
 }
 
+function getPortfolioItemDecisionTags(item = {}) {
+  return uniqueItems([
+    item.commercialStatus,
+    item.deliveryLevel,
+    item.commercialStatus === 'showcase_ready' ? 'showcase_ready' : '',
+    item.deliveryLevel === 'deliverable' ? 'deliverable' : '',
+    item.commercialStatus === 'review_required' || item.deliveryLevel === 'review' ? 'review_required' : '',
+    item.deliveryLevel === 'rerun' || item.commercialStatus === 'not_recommended' ? 'rerun' : '',
+  ]);
+}
+
+function buildCountedOptions(items = [], definitions = []) {
+  return definitions.map(definition => ({
+    ...definition,
+    count: definition.id === 'all'
+      ? items.length
+      : items.filter(item => definition.match(item)).length,
+  }));
+}
+
+export function buildProductPortfolioFilterModel(items = [], categories = []) {
+  const decisionOptions = buildCountedOptions(items, [
+    { id: 'all', label: '全部成图', description: '显示作品库里的全部真实成图。', match: () => true },
+    { id: 'showcase_ready', label: '推荐展示', description: '适合放到接单橱窗、首图和作品集。', match: item => (item.decisionTags || []).includes('showcase_ready') },
+    { id: 'deliverable', label: '可交付', description: '可下载并进入客户交付包。', match: item => (item.decisionTags || []).includes('deliverable') },
+    { id: 'review_required', label: '需复核', description: '成图可用，但交付前需要人工看一眼。', match: item => (item.decisionTags || []).includes('review_required') },
+    { id: 'rerun', label: '建议重跑', description: '真实成图存在风险，优先重新生成。', match: item => (item.decisionTags || []).includes('rerun') },
+  ]);
+
+  const categoryOptions = [
+    { id: 'all', label: '全部风格', count: items.length, description: '不按风格过滤。' },
+    ...categories
+      .filter(category => category.count > 0)
+      .map(category => ({
+        id: category.id,
+        label: category.label,
+        count: category.count,
+        description: category.description,
+      })),
+  ];
+
+  const modelOptions = [
+    { id: 'all', label: '全部模型', count: items.length },
+    ...uniqueItems(items.map(item => item.model)).map(model => ({
+      id: model,
+      label: model,
+      count: items.filter(item => item.model === model).length,
+    })),
+  ];
+
+  const templateOptions = [
+    { id: 'all', label: '全部模板', count: items.length },
+    ...uniqueItems(items.map(item => item.promptTemplateId)).map(templateId => ({
+      id: templateId,
+      label: templateId,
+      count: items.filter(item => item.promptTemplateId === templateId).length,
+    })),
+  ];
+
+  return {
+    version: 1,
+    total: items.length,
+    defaultFilters: {
+      decision: 'all',
+      category: 'all',
+      model: 'all',
+      template: 'all',
+    },
+    decisionOptions,
+    categoryOptions,
+    modelOptions,
+    templateOptions,
+    quickSummary: decisionOptions
+      .filter(option => option.id !== 'all' && option.count > 0)
+      .map(option => `${option.label} ${option.count}`)
+      .join('，') || '暂无可筛选成图',
+  };
+}
+
 const PRODUCT_PORTFOLIO_CATEGORY_META = {
   marketplace: { label: '电商主图', description: '白底、平台主图、套餐组合和详情页首屏可复用。' },
   poster: { label: '海报/广告', description: '适合作为接单展示、活动图、朋友圈和商品广告。' },
@@ -975,6 +1054,16 @@ export function buildProductImagePortfolioLibrary(projectOrShowcase = {}, option
       generatedAt: shot.completedAt || shot.updatedAt || showcase.updatedAt || '',
       fileName: getProductOutputFileName(showcase, shot, index),
     };
+    item.decisionTags = getPortfolioItemDecisionTags(item);
+    item.searchText = uniqueItems([
+      item.title,
+      item.categoryLabel,
+      item.model,
+      item.promptTemplateId,
+      item.visualStylePresetId,
+      item.channel,
+      item.purpose,
+    ]).join(' ');
     category.items.push(item);
   });
 
@@ -984,6 +1073,7 @@ export function buildProductImagePortfolioLibrary(projectOrShowcase = {}, option
   }
   const activeCategories = categoryOrder.map(id => categories[id]).filter(category => category.count > 0);
   const items = activeCategories.flatMap(category => category.items);
+  const filters = buildProductPortfolioFilterModel(items, activeCategories);
   return {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -993,6 +1083,7 @@ export function buildProductImagePortfolioLibrary(projectOrShowcase = {}, option
     categories: activeCategories,
     allCategories: categoryOrder.map(id => categories[id]),
     items,
+    filters,
     suggestedShowcaseItems: items
       .filter(item => item.commercialStatus === 'showcase_ready' || item.deliveryLevel === 'deliverable')
       .slice(0, 12),

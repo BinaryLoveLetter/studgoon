@@ -160,6 +160,13 @@ describe('ProductQuality', () => {
       model: 'imge-2',
     });
     expect(library.items.some(item => item.categoryId === 'illustration' || item.categoryId === 'line_art')).toBe(true);
+    expect(library.filters.total).toBe(library.total);
+    expect(library.filters.decisionOptions.map(item => item.id)).toEqual(expect.arrayContaining(['all', 'showcase_ready', 'deliverable', 'review_required', 'rerun']));
+    expect(library.filters.categoryOptions.map(item => item.id)).toEqual(expect.arrayContaining(['all']));
+    expect(library.filters.modelOptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'imge-2', count: library.total }),
+    ]));
+    expect(library.items.every(item => Array.isArray(item.decisionTags))).toBe(true);
   });
 
   it('blocks oversized product batches before they enter the task queue', () => {

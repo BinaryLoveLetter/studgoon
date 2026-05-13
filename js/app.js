@@ -984,6 +984,49 @@ function handleProductExportPortfolioLibrary() {
   showToast(`商品图作品库已导出：${library.total} 张`);
 }
 
+function syncProductPortfolioFilterPanel(panel) {
+  if (!panel) return;
+  const root = panel.closest('[data-product-portfolio-library]');
+  if (!root) return;
+  const active = {};
+  panel.querySelectorAll('[data-product-portfolio-filter][aria-pressed="true"]').forEach(btn => {
+    active[btn.dataset.productPortfolioFilter] = btn.dataset.productPortfolioFilterValue || 'all';
+  });
+  const items = [...root.querySelectorAll('[data-product-portfolio-library-item]')];
+  let visible = 0;
+  items.forEach(item => {
+    const decision = active.decision || 'all';
+    const category = active.category || 'all';
+    const model = active.model || 'all';
+    const matched = (decision === 'all' || (item.dataset.productPortfolioItemDecision || '').split(/\s+/).includes(decision))
+      && (category === 'all' || item.dataset.productPortfolioItemCategory === category)
+      && (model === 'all' || item.dataset.productPortfolioItemModel === model);
+    item.classList.toggle('hidden', !matched);
+    if (matched) visible += 1;
+  });
+  const countEl = root.querySelector('[data-product-portfolio-filter-count]');
+  if (countEl) countEl.textContent = `显示 ${visible}/${items.length}`;
+  const emptyEl = root.querySelector('[data-product-portfolio-filter-empty]');
+  if (emptyEl) emptyEl.classList.toggle('hidden', visible !== 0 || items.length === 0);
+}
+
+function handleProductPortfolioFilter(e, target) {
+  const panel = target.closest('[data-product-portfolio-filter-panel]');
+  if (!panel) return;
+  const group = target.dataset.productPortfolioFilter;
+  panel.querySelectorAll(`[data-product-portfolio-filter="${CSS.escape(group)}"]`).forEach(btn => {
+    const active = btn === target;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.classList.toggle('border-accent/40', active);
+    btn.classList.toggle('bg-accent/15', active);
+    btn.classList.toggle('text-accent', active);
+    btn.classList.toggle('border-line/70', !active);
+    btn.classList.toggle('bg-bg-800', !active);
+    btn.classList.toggle('text-gray-400', !active);
+  });
+  syncProductPortfolioFilterPanel(panel);
+}
+
 function handleProductCopyAllPrompts() {
   const project = getCurrentProject();
   if (!project) return;
@@ -1483,6 +1526,7 @@ const CLICK_HANDLERS = {
   '#btnProductDownloadAllOutputs': handleProductDownloadAllOutputs,
   '#btnProductDownloadManifest': handleProductDownloadManifest,
   '#btnProductExportPortfolioLibrary': handleProductExportPortfolioLibrary,
+  '.product-portfolio-filter-btn': handleProductPortfolioFilter,
   '#btnProductCopyAllPrompts': handleProductCopyAllPrompts,
   '#btnProductRetryFailedShots': handleProductRetryFailedShots,
   '#btnProductSaveServicePoster': handleProductSaveServicePoster,

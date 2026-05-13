@@ -128,6 +128,10 @@ function readProductContract(page) {
       portfolioLibraryTotal: Number(document.querySelector('[data-product-portfolio-library]')?.getAttribute('data-product-portfolio-library-total') || 0),
       portfolioLibraryCategories: document.querySelectorAll('[data-product-portfolio-category]').length,
       portfolioLibraryItems: document.querySelectorAll('[data-product-portfolio-library-item]').length,
+      hasPortfolioFilterPanel: !!document.querySelector('[data-product-portfolio-filter-panel="ready"]'),
+      portfolioFilterButtons: document.querySelectorAll('[data-product-portfolio-filter]').length,
+      portfolioFilterVisibleText: document.querySelector('[data-product-portfolio-filter-count]')?.textContent?.trim() || '',
+      portfolioFilterVisibleItems: [...document.querySelectorAll('[data-product-portfolio-library-item]')].filter(item => !item.classList.contains('hidden')).length,
       hasBatchCostEstimate: !!document.querySelector('[data-product-batch-cost-estimate="ready"]'),
       batchCostJobs: Number(document.querySelector('[data-product-batch-cost-estimate]')?.getAttribute('data-product-batch-cost-jobs') || 0),
       hasClientConversation: !!document.querySelector('[data-product-client-conversation="ready"]'),
@@ -265,6 +269,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('[data-product-decision-bucket]')).toHaveCount(4);
   await expect(page.locator('[data-product-batch-cost-estimate="ready"]')).toBeVisible();
   await expect(page.locator('[data-product-portfolio-library="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-portfolio-filter-panel="ready"]')).toBeVisible();
+  await expect(page.locator('[data-product-portfolio-filter="decision"]')).toHaveCount(5);
   await expect(page.locator('[data-product-section="portfolio-case-gallery"]')).toBeVisible();
   await expect(page.locator('[data-product-section="stress-test-workbench"]')).toBeVisible();
   await expect(page.locator('.stress-test-dryrun-btn')).toHaveCount(8);
@@ -442,6 +448,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasSimpleDecisionBoard: true,
     productDecisionBuckets: 4,
     hasPortfolioLibrary: true,
+    hasPortfolioFilterPanel: true,
     hasBatchCostEstimate: true,
     hasClientConversation: true,
     clientConversationCards: 4,
@@ -476,6 +483,9 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   expect(afterGenerate.batchCostJobs).toBeGreaterThanOrEqual(0);
   expect(afterGenerate.portfolioLibraryCategories).toBeGreaterThan(0);
   expect(afterGenerate.portfolioLibraryTotal).toBeGreaterThanOrEqual(0);
+  expect(afterGenerate.portfolioFilterButtons).toBeGreaterThanOrEqual(7);
+  expect(afterGenerate.portfolioFilterVisibleText).toMatch(/显示 \d+\/\d+/);
+  expect(afterGenerate.portfolioFilterVisibleItems).toBe(afterGenerate.portfolioLibraryItems);
   expect(afterGenerate.clientConversationStatus).toBeTruthy();
   expect(afterGenerate.productBenchmarkGalleryStatuses).toEqual(expect.arrayContaining(['stable', 'review_required']));
   expect(afterGenerate.showcaseGalleryStatuses).toEqual(expect.arrayContaining(['showcase_ready', 'review_required']));

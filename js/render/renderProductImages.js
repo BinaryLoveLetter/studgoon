@@ -1784,6 +1784,12 @@ function renderProductPortfolioLibrary(showcase) {
         ${isMarked ? '⭐ 已标记为接单案例（点击取消）' : '☆ 标记为接单案例'}
        </button>`
     : '<span class="text-[10px] text-gray-600">生成成图后可标记为案例</span>';
+  const filters = library.filters || {};
+  const filterGroups = [
+    { id: 'decision', label: '状态', options: filters.decisionOptions || [] },
+    { id: 'category', label: '风格', options: filters.categoryOptions || [] },
+    { id: 'model', label: '模型', options: (filters.modelOptions || []).slice(0, 8) },
+  ];
   const categoryRows = (library.categories.length ? library.categories : library.allCategories.slice(0, 4)).map(category => `
     <div data-product-portfolio-category="${escapeHtml(category.id)}" class="rounded-lg border border-line/60 bg-bg-900/35 p-3">
       <div class="flex items-start justify-between gap-2">
@@ -1794,8 +1800,8 @@ function renderProductPortfolioLibrary(showcase) {
         <span class="rounded-full border border-line/60 bg-bg-800 px-2 py-0.5 text-[10px] text-gray-400">${category.count || 0}</span>
       </div>
       <div class="mt-3 grid grid-cols-3 gap-1.5">
-        ${(category.items || []).slice(0, 3).map(item => `
-          <div data-product-portfolio-library-item="${escapeHtml(item.shotId)}" class="overflow-hidden rounded-md border border-line/50 bg-bg-800/45">
+        ${(category.items || []).map(item => `
+          <div data-product-portfolio-library-item="${escapeHtml(item.shotId)}" data-product-portfolio-item-decision="${escapeHtml((item.decisionTags || []).join(' '))}" data-product-portfolio-item-category="${escapeHtml(item.categoryId)}" data-product-portfolio-item-model="${escapeHtml(item.model)}" class="overflow-hidden rounded-md border border-line/50 bg-bg-800/45">
             <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-square w-full object-cover" />
           </div>
         `).join('') || '<div class="col-span-3 rounded-md border border-line/50 bg-bg-800/35 px-2 py-5 text-center text-[10px] text-gray-500">暂无成图</div>'}
@@ -1814,9 +1820,31 @@ function renderProductPortfolioLibrary(showcase) {
           <button id="btnProductExportPortfolioLibrary" class="rounded-lg border border-line bg-bg-700 px-3 py-2 text-[11px] text-gray-200 transition hover:bg-bg-600" ${library.total ? '' : 'disabled'}>导出作品库 JSON</button>
         </div>
       </div>
+      <div data-product-portfolio-filter-panel="ready" data-product-portfolio-filter-total="${library.total}" class="mt-3 rounded-lg border border-line/50 bg-bg-900/35 p-3">
+        <div class="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div class="text-[11px] font-semibold text-gray-200">作品筛选</div>
+            <p class="mt-1 text-[10px] leading-relaxed text-gray-500">${escapeHtml(filters.quickSummary || '暂无可筛选成图')}</p>
+          </div>
+          <div data-product-portfolio-filter-count="${library.total}" class="shrink-0 rounded-full border border-line/60 bg-bg-800 px-2.5 py-1 text-[10px] text-gray-400">显示 ${library.total}/${library.total}</div>
+        </div>
+        <div class="mt-3 space-y-2">
+          ${filterGroups.map(group => `
+            <div data-product-portfolio-filter-group="${escapeHtml(group.id)}" class="flex flex-wrap items-center gap-1.5">
+              <span class="mr-1 text-[10px] text-gray-500">${escapeHtml(group.label)}</span>
+              ${(group.options || []).map((option, index) => `
+                <button type="button" data-product-portfolio-filter="${escapeHtml(group.id)}" data-product-portfolio-filter-value="${escapeHtml(option.id)}" aria-pressed="${index === 0 ? 'true' : 'false'}" class="product-portfolio-filter-btn rounded-full border px-2.5 py-1 text-[10px] transition ${index === 0 ? 'border-accent/40 bg-accent/15 text-accent' : 'border-line/70 bg-bg-800 text-gray-400 hover:text-gray-200'}">
+                  ${escapeHtml(option.label)} <span class="text-gray-500">${option.count}</span>
+                </button>
+              `).join('')}
+            </div>
+          `).join('')}
+        </div>
+      </div>
       <div class="mt-3 grid grid-cols-1 gap-2 2xl:grid-cols-2">
         ${categoryRows}
       </div>
+      <div data-product-portfolio-filter-empty="true" class="mt-3 hidden rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-3 text-center text-[11px] text-amber-300">当前筛选没有匹配成图，换一个状态或风格看看。</div>
       ${library.suggestedShowcaseItems.length ? `
         <div class="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] leading-relaxed text-emerald-300">
           可加入接单案例：${library.suggestedShowcaseItems.slice(0, 4).map(item => escapeHtml(item.title)).join('、')}

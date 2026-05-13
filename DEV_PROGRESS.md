@@ -292,3 +292,14 @@
 - 构建状态：通过；商品图渲染仍保持独立 `app-render-product` chunk，无新增循环 chunk 警告。
 - 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
 → 当前位置：商品图接单区的压测入口刷新闭环已修复。下一步建议继续做真实成图后的作品集筛选体验、案例页截图导出和批量交付 ZIP 化。
+
+---
+
+## 2026-05-13 商品接单区作品库筛选优化
+
+- 本轮完成：商品图作品库新增筛选模型与前端筛选条，支持按“全部成图 / 推荐展示 / 可交付 / 需复核 / 建议重跑”、风格品类和模型筛选真实成图；筛选结果会即时隐藏不匹配卡片并显示当前可见数量。
+- 代码范围：`js/product/ProductQuality.js` 新增作品库筛选数据模型；`js/render/renderProductImages.js` 在作品库面板渲染筛选入口和卡片筛选契约；`js/app.js` 接入筛选按钮点击后的局部显示逻辑；`tests/productQuality.test.js` 与 `tests/e2e/product-images.spec.js` 增加覆盖。
+- 验证通过：`node --check js/product/ProductQuality.js`、`node --check js/render/renderProductImages.js`、`node --check js/app.js`、`node --check tests/productQuality.test.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productQuality.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。
+- 验证说明：沙箱内 Playwright 首次启动 Chromium 被系统权限拦截，随后在真实项目环境重跑商品图 E2E 通过；内置浏览器插件本轮受本机 `AppData` 权限限制未完成截图，但 E2E 已覆盖真实 Chromium 页面合同。
+- 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
+→ 当前位置：商品图接单区已补齐“成图后筛选作品库”的主要体验。下一步建议继续做案例页截图/导出，随后做批量交付 ZIP 打包。
