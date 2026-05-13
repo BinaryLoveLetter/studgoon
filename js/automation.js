@@ -272,6 +272,18 @@ class TaskQueue {
     const completed = this.tasks.filter(t => t.status === 'completed').length;
     const failed = this.tasks.filter(t => t.status === 'failed').length;
     const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+    const currentTask = this.tasks.find(t => t.status === 'running');
+    const currentTaskInfo = currentTask ? {
+      id: currentTask.id,
+      type: currentTask.type,
+      progress: currentTask.progress || 0,
+      retryCount: currentTask.retryCount || 0,
+      assetId: currentTask.assetId || '',
+      charId: currentTask.charId || '',
+      projId: currentTask.projId || '',
+    } : null;
+
     const recentTasks = [...this.tasks]
       .sort((a, b) => (b.startedAt || b.createdAt || 0) - (a.startedAt || a.createdAt || 0))
       .slice(0, 8)
@@ -295,6 +307,7 @@ class TaskQueue {
       completed,
       failed,
       progress,
+      currentTask: currentTaskInfo,
       recentTasks,
       storageBackend: this.storageBackend,
       storageReady: this.storageReady,
@@ -367,7 +380,8 @@ class TaskQueue {
         next.progress = 0;
         next.retryCount++;
         this._save();
-        setTimeout(() => this._tryRunNext(), AUTO_RETRY_DELAY);
+        const delay = Math.min(AUTO_RETRY_DELAY * Math.pow(2, next.retryCount - 1), 60000);
+        setTimeout(() => this._tryRunNext(), delay);
       } else {
         next.status = 'failed';
         this._save();

@@ -8,6 +8,7 @@ import { $ } from './renderUtils.js';
 import { mountComponent } from '../components/mount.js';
 import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { PipelineProgressBar, AgentPipelineProgressBar } from '../components/PipelineProgressBar.js';
+import { BatchProgressPanel } from '../components/BatchProgressPanel.js';
 import { ProductionQualityPanel } from '../components/ProductionQualityPanel.js';
 import { AppearanceConsistencyChecker } from '../components/AppearanceConsistencyChecker.js';
 import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../pipeline/QualityAutoFix.js';
@@ -38,6 +39,15 @@ export function renderWorkflowView() {
     navHtml += `<button class="wf-step-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition whitespace-nowrap ${active ? 'bg-accent text-white shadow-lg shadow-accent/20' : done ? 'bg-accent/10 text-accent border border-accent/20' : 'bg-bg-700 text-gray-500 border border-line hover:border-accent/30'}" data-wf-step="${i}">${done ? '✓' : s.icon} ${s.label}</button>`;
     if (i < stepNav.length - 1) navHtml += `<div class="w-4 h-px ${step > i ? 'bg-accent' : 'bg-line'} flex-shrink-0"></div>`;
   });
+
+    const batchProgressMount = $('#batchProgressMount');
+    if (batchProgressMount) {
+      mountComponent(BatchProgressPanel, '#batchProgressMount', {
+        onAllComplete: (status) => {
+          console.log(`[BatchProgress] 全部完成：${status.completed}成功 ${status.failed}失败`);
+        },
+      });
+    }
   navHtml += `</div>`;
 
   let contentHtml = '';
@@ -90,6 +100,7 @@ export function renderWorkflowView() {
     <div class="mt-6 space-y-4">
       <div id="productionQualityMount"></div>
       <div id="agentPipelineMount"></div>
+      <div id="batchProgressMount"></div>
       <div id="pipelineProgressMount"></div>
       <div id="pipelineMount"></div>
     </div>

@@ -185,8 +185,10 @@ export async function runFullProductionPipeline(concept, config = {}, onProgress
             const done = status.completed || 0;
             const total = done + (status.pending || 0) + (status.running || 0) + (status.failed || 0);
             const sub = total > 0 ? Math.round(done / total * 100) : 50;
+            const cur = status.currentTask;
+            const curInfo = cur ? ` ${cur.type || ''}${cur.progress ? ` ${cur.progress}%` : ''}${cur.retryCount ? ` (重试${cur.retryCount})` : ''}` : '';
             notify(s5.key, 'running',
-              `生图进度：${done}/${total} 完成${status.failed ? ` ${status.failed}失败` : ''}`,
+              `生图进度：${done}/${total} 完成${status.failed ? ` ${status.failed}失败` : ''}${curInfo}`,
               calculateProgress(4, Math.max(10, sub)));
           },
         });
