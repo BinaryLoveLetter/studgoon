@@ -6,7 +6,7 @@ import { saveData } from '../data.js';
 import { getLlmStatus, saveLlmConfig, getLlmProviderInfo } from '../llm.js';
 import { getComposeState, saveComposeState, exportProjectAsVideo, exportProjectAsVideoViaBackend } from '../compose.js';
 import { clearBackendAuthToken, getBackendConfig, saveBackendConfig } from '../backendClient.js';
-import { closeAndToast, val, el, readFileAsDataURL } from './handlersCommon.js';
+import { closeAndToast, val, el, readFileAsDataURL } from './handlersUtils.js';
 import { runAutoGeneration } from './handlersWorkflow.js';
 
 const $ = sel => document.querySelector(sel);

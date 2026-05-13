@@ -1,6 +1,6 @@
 import { getCurrentProject, getPromptTemplates } from '../state.js';
 import { escapeHtml } from '../utils.js';
-import { $, emptyState } from './renderCommon.js';
+import { $, emptyState } from './renderUtils.js';
 
 export function renderTemplateView() {
   const proj = getCurrentProject();

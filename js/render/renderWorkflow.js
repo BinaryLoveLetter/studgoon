@@ -4,7 +4,7 @@ import { getLlmStatus, buildCharacterPrompt, buildScenePrompt, getEmotionPeakPos
 import { getPipelineStatus, getTaskQueue, runProductionAutomationFlow } from '../automation.js';
 import { getApiConfig, getProviderInfo } from '../api.js';
 import { IMAGE_TEMPLATES } from '../providers/image.js';
-import { $ } from './renderCommon.js';
+import { $ } from './renderUtils.js';
 import { mountComponent } from '../components/mount.js';
 import { ProductionControlPanel } from '../components/ProductionControlPanel.js';
 import { PipelineProgressBar } from '../components/PipelineProgressBar.js';

@@ -49,7 +49,8 @@ import { updateOrderStatus, setOrderClient, setOrderQuote, addOrderNote } from '
 import { buildQuoteText, calculatePrice } from './product/ProductPricingCalculator.js';
 
 // Handler imports
-import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport, readFileAsDataURL } from './handlers/handlersCommon.js';
+import { handleDelegatedInput, handleDelegatedChange, handleScanModels, handleFileImport } from './handlers/handlersCommon.js';
+import { readFileAsDataURL } from './handlers/handlersUtils.js';
 import { handleAssetNewChar, handleAssetNewAsset, handleAssetFullscreen, handleAssetFullscreenClose, handleAssetDownload, handleAssetReplaceMedia, handleAssetUploadToPreview, handleSubmitChar, handleSubmitScene, handleBatchGenCanvas, handleBatchGenStoryboard, handleCharRefImageUpload, handleCharRefImageDelete, handleCharVisualLock, handleCharAppearanceChange, handleExportCharacter, handleImportCharacter, handleGenerateTurnaround, handleGenerateViewAngle, handleGenerateWardrobe, handleCameoVisionScore } from './handlers/handlersAsset.js';
 import { handleScriptNew, handleSceneNew, handleStoryboardNew, handlePanelNew, handleGeneratePrompts, handleScriptDelete, handleSceneDelete, handleDialogueAdd, handleDialogueDelete, handleCopyPanelPrompt, handleTemplateNew, handleTemplateEdit, handleTemplateDelete, handleEditScript, handleBatchCopyShots, handleCopyPrompt } from './handlers/handlersScript.js';
 import { handleAutoRun, handleWfStepBtn, handleWfLlmConfig, handleGenerateLogline, handleApproveLogline, handleGenerateScript, handleApproveScript, handleExtractAssets, handleApproveAssets, handleGenerateShots, handleApproveShots, handleAddDialogueWf, handleDelDialogueWf, handleDelSceneWf, handleAddSceneWf, handleQuickAction, handleComposeVideo, handleAICritique, handleStyleCheck, runAutoGeneration } from './handlers/handlersWorkflow.js';

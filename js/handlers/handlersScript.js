@@ -2,7 +2,8 @@ import { openModal, openConfirmModal, deleteScript, deleteScene, deleteDialogue,
 import { renderAll } from '../render.js';
 import { showToast, copyText } from '../utils.js';
 import { saveData } from '../data.js';
-import { closeAndToast, saveAllEditableFields } from './handlersCommon.js';
+import { closeAndToast } from './handlersUtils.js';
+import { saveAllEditableFields } from './handlersCommon.js';
 
 export function handleScriptNew(e, target) {
   openModal('new-script');

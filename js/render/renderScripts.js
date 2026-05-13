@@ -1,7 +1,7 @@
 import { getCurrentProject } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { getTaskQueue } from '../automation.js';
-import { $, emptyState } from './renderCommon.js';
+import { $, emptyState } from './renderUtils.js';
 
 export function renderScriptView() {
   const proj = getCurrentProject();

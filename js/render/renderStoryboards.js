@@ -1,7 +1,7 @@
 import { getCurrentProject, getData, getProjectComments, getProjectVersions } from '../state.js';
 import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
-import { $, emptyState } from './renderCommon.js';
+import { $, emptyState } from './renderUtils.js';
 import { mountComponent } from '../components/mount.js';
 import { TimelineBar } from '../components/TimelineBar.js';
 import { formatPanelForDisplay, generateStoryboardPrompt, generateImagePrompt } from '../ai/storyboardPrompt.js';
