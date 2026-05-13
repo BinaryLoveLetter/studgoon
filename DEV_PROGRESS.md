@@ -281,3 +281,14 @@
 - WebSocket 实时推送批量出图进度
 - 多用户接单管理系统
 - 支付集成与自动结算
+
+---
+
+## 2026-05-13 商品接单区复查补丁
+
+- 复查结论：商品接单区 P0/P1 主体功能已进入可用状态；真实页面检查发现“商品接单模拟压测工作台”的干运行按钮会写入压测结果，但随后调用未定义的 `refreshProductView()`，导致控制台报错且结果卡片不刷新。
+- 修复内容：在 `js/app.js` 增加商品接单页局部刷新函数；在 `js/product/ProductStressTest.js` 为压测报告卡片增加稳定的 `data-product-stress-report` 契约；在 `tests/e2e/product-images.spec.js` 覆盖点击干运行后结果卡片必须出现。
+- 验证通过：`node --check js/app.js`、`node --check js/product/ProductStressTest.js`、`node --check tests/e2e/product-images.spec.js`、`npm.cmd test -- tests/productStressTest.test.js`、`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`、`npm.cmd run build`。
+- 构建状态：通过；商品图渲染仍保持独立 `app-render-product` chunk，无新增循环 chunk 警告。
+- 安全状态：本轮未写入、输出或提交任何真实密钥值；`.env` 未进入暂存。
+→ 当前位置：商品图接单区的压测入口刷新闭环已修复。下一步建议继续做真实成图后的作品集筛选体验、案例页截图导出和批量交付 ZIP 化。

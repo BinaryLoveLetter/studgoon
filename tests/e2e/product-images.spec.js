@@ -107,6 +107,7 @@ function readProductContract(page) {
       hasStressTestWorkbench: !!document.querySelector('[data-product-section="stress-test-workbench"]'),
       stressTestDryRunButtons: document.querySelectorAll('.stress-test-dryrun-btn').length,
       stressTestLiveButtons: document.querySelectorAll('.stress-test-live-btn').length,
+      stressTestResultCards: document.querySelectorAll('[data-product-stress-report]').length,
       hasClientFacingMdExport: !!document.querySelector('#btnProductDownloadClientFacingMd'),
       hasInternalReviewExport: !!document.querySelector('#btnProductDownloadInternalReview'),
       hasOrderManagement: !!document.querySelector('#btnProductOrderSaveInfo'),
@@ -339,6 +340,8 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productImageModelSelect')).toHaveValue('imge-2');
   await page.locator('#btnProductBuildPlan').click();
   await page.locator('#btnProductOptimizePrompts').click();
+  await page.locator('.stress-test-dryrun-btn').first().click();
+  await expect(page.locator('[data-product-stress-report]').first()).toBeVisible();
   await expect(page.locator('[data-product-web-preview-item]')).toHaveCount(6);
   await expect(page.locator('[data-product-web-preview-hero]')).not.toHaveAttribute('data-product-web-preview-hero', 'empty');
   await openProductAdvancedSettings(page);
@@ -424,6 +427,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     hasStressTestWorkbench: true,
     stressTestDryRunButtons: 8,
     stressTestLiveButtons: 8,
+    stressTestResultCards: 1,
     hasClientFacingMdExport: true,
     hasInternalReviewExport: true,
     hasOrderManagement: true,

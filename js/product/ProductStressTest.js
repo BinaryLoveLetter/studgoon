@@ -226,7 +226,7 @@ function buildStressTestHtmlRow(report) {
   const statusIcon = report.overallPassed ? '✅' : report.riskLevel === 'high' ? '❌' : '⚠️';
   const stepResults = report.stepResults || [];
   return `
-    <div class="rounded-lg border ${report.overallPassed ? 'border-emerald-500/25 bg-emerald-500/5' : report.riskLevel === 'high' ? 'border-rose-500/25 bg-rose-500/5' : 'border-amber-500/25 bg-amber-500/5'} p-3">
+    <div data-product-stress-report="${escapeHtml(report.scenarioId || '')}" class="rounded-lg border ${report.overallPassed ? 'border-emerald-500/25 bg-emerald-500/5' : report.riskLevel === 'high' ? 'border-rose-500/25 bg-rose-500/5' : 'border-amber-500/25 bg-amber-500/5'} p-3">
       <div class="flex items-start justify-between gap-2">
         <div class="flex-1 min-w-0">
           <div class="text-xs font-semibold text-gray-100 truncate">${statusIcon} ${escapeHtml(report.scenarioName)}</div>

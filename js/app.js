@@ -1042,6 +1042,10 @@ function handleProductDownloadServicePoster() {
   showToast('已导出服务说明图 PNG');
 }
 
+function refreshProductView() {
+  render(true);
+}
+
 async function renderPromoHeroPreview(showToastOnDone = false) {
   const project = getCurrentProject();
   if (!project) return;
