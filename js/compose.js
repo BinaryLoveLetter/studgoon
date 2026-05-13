@@ -188,25 +188,64 @@ export async function composeVideo(projId, onProgress) {
   onProgress?.('正在生成配音...', 35);
   const shouldUseVoice = composeState.ttsProvider !== 'none';
   let narrationBlob = null;
+  const voiceClips = [];
+
   if (shouldUseVoice) {
-    try {
-      const fullText = panels.map(p => p.description || '').filter(Boolean).join('。');
-      if (fullText) {
-        narrationBlob = await ttsGenerateAudio(fullText, {
-          lang: 'zh-CN',
-          voice: composeState.ttsVoice || undefined,
-        });
+    const panelDurations = durationPerPanel;
+    let timeOffset = 0;
+
+    for (let i = 0; i < panels.length; i++) {
+      const panel = panels[i];
+      const text = (panel.description || panel.dialogue || '').trim();
+      const dur = panelDurations[i] || 3;
+      let voiceConfig = {};
+
+      if (panel.characterIds?.length && proj.characters?.length) {
+        const char = proj.characters.find(c => c.id === panel.characterIds[0]);
+        if (char?.voiceId) voiceConfig.voice = char.voiceId;
+        if (char?.ttsProvider) voiceConfig.provider = char.ttsProvider;
       }
-    } catch (e) {
-      console.warn('TTS 生成失败，使用静音轨道:', e);
+
+      if (text) {
+        try {
+          const clip = await ttsGenerateAudio(text, {
+            lang: 'zh-CN',
+            voice: voiceConfig.voice || composeState.ttsVoice || undefined,
+            provider: voiceConfig.provider || composeState.ttsProvider || undefined,
+          });
+          voiceClips.push({ blob: clip, offset: timeOffset, duration: dur, text, panelIdx: i });
+        } catch (e) {
+          voiceClips.push({ blob: null, offset: timeOffset, duration: dur, text, panelIdx: i, error: e.message });
+        }
+      }
+      timeOffset += dur;
+      onProgress?.(`配音 ${i + 1}/${panels.length}`, 35 + Math.round((i / panels.length) * 15));
     }
-    if (!narrationBlob) {
-      await ffmpeg.writeFile('narration.wav', createSilentWav(totalDuration));
-    } else {
-      const narrData = new Uint8Array(await narrationBlob.arrayBuffer());
-      const narrExt = narrationBlob.type?.includes('wav') ? 'wav' : 'mp3';
-      await ffmpeg.writeFile(`narration.${narrExt}`, narrData);
+
+    const validClips = voiceClips.filter(c => c.blob);
+    if (validClips.length > 0) {
+      const clipBuffers = await Promise.all(validClips.map(async (c) => ({
+        buffer: new Uint8Array(await c.blob.arrayBuffer()),
+        ext: c.blob.type?.includes('wav') ? 'wav' : 'mp3',
+      })));
+      const ext = clipBuffers[0].ext;
+      const concat = new Uint8Array(clipBuffers.reduce((sum, c) => sum + c.buffer.length, 0));
+      let offset = 0;
+      for (const c of clipBuffers) {
+        concat.set(c.buffer, offset);
+        offset += c.buffer.length;
+      }
+      narrationBlob = new Blob([concat], { type: ext === 'wav' ? 'audio/wav' : 'audio/mpeg' });
     }
+  }
+
+  if (!narrationBlob) {
+    if (shouldUseVoice) console.warn('TTS 生成失败，使用静音轨道');
+    await ffmpeg.writeFile('narration.wav', createSilentWav(totalDuration));
+  } else {
+    const narrData = new Uint8Array(await narrationBlob.arrayBuffer());
+    const narrExt = narrationBlob.type?.includes('wav') ? 'wav' : 'mp3';
+    await ffmpeg.writeFile(`narration.${narrExt}`, narrData);
   }
 
   onProgress?.('正在下载背景音乐...', 40);

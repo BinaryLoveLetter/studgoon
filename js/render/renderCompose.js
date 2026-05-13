@@ -416,11 +416,24 @@ function mountSubtitleExport(allPanels) {
   const durations = allPanels.map(p => p.duration || 3);
   mountComponent(SubtitleExportPanel, '#subtitleExportMount', {
     panels: allPanels,
+    durations,
     onExportSrt: () => {
       exportSrtFile(allPanels, durations);
     },
     onExportVtt: () => {
       exportVttFile(allPanels, durations);
+    },
+    onUpdatePanel: (idx, data) => {
+      if (data.description !== undefined) {
+        allPanels[idx].description = data.description;
+      }
+      if (data.customStartTime !== undefined) {
+        allPanels[idx].customStartTime = data.customStartTime;
+      }
+      if (data.customEndTime !== undefined) {
+        allPanels[idx].customEndTime = data.customEndTime;
+      }
+      import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
     },
   });
 }
