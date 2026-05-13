@@ -334,3 +334,13 @@
 - 验证通过：`node --check` 覆盖 storage/server/backendClient/automation/render/E2E；`npm.cmd test -- tests/backendContracts.test.js tests/backendProxySecrets.test.js tests/productQuality.test.js tests/taskQueue.test.js tests/productDeliveryPack.test.js`；`npm.cmd run test:e2e -- tests/e2e/product-images.spec.js`；`npm.cmd test`；`npm.cmd run build`。
 - 安全状态：本轮未写入、输出或提交任何真实 API Key；归档请求只发送图片 URL 和文件名，不发送供应商 key；`.env` 未进入暂存。
 → 当前位置：商品接单区已从“远程 URL 可用”升级为“优先本地可控资源交付”。下一步建议做真实后端登录状态下的归档实测，或继续转向短剧/漫剧自动化主线。
+
+---
+
+## 2026-05-13 RunningHub imge-2 后端代理与归档实测
+
+- 本轮完成：使用临时后端进程完成一次真实端到端 smoke test：注册临时用户、登录获取 JWT、通过后端代理提交 RunningHub `imge-2` 文生图任务、轮询到 `completed`，并调用 `/api/storage/archive-url` 把返回图片归档为本地 `/api/storage/local/...` 对象。
+- 实测结果：`imge-2` 任务提交与状态查询成功，返回 PNG 成图；归档成功，归档文件大小约 1.26 MB，后端返回本地 storage URL。
+- 测试环境：使用临时端口、临时 `STUDGOON_DB_FILE` 和临时 `STUDGOON_STORAGE_ROOT`，测试结束后停止后端进程；未写入仓库内 `backend/data`、`.env`、测试文件或代码。
+- 安全状态：RunningHub Key 只通过一次性进程环境变量传入临时后端；进度记录、代码、日志、diff 和提交内容均不包含真实 API Key 值；归档请求只发送图片 URL 和文件名，不发送供应商 key。
+→ 当前位置：商品接单区“真实出图 → 后端代理 → 本地归档 → 本地 URL 可交付”的关键链路已实测通过。下一步可进入真实样张入正式作品库，或继续做 RunningHub 消耗统计/模板成功率记录。
