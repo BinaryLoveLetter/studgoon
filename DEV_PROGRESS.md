@@ -58,7 +58,16 @@
 - **P2-4**: 检查项权重展示 ✅ — Markdown 表格新增「权重」列，得分显示加权信息，新增「权重分布」章节逐项展示；阻断项显示权重信息。
 - **修改文件**: `js/product/ProductPricingCalculator.js`, `js/product/ProductDelivery.js`, `js/render/renderProductImages.js`
 - **测试**: 新增 26 个测试用例，全量 414 测试通过
-- **提交**: 待本轮提交
+- **提交**: bc16a77
+
+### M6: 短剧/漫剧交付包质量门 ✅
+- **日期**: 2026-05-13
+- **摘要**: 新增独立的交付包质量门模块 `ProductionDeliveryQualityGate.js`，覆盖分镜覆盖、视觉帧完整性、文字可读性、排版安全性、角色连续性、交付记录 6 个检查维度，并集成到漫画交付和就绪报告中。
+- **P6-1**: 交付包质量门 ✅ — 424 行独立模块，6 个检查维度，返回 ready/status/score/blockingIssues/warnings/recommendations。
+- **P6-2**: 集成到 ProductionComicDelivery ✅ — 质量门串入最终导出评分链路（+15 分权重），阻塞项合并到 issues。
+- **P6-3**: 集成到 ProductionReadinessReport ✅ — FinalExport 阶段新增质量门检查，metrics 新增 packageIssues。
+- **修改文件**: `js/pipeline/ProductionDeliveryQualityGate.js` (新), `js/pipeline/ProductionComicDelivery.js`, `js/pipeline/ProductionReadinessReport.js`
+- **提交**: 待提交
 
 ---
 
@@ -66,7 +75,7 @@
 
 - **测试**: 26 个测试文件 / 430 个测试用例 — 全部通过 ✅
 - **构建**: `npm.cmd run build` 通过 ✅；所有 chunk < 500kB ✅（循环引用从 18 降到 12）
-- **工作区**: 已从商品图回到短剧区；Mini-Agent 产物质检与导入闸门已完成，待提交 Git
+- **工作区**: M6 短剧/漫剧交付包质量门已完成，待提交 Git
 
 ---
 
@@ -110,6 +119,13 @@
 ---
 
 ## 变更日志
+
+### 2026-05-13
+- 短剧 Agent 产物质检接入：新增 `shortDramaAgentQuality.js` 对节拍表/剧本/分镜做结构完整性检查，返回 ready/score/sections/blockingIssues/warnings。
+- 导入闸门：在 handlers 和 render 中串入质检结果，不合格各类输出会阻断导入并显示阻塞项摘要。
+- 重跑策略：render 面板新增“重跑选中/重跑全部/重跑阻塞项”，复用现有 `clearShortDramaAgent()` 和 `handleGenerateShortDramaPipeline()`。
+- 漫剧交付包质量门：新增 `ProductionDeliveryQualityGate.js`，6 个检查维度 + 集成到 ProductionComicDelivery 和 ProductionReadinessReport。
+- 验证通过：全量 430 测试通过，build 成功，所有 chunk < 500kB，未写入/输出/提交任何真实 API Key。
 
 ### 2026-05-13
 - **P1/P2 商品图接单区优化完成**：订单超时提醒、一键优化建议、报价历史对比、折扣码系统、交付模板选择、客户确认链接、检查项权重展示。

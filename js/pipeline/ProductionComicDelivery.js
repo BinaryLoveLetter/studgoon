@@ -1,3 +1,5 @@
+import { evaluateProductionDeliveryQualityGate } from './ProductionDeliveryQualityGate.js';
+
 function toText(value) {
   return String(value ?? '').trim();
 }
@@ -274,6 +276,11 @@ export function ensureProductionComicDelivery(project, options = {}) {
   project.comicPages = pages;
 
   const report = evaluateProductionComicDelivery(project, options);
+  const deliveryQualityGate = evaluateProductionDeliveryQualityGate(project, {
+    ...options,
+    requireDeliveredRecord: false,
+    requireFileName: false,
+  });
   project.lastComicDelivery = {
     createdAt: Date.now(),
     pages: report.metrics.pages,
@@ -281,6 +288,9 @@ export function ensureProductionComicDelivery(project, options = {}) {
     renderedPanels: report.metrics.renderedPanels,
     textPanels: report.metrics.textPanels,
     status: report.ready ? 'completed' : 'blocked',
+    qualityGateReady: deliveryQualityGate.ready,
+    qualityGateScore: deliveryQualityGate.score,
+    qualityGateSummary: deliveryQualityGate.summary,
   };
 
   return evaluateProductionComicDelivery(project, options);

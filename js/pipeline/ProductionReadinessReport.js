@@ -1,5 +1,6 @@
 import { evaluateProductionComicDelivery } from './ProductionComicDelivery.js';
 import { evaluateProductionDelivery } from './ProductionDeliveryCheck.js';
+import { evaluateProductionDeliveryQualityGate } from './ProductionDeliveryQualityGate.js';
 import { evaluateProductionQuality } from './ProductionQualityGate.js';
 
 const SECTION_WEIGHTS = {
@@ -452,6 +453,12 @@ function evaluateFinalExport(project, queueStatus = {}, options = {}) {
     requirePanelMedia: options.requirePanelMedia,
     requireText: options.requireComicText,
   });
+  const deliveryPackageGate = options.deliveryPackageGate || evaluateProductionDeliveryQualityGate(project, {
+    requirePanelMedia: options.requirePanelMedia,
+    requireText: options.requireComicText,
+    requireDeliveredRecord: options.requireDeliveredRecord ?? true,
+    requireFileName: options.requireFileName ?? true,
+  });
   const queue = normalizeQueueStatus(queueStatus);
   const issues = [];
   const warnings = [];
@@ -473,6 +480,10 @@ function evaluateFinalExport(project, queueStatus = {}, options = {}) {
     issues.push(...comicDelivery.issues);
   }
 
+  if (!deliveryPackageGate.ready) {
+    issues.push(...deliveryPackageGate.blockingIssues.map(item => `${item.label}: ${item.issue}`));
+  }
+
   if (queue.pending > 0 || queue.running > 0) {
     issues.push(`素材队列仍有 ${queue.pending + queue.running} 个任务未完成`);
   }
@@ -490,6 +501,7 @@ function evaluateFinalExport(project, queueStatus = {}, options = {}) {
     (qualityReport.overallScore || 0) * 0.3
     + (deliveryCheck.ready ? 28 : 0)
     + (comicDelivery.ready ? 22 : 0)
+    + (deliveryPackageGate.ready ? 15 : 0)
     + (outputDelivered ? 20 : 8)
     - Math.min(30, queue.failed * 10)
   );
@@ -507,11 +519,14 @@ function evaluateFinalExport(project, queueStatus = {}, options = {}) {
       qualityReady: !!qualityReport.ready,
       deliveryReady: !!deliveryCheck.ready,
       comicReady: !!comicDelivery.ready,
+      deliveryPackageReady: !!deliveryPackageGate.ready,
+      deliveryPackageScore: deliveryPackageGate.score || 0,
       outputDelivered,
       queue,
       panels: deliveryCheck.metrics?.panels || 0,
       renderedPanels: deliveryCheck.metrics?.renderedPanels || 0,
       comicPages: comicDelivery.metrics?.pages || 0,
+      packageIssues: deliveryPackageGate.blockingIssues.length,
     },
   });
 }
