@@ -6,7 +6,7 @@ import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
-import { syncFromLegacyState } from './store/signals.js';
+import { syncFromLegacyState, appSignals } from './store/signals.js';
 import { getApiConfig } from './api.js';
 import {
   saveProductBriefFromForm,
@@ -263,19 +263,22 @@ function handleBtnToggleSidebar(e, target) {
   const opened = sb.classList.contains('ml-0');
   if (opened) {
     sb.classList.remove('ml-0');
-    sb.classList.add('-ml-72');
+    sb.classList.add('-ml-64');
     $('#sidebarMask').classList.add('hidden');
+    appSignals.sidebarOpen.value = false;
   } else {
     sb.classList.add('ml-0');
-    sb.classList.remove('-ml-72');
+    sb.classList.remove('-ml-64');
     $('#sidebarMask').classList.remove('hidden');
+    appSignals.sidebarOpen.value = true;
   }
 }
 
 function handleSidebarMask(e, target) {
-  $('#sidebar').classList.add('-ml-72');
+  $('#sidebar').classList.add('-ml-64');
   $('#sidebar').classList.remove('ml-0');
   $('#sidebarMask').classList.add('hidden');
+  appSignals.sidebarOpen.value = false;
 }
 
 function handleBtnPromptMobile(e, target) {

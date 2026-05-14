@@ -188,7 +188,7 @@ export function renderMainAssetContent() {
   const a = getCurrentAsset();
 
   container.innerHTML = `
-    <div class="flex items-start justify-between gap-4 mb-6">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
       <div class="flex items-start gap-4">
         ${c.avatarUrl ? `<div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-accent/20 flex-shrink-0 shadow-lg shadow-accent/10"><img loading="lazy" src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" /></div>` : `<div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${c.avatarColor || 'from-purple-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 shadow-lg">${escapeHtml(c.name.slice(0, 1))}</div>`}
         <div>
@@ -204,7 +204,7 @@ export function renderMainAssetContent() {
           <div class="flex flex-wrap gap-1.5 mt-3">${c.tags.map(t => `<span class="badge text-[11px]">#${escapeHtml(t)}</span>`).join('')}</div>
         </div>
       </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
+      <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
         <button id="btnNewAsset" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm rounded-xl bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white font-semibold transition shadow-lg shadow-accent/20">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           新建资产
@@ -266,7 +266,7 @@ export function renderMainAssetContent() {
           <button id="btnGenTurnaround" class="text-xs px-3 py-1.5 rounded-lg bg-gradient-to-r from-accent to-purple-600 hover:from-accent-hover hover:to-purple-700 text-white transition" data-char-id="${c.id}" data-char-name="${escapeHtml(c.name)}">🎨 生成四视图</button>
         </div>
       </div>
-      <div class="grid grid-cols-4 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         ${CHARACTER_VIEW_ANGLES.map(va => {
           const existing = (c.viewAngleImages || []).find(v => v.key === va.key);
           return `
@@ -292,7 +292,7 @@ export function renderMainAssetContent() {
         <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">👗 衣橱系统</span>
         <span class="text-[11px] text-gray-600">所有造型共享 Base Look</span>
       </div>
-      <div class="grid grid-cols-5 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
         ${WARDROBE_SYSTEM.slots.map(slot => {
           const existing = (c.wardrobes || []).find(w => w.key === slot.key);
           return `
@@ -328,7 +328,7 @@ export function renderMainAssetContent() {
         <span class="text-xs font-bold text-purple-300/50 uppercase tracking-widest">🔍 Cameo Vision 评分</span>
         <span class="text-xs px-2 py-1 rounded-lg ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${c.cameoScore.overall}分 ${c.cameoScore.overall >= CAMEO_VISION_CONFIG.scoreThreshold ? '✓' : '⚠'}</span>
       </div>
-      <div class="grid grid-cols-4 gap-3 text-center">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
         ${CAMEO_VISION_CONFIG.scoringDimensions.map(dim => `
           <div>
             <div class="text-lg font-bold ${c.cameoScore[dim.key] >= 75 ? 'text-emerald-400' : c.cameoScore[dim.key] >= 50 ? 'text-amber-400' : 'text-rose-400'}">${c.cameoScore[dim.key]}</div>

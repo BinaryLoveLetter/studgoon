@@ -41,7 +41,7 @@ export function renderSeriesView() {
             <label class="text-[11px] text-gray-500 mb-1 block">故事概念 <span class="text-rose-400">*</span></label>
             <textarea id="seriesConcept" rows="3" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent resize-none" placeholder="描述你想创作的短剧故事，越详细越好…&#10;例：一个失忆的刑警在追查连环杀人案时，发现所有线索都指向自己，而真正的凶手似乎来自25年前的一桩悬案…">${escapeHtml(cfg.concept || '')}</textarea>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="text-[11px] text-gray-500 mb-1 block">题材</label>
               <select id="seriesGenre" class="w-full bg-bg-900 border border-line rounded-lg px-2 py-1.5 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -144,7 +144,7 @@ export function renderSeriesView() {
         <div class="flex items-center gap-3 mb-4">
           <div class="flex-1">
             <label class="text-[11px] text-gray-500 mb-1 block">批量生成</label>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs text-gray-400">从第</span>
               <input id="batchStartEp" type="number" min="1" value="${episodes.length + 1}" class="w-16 bg-bg-900 border border-line rounded-lg px-2 py-1 text-sm text-gray-200 focus:outline-none focus:border-accent" />
               <span class="text-xs text-gray-400">集起，生成</span>
@@ -367,8 +367,8 @@ function renderEpisodesList(episodes, arcPlan) {
         const hasError = ep._error;
         return `
           <div class="p-3 rounded-xl bg-bg-900/80 border ${hasError ? 'border-rose-500/40' : 'border-line/50'} episode-card" data-ep-idx="${i}">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-between mb-1">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-bold text-accent">第${ep.episodeNumber}集</span>
                 <span class="text-sm font-semibold text-gray-200">${escapeHtml(ep.title || '')}</span>
                 ${arc ? `<span class="text-[11px] text-gray-500 bg-bg-700 px-1.5 py-0.5 rounded">${escapeHtml(arc.title)}</span>` : ''}

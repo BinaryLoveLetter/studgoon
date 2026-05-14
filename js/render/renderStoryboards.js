@@ -93,10 +93,10 @@ export function renderStoryboardView() {
         <div class="glass rounded-xl p-4 mb-4 slide-in-up stagger-${Math.min(sbIdx + 1, 5)}">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-lg font-semibold">分镜板${script ? ` — ${escapeHtml(script.title)}` : ''}</h3>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button class="btn-add-panel px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-sm text-gray-300 transition" data-sb-id="${sb.id}">+ 添加分镜</button>
-              <button class="btn-generate-prompts px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-sm text-emerald-400 transition" data-sb-id="${sb.id}">⚡ 批量生成提示词</button>
-              <button class="btn-batch-gen-storyboard px-3 py-1.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-sm text-accent transition">🖼 分镜批量生图</button>
+              <button class="btn-generate-prompts px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-sm text-emerald-400 transition" data-sb-id="${sb.id}">⚡ 提示词</button>
+              <button class="btn-batch-gen-storyboard px-3 py-1.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-sm text-accent transition">🖼 批量生图</button>
             </div>
           </div>
       `;
@@ -123,7 +123,7 @@ export function renderStoryboardView() {
                 </div>
                 <div class="absolute top-1 left-1 cursor-grab text-gray-500 hover:text-gray-300 drag-handle" title="拖拽排序">⠿</div>
               </div>
-              <div class="flex items-center gap-1.5 mb-1.5">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
                 <span class="badge text-[11px] bg-accent/20 text-accent border-accent/30">#${info.index || panel.order}</span>
                 ${typeBadge}
                 ${mustShowBadge}

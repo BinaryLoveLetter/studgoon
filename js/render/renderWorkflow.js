@@ -330,7 +330,7 @@ function renderStep3Assets(proj, extractedAssets) {
     const scenes = extractedAssets.scenes || [];
     const props = extractedAssets.props || [];
 
-    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-rose-400 mb-3 flex items-center gap-2">👤 核心角色 (${chars.length})</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-rose-400 mb-3 flex items-center gap-2">👤 核心角色 (${chars.length})</h4><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3">`;
     chars.forEach((c, ci) => {
       assetsHtml += `
         <div class="blood-card p-4 slide-in-up">
@@ -365,7 +365,7 @@ function renderStep3Assets(proj, extractedAssets) {
     });
     assetsHtml += `</div></div>`;
 
-    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-electric mb-3 flex items-center gap-2">🏙 核心场景 (${scenes.length})</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    assetsHtml += `<div class="mb-6"><h4 class="text-sm font-semibold text-electric mb-3 flex items-center gap-2">🏙 核心场景 (${scenes.length})</h4><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3">`;
     scenes.forEach((s, si) => {
       assetsHtml += `
         <div class="blood-card p-4 slide-in-up">
@@ -454,7 +454,7 @@ function renderStep4Shots(proj, shotPrompts, peakPositions) {
       </div>
       <button id="btnWfRetryShots" class="px-3 py-1.5 rounded-lg bg-bg-700 hover:bg-bg-600 text-gray-400 text-xs transition border border-line">🔄 一键重新分析大纲</button>
     </div>`;
-    shotsHtml += `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+    shotsHtml += `<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3">`;
     shotPrompts.forEach((shot, i) => {
       const isPeak = peakPositions.includes(i);
       const badgeClass = shotTypeColors[shot.shot_type] || 'badge';

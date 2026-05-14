@@ -134,7 +134,7 @@ export function renderComposeView() {
         <!-- 合成设置 -->
         <div class="glass rounded-2xl p-5">
           <h3 class="text-sm font-bold text-gray-200 mb-4">⚙️ 合成设置</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-4">
             <div>
               <label class="text-[11px] text-gray-500 mb-1 block">输出分辨率</label>
               <select id="composeResolution" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -210,7 +210,7 @@ export function renderComposeView() {
         <!-- 配音设置 -->
         <div class="glass rounded-2xl p-5">
           <h3 class="text-sm font-bold text-gray-200 mb-4">🎙️ 配音设置</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label class="text-[11px] text-gray-500 mb-1 block">TTS 供应商</label>
               <select id="composeTtsProvider" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">
@@ -242,7 +242,7 @@ export function renderComposeView() {
         <!-- 背景音乐 -->
         <div class="glass rounded-2xl p-5">
           <h3 class="text-sm font-bold text-gray-200 mb-4">🎵 背景音乐</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-4">
             <div>
               <label class="text-[11px] text-gray-500 mb-1 block">BGM URL</label>
               <input id="composeBgmUrl" type="text" value="${escapeHtml(cs.bgMusicUrl || '')}" placeholder="输入音乐文件 URL" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent" />
@@ -266,7 +266,7 @@ export function renderComposeView() {
         <!-- 导出操作 -->
         <div class="glass rounded-2xl p-5">
           <h3 class="text-sm font-bold text-gray-200 mb-4">🎥 导出</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label class="text-[11px] text-gray-500 mb-1 block">输出格式</label>
               <select id="composeOutputFormat" class="w-full bg-bg-900 border border-line rounded-lg px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-accent">

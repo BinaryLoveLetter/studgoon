@@ -1588,7 +1588,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
           </div>
           <span class="shrink-0 rounded-full border px-2 py-1 text-[10px] ${quoteSheet.safeToSend ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}">${quoteSheet.safeToSend ? '可发客户' : '先复核'}</span>
         </div>
-        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3">
           <div class="rounded-lg border border-line/50 bg-bg-900/45 p-3">
             <div class="text-[11px] font-semibold text-gray-200">交付范围</div>
             <div class="mt-2 space-y-1 text-[11px] leading-relaxed text-gray-400">
@@ -2039,7 +2039,7 @@ function renderProductOutputManager(showcase, outputReport) {
               <div>队列 ${safety.projectedQueueCount || 0}/${safety.maxQueueSize || 0}</div>
             </div>
           </div>
-          <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-2">
             ${safetyCheckRows || '<div class="text-[11px] text-gray-500">暂无安全阀检查项。</div>'}
           </div>
         </div>
@@ -2245,7 +2245,7 @@ function renderProductPromptQualityGate(report) {
         </div>
       ` : ''}
       ${weakReports.length ? `
-        <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-2">
           ${weakReports.map(item => `
             <div class="rounded-lg border border-line/50 bg-bg-800/35 px-3 py-2">
               <div class="flex items-center justify-between gap-3">

@@ -89,7 +89,7 @@
 <main class="flex h-[calc(100vh-7rem)] overflow-hidden" role="main">
 
   <!-- Sidebar: Character List -->
-  <aside id="sidebar" class="w-72 shrink-0 border-r border-line/40 bg-bg-800/50 backdrop-blur-sm flex flex-col -ml-72 md:ml-0 fixed md:static z-20 h-[calc(100vh-7rem)] transition-all" role="navigation" aria-label="角色列表">
+  <aside id="sidebar" class="w-64 md:w-72 shrink-0 border-r border-line/40 bg-bg-800/50 backdrop-blur-sm flex flex-col -ml-64 md:-ml-0 fixed md:static z-20 h-[calc(100vh-7rem)] transition-all" role="navigation" aria-label="角色列表">
     <div class="px-5 pt-5 pb-3 flex items-center justify-between">
       <div class="text-xs font-bold text-purple-300/60 uppercase tracking-widest">角色列表</div>
       <button id="btnNewChar" class="text-xs text-accent hover:text-accent-hover font-semibold">+ 新建</button>
@@ -109,7 +109,7 @@
   </section>
 
   <!-- Right Panel: Prompt (Asset View only) -->
-  <aside id="promptPanel" class="hidden lg:flex w-[380px] shrink-0 border-l border-line/40 bg-bg-800/50 backdrop-blur-sm flex-col" data-asset-only role="complementary" aria-label="Prompt 面板">
+  <aside id="promptPanel" class="hidden lg:flex w-[320px] xl:w-[380px] shrink-0 border-l border-line/40 bg-bg-800/50 backdrop-blur-sm flex-col" data-asset-only role="complementary" aria-label="Prompt 面板">
     <div class="px-5 pt-5 pb-3 flex items-center justify-between">
       <div class="text-xs font-bold text-purple-300/60 uppercase tracking-widest">Prompt</div>
       <span id="promptType" class="badge">—</span>
