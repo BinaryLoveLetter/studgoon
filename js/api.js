@@ -1,7 +1,7 @@
-import { RateLimiter, withRetry } from './utils.js';
-import { getAllProviders, getProviderInfo, detectProviderFromUrl } from './providers/image.js';
-import { getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl } from './providers/video.js';
-import { getAllTTSProviders, getTTSProviderInfo, detectTTSProviderFromUrl } from './providers/tts.js';
+import { RateLimiter, withRetry, CircuitBreaker } from './utils.js';
+import { PROVIDERS, getAllProviders, getProviderInfo, detectProviderFromUrl } from './providers/image.js';
+import { VIDEO_PROVIDERS, getAllVideoProviders, getVideoProviderInfo, detectVideoProviderFromUrl } from './providers/video.js';
+import { TTS_PROVIDERS, getAllTTSProviders, getTTSProviderInfo, detectTTSProviderFromUrl } from './providers/tts.js';
 import { encryptConfigSync, decryptConfigSync } from './utils/crypto.js';
 import { getBackendBaseUrl, getBackendJsonHeaders, hasBackendProxy, pickProxyConfig } from './backendClient.js';
 
@@ -16,6 +16,15 @@ const POLL_MAX_ATTEMPTS = 120;
 const MOCK_DELAY = 1500;
 
 const _apiLimiter = new RateLimiter({ maxConcurrent: 5, minInterval: 200 });
+
+// Per-provider circuit breakers to detect persistent API outages (Issue #5)
+const _circuitBreakers = new Map();
+function _getCircuitBreaker(providerId) {
+  if (!_circuitBreakers.has(providerId)) {
+    _circuitBreakers.set(providerId, new CircuitBreaker({ failureThreshold: 3, cooldownMs: 30000 }));
+  }
+  return _circuitBreakers.get(providerId);
+}
 
 const RETRY_CONFIG = {
   retries: 2,
@@ -37,461 +46,6 @@ const MOCK_IMAGES = [
   'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#121225"/><rect x="60" y="90" width="392" height="332" rx="20" fill="#1d1d35"/><circle cx="180" cy="230" r="40" fill="#ec4899" opacity="0.4"/><circle cx="332" cy="230" r="40" fill="#7c5cff" opacity="0.4"/><rect x="120" y="310" width="272" height="6" rx="3" fill="#262b38"/><text x="256" y="400" text-anchor="middle" fill="#4a5568" font-size="14" font-family="sans-serif">Mock Image 3</text></svg>`),
 ];
 
-const PROVIDERS = {
-  siliconflow: {
-    id: 'siliconflow',
-    name: '硅基流动 SiliconFlow',
-    icon: '🔥',
-    description: '国内可直连！支持 FLUX.2-pro / FLUX.1-dev / FLUX.1-schnell 等顶级模型',
-    baseUrl: 'https://api.siliconflow.cn',
-    detectUrl: (url) => /siliconflow/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: 'sk-...（硅基流动 API Key）',
-    capabilities: ['text-to-image', 'image-to-image'],
-    recommended: true,
-    recommendedReason: '国内直连 · FLUX.2 Pro · 新用户送额度',
-    apiEndpoints: {
-      images: '/v1/images/generations',
-      models: '/v1/models',
-    },
-    defaultModel: 'black-forest-labs/FLUX.1-schnell',
-    models: [
-      { id: 'black-forest-labs/FLUX.2-pro', name: 'FLUX.2 Pro', desc: '2025最强写实，Elo 1265' },
-      { id: 'black-forest-labs/FLUX.1-dev', name: 'FLUX.1 Dev', desc: '开源旗舰，Elo 1245' },
-      { id: 'black-forest-labs/FLUX.1-schnell', name: 'FLUX.1 Schnell', desc: '极速版，2秒出图' },
-      { id: 'stabilityai/stable-diffusion-3-5-large', name: 'SD 3.5 Large', desc: 'Stability AI 旗舰' },
-      { id: 'ByteDance/Seedream-3', name: 'Seedream 3', desc: '字节跳动美学模型' },
-    ],
-  },
-  fal: {
-    id: 'fal',
-    name: 'fal.ai',
-    icon: '⚡',
-    description: 'FLUX 系列官方 API 平台，支持 FLUX Pro/Ultra/Schnell 全系列',
-    baseUrl: 'https://queue.fal.run',
-    detectUrl: (url) => /fal\.ai/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: 'fal-...（fal.ai API Key）',
-    capabilities: ['text-to-image', 'image-to-image'],
-    recommended: true,
-    recommendedReason: 'FLUX官方 · 最高画质 · $0.04/MP',
-    apiEndpoints: {
-      submit: '/fal-ai/flux-pro/v1.1',
-      status: '/fal-ai/flux-pro/v1.1/status',
-      result: '/fal-ai/flux-pro/v1.1/result',
-    },
-    defaultModel: 'fal-ai/flux-pro/v1.1',
-    models: [
-      { id: 'fal-ai/flux-pro/v1.1', name: 'FLUX 1.1 Pro', desc: 'Elo 1265，6x速度提升' },
-      { id: 'fal-ai/flux-pro', name: 'FLUX 1.0 Pro', desc: '原始旗舰版' },
-      { id: 'fal-ai/flux/schnell', name: 'FLUX Schnell', desc: '极速版，1-2秒' },
-      { id: 'fal-ai/flux/dev', name: 'FLUX Dev', desc: '开源开发版' },
-    ],
-  },
-  runninghub: {
-    id: 'runninghub',
-    name: 'RunningHub',
-    icon: '🚀',
-    description: '云端 ComfyUI 工作流平台，支持图像/视频/音频生成',
-    baseUrl: 'https://www.runninghub.ai',
-    detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
-    authType: 'apiKey',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 RunningHub API Key',
-    capabilities: ['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video', 'audio'],
-    apiEndpoints: {
-      getApiDemo: '/api/webapp/apiCallDemo',
-      runAiApp: '/task/openapi/ai-app/run',
-      runQuickAiApp: '/task/openapi/quick-ai-app/run',
-      runComfyui: '/task/openapi/comfyui/run',
-      getPublicModels: '/api/webapp/publicModel',
-      getTaskOutput: '/task/openapi/output',
-      getTaskStatus: '/task/openapi/status',
-      cancelTask: '/task/openapi/cancel',
-      uploadFile: '/task/openapi/upload',
-      getAccountInfo: '/api/webapp/accountInfo',
-    },
-  },
-  openai: {
-    id: 'openai',
-    name: 'OpenAI 兼容',
-    icon: '🤖',
-    description: 'OpenAI API 兼容接口（DALL-E / GPT-Image 等）',
-    baseUrl: 'https://api.openai.com',
-    detectUrl: (url) => /openai\.com/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: 'sk-...',
-    capabilities: ['text-to-image', 'image-to-image'],
-    apiEndpoints: {
-      models: '/v1/models',
-      images: '/v1/images/generations',
-      imagesEdit: '/v1/images/edits',
-    },
-  },
-  stability: {
-    id: 'stability',
-    name: 'Stability AI',
-    icon: '🎨',
-    description: 'Stable Diffusion 官方 API',
-    baseUrl: 'https://api.stability.ai',
-    detectUrl: (url) => /stability\.ai/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: 'sk-...',
-    capabilities: ['text-to-image', 'image-to-image', 'upscale'],
-    apiEndpoints: {
-      models: '/v1/engines/list',
-      textToImage: '/v1/generation/{engine}/text-to-image',
-      imageToImage: '/v1/generation/{engine}/image-to-image',
-    },
-  },
-  replicate: {
-    id: 'replicate',
-    name: 'Replicate',
-    icon: '🔄',
-    description: 'Replicate 云端模型推理平台',
-    baseUrl: 'https://api.replicate.com',
-    detectUrl: (url) => /replicate\.com/i.test(url),
-    authType: 'token',
-    authLabel: 'API Token',
-    authPlaceholder: 'r8_...',
-    capabilities: ['text-to-image', 'image-to-image', 'text-to-video'],
-    apiEndpoints: {
-      models: '/v1/models',
-      predictions: '/v1/predictions',
-      prediction: '/v1/predictions/{id}',
-    },
-  },
-  comfyui_local: {
-    id: 'comfyui_local',
-    name: 'ComfyUI 本地',
-    icon: '🖥️',
-    description: '本地 ComfyUI 实例（需开启 --listen）',
-    baseUrl: 'http://127.0.0.1:8188',
-    detectUrl: (url) => /localhost|127\.0\.0\.1/i.test(url) && /8188|8189/.test(url),
-    authType: 'none',
-    authLabel: '',
-    authPlaceholder: '无需 API Key',
-    capabilities: ['text-to-image', 'image-to-image', 'text-to-video'],
-    apiEndpoints: {
-      prompt: '/prompt',
-      history: '/history',
-      uploadImage: '/upload/image',
-      objectInfo: '/object_info',
-    },
-  },
-  generic: {
-    id: 'generic',
-    name: '自定义 API',
-    icon: '🔗',
-    description: '通用 API 接口，支持自定义请求格式',
-    baseUrl: '',
-    detectUrl: () => false,
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 API Key',
-    capabilities: ['text-to-image'],
-    apiEndpoints: {},
-  },
-};
-
-const VIDEO_PROVIDERS = {
-  runway: {
-    id: 'runway',
-    name: 'Runway',
-    icon: '🎬',
-    description: 'Runway Gen-4/4.5 视频生成，支持文生视频和图生视频',
-    baseUrl: 'https://api.dev.runwayml.com',
-    detectUrl: (url) => /runwayml\.com/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Runway API Key',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      textToVideo: '/v1/text_to_video',
-      imageToVideo: '/v1/image_to_video',
-      getTask: '/v1/tasks/{id}',
-    },
-    defaultModel: 'gen4_turbo',
-    models: ['gen4.5', 'gen4_turbo', 'gen3a_turbo', 'veo3.1', 'veo3.1_fast', 'veo3'],
-  },
-  kling: {
-    id: 'kling',
-    name: '可灵 Kling AI',
-    icon: '🎥',
-    description: '快手可灵 AI，支持文生视频/图生视频/口型同步，中文场景优化',
-    baseUrl: 'https://api.klingai.com',
-    detectUrl: (url) => /klingai\.(com|cn)/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Kling API Key',
-    capabilities: ['text-to-video', 'image-to-video', 'lip-sync', 'voice-bind'],
-    apiEndpoints: {
-      textToVideo: '/v1/videos/text2video',
-      imageToVideo: '/v1/videos/image2video',
-      lipSync: '/v1/videos/lip-sync',
-      getTask: '/v1/videos/{id}',
-      listTasks: '/v1/videos',
-      createElement: '/v1/elements',
-    },
-    defaultModel: 'kling-v3',
-    models: ['kling-v3', 'kling-v3-omni', 'kling-v2-1-master', 'kling-v2-6', 'kling-v2-1', 'kling-v1-6'],
-  },
-  pika: {
-    id: 'pika',
-    name: 'Pika (实验性)',
-    icon: '⚡',
-    description: 'Pika 视频生成（实验性，API 可能不稳定）',
-    baseUrl: 'https://api.pikapikapika.io',
-    detectUrl: (url) => /pikapika/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Pika API Key',
-    capabilities: ['text-to-video', 'image-to-video', 'video-effects'],
-    apiEndpoints: {
-      generate: '/web/generate',
-      lipSync: '/web/lipSync',
-      extend: '/web/extend',
-      upscale: '/web/upscale',
-      getJob: '/web/jobs/{id}',
-    },
-    defaultModel: '2.2',
-    models: ['2.2', '2.1', '2.0', '1.5', 'Turbo', 'Pro'],
-  },
-  seedance: {
-    id: 'seedance',
-    name: '豆包 Seedance',
-    icon: '🌱',
-    description: '字节跳动 Seedance 视频生成，支持多镜头叙事和口型同步',
-    baseUrl: 'https://api.seedance.ai',
-    detectUrl: (url) => /seedance/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Seedance API Key',
-    capabilities: ['text-to-video', 'image-to-video', 'lip-sync', 'multi-shot'],
-    apiEndpoints: {
-      textToVideo: '/v1/video/generate',
-      imageToVideo: '/v1/video/generate',
-      getTask: '/v1/video/task/{id}',
-    },
-    defaultModel: 'seedance-2.0',
-    models: ['seedance-2.0', 'seedance-2.0-fast', 'seedance-1.5-pro'],
-  },
-  hailuo: {
-    id: 'hailuo',
-    name: '海螺 AI Hailuo',
-    icon: '🐚',
-    description: 'MiniMax 海螺 AI 视频生成，性价比高，支持文生/图生视频',
-    baseUrl: 'https://api.hailuo.ai',
-    detectUrl: (url) => /hailuo\.(ai|com)/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Hailuo API Key',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      textToVideo: '/v1/video/generate',
-      imageToVideo: '/v1/video/generate',
-      getTask: '/v1/video/task/{id}',
-    },
-    defaultModel: 'hailuo-2.3',
-    models: ['hailuo-2.3', 'hailuo-2.3-fast', 'hailuo-2.1'],
-  },
-  vidu: {
-    id: 'vidu',
-    name: 'Vidu',
-    icon: '🎯',
-    description: 'Vidu 视频生成，支持首尾帧控制和 4K 输出',
-    baseUrl: 'https://api.vidu.ai',
-    detectUrl: (url) => /vidu\.(ai|com)/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Vidu API Key',
-    capabilities: ['text-to-video', 'image-to-video', 'start-end-frame'],
-    apiEndpoints: {
-      create: '/v1/video/create',
-      getTask: '/v1/video/task/{id}',
-    },
-    defaultModel: 'vidu-q3-pro',
-    models: ['vidu-q3-pro', 'vidu-q3-turbo'],
-  },
-  replicate_video: {
-    id: 'replicate_video',
-    name: 'Replicate 视频',
-    icon: '🔄',
-    description: 'Replicate 云端视频模型推理（Wan/Kling/AnimateDiff 等）',
-    baseUrl: 'https://api.replicate.com',
-    detectUrl: (url) => /replicate\.com/i.test(url),
-    authType: 'token',
-    authLabel: 'API Token',
-    authPlaceholder: 'r8_...',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      predictions: '/v1/predictions',
-      prediction: '/v1/predictions/{id}',
-    },
-    defaultModel: 'wan-ai/wan2.1-t2v-14b',
-  },
-  fal_video: {
-    id: 'fal_video',
-    name: 'fal.ai 视频',
-    icon: '⚡',
-    description: 'fal.ai 云端视频生成（Kling/Pika/Wan 等模型）',
-    baseUrl: 'https://queue.fal.run',
-    detectUrl: (url) => /fal\.ai|fal\.run/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 fal.ai API Key',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      submit: '/{model_id}',
-      status: '/{model_id}/requests/{id}/status',
-      result: '/{model_id}/requests/{id}',
-    },
-    defaultModel: 'fal-ai/kling-video/v1/standard/text-to-video',
-  },
-  runninghub_video: {
-    id: 'runninghub_video',
-    name: 'RunningHub 视频',
-    icon: '🚀',
-    description: 'RunningHub 云端 ComfyUI 视频工作流',
-    baseUrl: 'https://www.runninghub.ai',
-    detectUrl: (url) => /runninghub\.(cn|ai)/i.test(url),
-    authType: 'apiKey',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 RunningHub API Key',
-    capabilities: ['text-to-video', 'image-to-video'],
-    apiEndpoints: {
-      runAiApp: '/task/openapi/ai-app/run',
-      runComfyui: '/task/openapi/comfyui/run',
-      getTaskOutput: '/task/openapi/output',
-      getTaskStatus: '/task/openapi/status',
-    },
-  },
-};
-
-const TTS_PROVIDERS = {
-  elevenlabs: {
-    id: 'elevenlabs',
-    name: 'ElevenLabs',
-    icon: '🎙️',
-    description: '顶级 AI 语音合成，1200+ 音色，5 秒声音克隆，70+ 语言',
-    baseUrl: 'https://api.elevenlabs.io',
-    detectUrl: (url) => /elevenlabs\.(io|com)/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 ElevenLabs API Key',
-    capabilities: ['text-to-speech', 'voice-clone', 'multi-language'],
-    apiEndpoints: {
-      voices: '/v1/voices',
-      textToSpeech: '/v1/text-to-speech/{voice_id}',
-      models: '/v1/models',
-      voiceSettings: '/v1/voices/settings/default',
-    },
-    defaultVoice: '21m00Tcm4TlvDq8ikWAM',
-    defaultModel: 'eleven_multilingual_v2',
-  },
-  fish_audio: {
-    id: 'fish_audio',
-    name: 'Fish Audio',
-    icon: '🐟',
-    description: '国产开源 TTS，30 秒声音克隆，13 种语言，支持二次元音色',
-    baseUrl: 'https://api.fish.audio',
-    detectUrl: (url) => /fish\.audio/i.test(url),
-    authType: 'bearer',
-    authLabel: 'API Key',
-    authPlaceholder: '输入 Fish Audio API Key',
-    capabilities: ['text-to-speech', 'voice-clone', 'multi-language'],
-    apiEndpoints: {
-      tts: '/v1/tts',
-      voices: '/v1/voice',
-      models: '/v1/model',
-    },
-    defaultModel: 'fish-speech-1.5',
-  },
-  xfyun: {
-    id: 'xfyun',
-    name: '讯飞语音',
-    icon: '🔊',
-    description: '科大讯飞 TTS，中文识别领先，40+ 方言，情绪细腻',
-    baseUrl: 'https://tts-api.xfyun.cn',
-    detectUrl: (url) => /xfyun\.(cn|com)/i.test(url),
-    authType: 'custom',
-    authLabel: 'API Key (APPID:APIKey:APISecret)',
-    authPlaceholder: 'APPID:APIKey:APISecret',
-    capabilities: ['text-to-speech', 'chinese-dialects'],
-    apiEndpoints: {
-      tts: '/v2/tts',
-    },
-    defaultVoice: 'xiaoyan',
-  },
-  azure: {
-    id: 'azure',
-    name: 'Azure AI Speech',
-    icon: '☁️',
-    description: '微软 Azure 语音服务，400+ 音色，SSML 情感控制，全球节点',
-    baseUrl: 'https://{region}.api.cognitive.microsoft.com',
-    detectUrl: (url) => /cognitive\.microsoft/i.test(url),
-    authType: 'bearer',
-    authLabel: 'Subscription Key',
-    authPlaceholder: '输入 Azure Speech Key',
-    capabilities: ['text-to-speech', 'ssml', 'multi-language'],
-    apiEndpoints: {
-      tts: '/cognitiveservices/v1',
-      voices: '/cognitiveservices/voices/list',
-    },
-    defaultVoice: 'zh-CN-XiaoxiaoNeural',
-  },
-  volcengine: {
-    id: 'volcengine',
-    name: '火山引擎',
-    icon: '🌋',
-    description: '字节跳动火山引擎 TTS，中文韵律自然，支持音色定制',
-    baseUrl: 'https://openspeech.bytedance.com',
-    detectUrl: (url) => /bytedance|volcengine/i.test(url),
-    authType: 'bearer',
-    authLabel: 'Access Token',
-    authPlaceholder: '输入火山引擎 Access Token',
-    capabilities: ['text-to-speech', 'voice-clone', 'chinese-optimized'],
-    apiEndpoints: {
-      tts: '/api/v1/tts',
-    },
-    defaultVoice: 'zh_female_cancan',
-  },
-  cosyvoice: {
-    id: 'cosyvoice',
-    name: 'CosyVoice',
-    icon: '🎧',
-    description: '阿里开源 TTS，中文韵律自然，零样本克隆，支持开源训练',
-    baseUrl: 'http://127.0.0.1:50000',
-    detectUrl: (url) => /cosyvoice|50000/i.test(url),
-    authType: 'none',
-    authLabel: '',
-    authPlaceholder: '本地部署无需 API Key',
-    capabilities: ['text-to-speech', 'voice-clone', 'open-source'],
-    apiEndpoints: {
-      tts: '/api/tts',
-      voices: '/api/voices',
-    },
-    defaultVoice: 'default',
-  },
-  browser: {
-    id: 'browser',
-    name: '浏览器内置 (免费)',
-    icon: '💻',
-    description: '使用浏览器 Web Speech API，免费但音色有限',
-    baseUrl: '',
-    detectUrl: () => false,
-    authType: 'none',
-    authLabel: '',
-    authPlaceholder: '无需 API Key（浏览器内置）',
-    capabilities: ['text-to-speech'],
-    apiEndpoints: {},
-    defaultVoice: '',
-  },
-};
 
 function detectProvider(url) {
   if (!url) return null;
@@ -506,7 +60,8 @@ function getEnvConfig() {
   return {
     provider: import.meta.env.VITE_API_PROVIDER || '',
     customApiUrl: import.meta.env.VITE_CUSTOM_API_URL || '',
-    customApiKey: import.meta.env.VITE_CUSTOM_API_KEY || '',
+    // SECURITY: API keys must only come from localStorage (encrypted), never from build-time env
+    customApiKey: '',
     corsProxy: import.meta.env.VITE_CORS_PROXY || '',
     apiMode: import.meta.env.VITE_API_MODE || 'mock',
     backendUrl: import.meta.env.VITE_BACKEND_URL || '',
@@ -1311,22 +866,26 @@ export async function submitTask(prompt, options = {}) {
 
   const providerId = config.detectedProviderId || config.provider;
 
-  switch (providerId) {
-    case 'siliconflow':
-      return submitSiliconFlowTask(prompt, options);
-    case 'fal':
-      return submitFalImageTask(prompt, options);
-    case 'runninghub':
-      return submitRunningHubTask(prompt, options);
-    case 'openai':
-      return submitOpenAITask(prompt, options);
-    case 'stability':
-      return submitStabilityTask(prompt, options);
-    case 'comfyui_local':
-      return submitComfyUILocalTask(prompt, options);
-    default:
-      return submitGenericTask(prompt, options);
-  }
+  // Circuit breaker wraps provider call to prevent hammering broken APIs (Issue #5)
+  const breaker = _getCircuitBreaker(providerId);
+  return breaker.execute(() => {
+    switch (providerId) {
+      case 'siliconflow':
+        return submitSiliconFlowTask(prompt, options);
+      case 'fal':
+        return submitFalImageTask(prompt, options);
+      case 'runninghub':
+        return submitRunningHubTask(prompt, options);
+      case 'openai':
+        return submitOpenAITask(prompt, options);
+      case 'stability':
+        return submitStabilityTask(prompt, options);
+      case 'comfyui_local':
+        return submitComfyUILocalTask(prompt, options);
+      default:
+        return submitGenericTask(prompt, options);
+    }
+  });
 }
 
 export async function getTaskStatus(taskId) {
@@ -1482,7 +1041,7 @@ export async function downloadImage(url) {
           reader.onerror = () => reject(new Error('图片读取失败'));
           reader.readAsDataURL(blob);
         });
-      } catch {}
+      } catch (directErr) { console.warn('downloadImage direct-fetch fallback also failed:', directErr?.message); }
     }
     console.warn('图片下载失败(24h后链接失效):', err.message);
     return url;

@@ -96,7 +96,8 @@ export function getLlmConfig() {
   return {
     provider,
     apiUrl,
-    apiKey: localConfig.apiKey || import.meta.env.VITE_LLM_API_KEY || '',
+    // SECURITY: LLM API key only from localStorage (encrypted), never from build-time env
+    apiKey: localConfig.apiKey || '',
     model: localConfig.model || import.meta.env.VITE_LLM_MODEL || providerInfo?.defaultModel || '',
     corsProxy: localConfig.corsProxy || import.meta.env.VITE_CORS_PROXY || '',
     detectedProviderId: detected?.id || provider,

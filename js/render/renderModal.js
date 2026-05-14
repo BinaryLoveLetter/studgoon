@@ -37,7 +37,7 @@ export function renderModal() {
     const avatarHtml = existing?.avatarUrl
       ? `<div class="flex items-center gap-3 mb-3">
           <div class="w-16 h-16 rounded-full overflow-hidden border-2 border-accent/40 flex-shrink-0">
-            <img src="${escapeHtml(existing.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(existing.name || '角色头像')}" />
+            <img loading="lazy" src="${escapeHtml(existing.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(existing.name || '角色头像')}" />
           </div>
           <div class="flex-1">
             <div class="text-xs text-gray-400 mb-1">角色立绘</div>
@@ -55,7 +55,7 @@ export function renderModal() {
           </div>
           <input id="modalCharAvatar" type="file" accept="image/*" class="hidden" />
           <div id="avatarPreview" class="hidden mt-2 flex items-center gap-3">
-            <div class="w-12 h-12 rounded-full overflow-hidden border border-line flex-shrink-0"><img id="avatarPreviewImg" class="w-full h-full object-cover" /></div>
+            <div class="w-12 h-12 rounded-full overflow-hidden border border-line flex-shrink-0"><img loading="lazy" id="avatarPreviewImg" class="w-full h-full object-cover" /></div>
             <span id="avatarFileName" class="text-[11px] text-gray-400"></span>
           </div>
         </div>`;
@@ -127,7 +127,7 @@ export function renderModal() {
           <div class="relative aspect-video rounded-xl overflow-hidden bg-bg-700 mb-3 border border-line">
             ${existing.type === 'video'
               ? `<video src="${escapeHtml(existing.imageUrl)}" controls class="absolute inset-0 w-full h-full object-contain"></video>`
-              : `<img src="${escapeHtml(existing.imageUrl)}" class="absolute inset-0 w-full h-full object-contain" alt="资产预览" />`
+              : `<img loading="lazy" src="${escapeHtml(existing.imageUrl)}" class="absolute inset-0 w-full h-full object-contain" alt="资产预览" />`
             }
           </div>
           <div class="flex gap-2">
@@ -204,7 +204,7 @@ export function renderModal() {
           const isVideo = file.type.startsWith('video/');
           preview.innerHTML = `
             <div class="relative aspect-video rounded-xl overflow-hidden bg-bg-700 border border-line">
-              ${isVideo ? `<video src="${url}" controls class="absolute inset-0 w-full h-full object-contain"></video>` : `<img src="${url}" class="absolute inset-0 w-full h-full object-contain" alt="上传预览" />`}
+              ${isVideo ? `<video src="${url}" controls class="absolute inset-0 w-full h-full object-contain"></video>` : `<img loading="lazy" src="${url}" class="absolute inset-0 w-full h-full object-contain" alt="上传预览" />`}
             </div>
             <div class="flex items-center gap-2 mt-2 text-[11px] text-gray-400">
               <span>${escapeHtml(file.name)}</span>

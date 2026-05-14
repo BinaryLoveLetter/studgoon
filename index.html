@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/tailwind.css" />
 </head>
 <body class="min-h-screen font-sans antialiased">
+  <div id="offlineBanner" class="hidden sticky top-0 z-50 bg-amber-500/90 text-black text-center py-1.5 text-xs font-medium">⚠️ 后端连接已断开 — 正在使用离线模式</div>
 <noscript><div style="padding:2rem;text-align:center;color:#fff;background:#0a0a1a;font-family:sans-serif"><h1>🎬 StudGoon</h1><p>本应用需要启用 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。</p></div></noscript>
 
 <!-- ========== TOP BAR ========== -->
@@ -58,57 +59,24 @@
       <button id="btnSettings" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="设置">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <button id="btnHelp" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="使用说明">
+      <button id="btnThemeToggle" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="切换主题">🌓</button>
+	      <button id="btnHelp" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="使用说明">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       </button>
-      <div class="relative group">
-        <button class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="更多功能">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-        </button>
-        <div class="absolute right-0 top-full mt-1 w-48 bg-bg-800/95 backdrop-blur-xl border border-line/40 rounded-xl shadow-xl shadow-accent/10 py-1.5 hidden group-hover:block z-50">
-          <div class="px-4 py-1.5 text-[11px] font-bold text-purple-300/50 uppercase tracking-widest">AI 创作 · 手动编辑</div>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="scripts">
-            <span>📝</span> 写剧本
-          </button>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="storyboards">
-            <span>🎬</span> 拆分镜
-          </button>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="comic">
-            <span>🖼</span> 排漫剧
-          </button>
-          <div class="my-1 border-t border-line/30"></div>
-          <div class="px-4 py-1.5 text-[11px] font-bold text-purple-300/50 uppercase tracking-widest">工具</div>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="templates">
-            <span>📋</span> 提示词模板
-          </button>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="product-images">
-            <span>📦</span> 商品图接单
-          </button>
-          <button class="w-full text-left px-4 py-2.5 text-sm text-gray-300 hover:bg-accent/10 hover:text-accent transition flex items-center gap-2" data-view="series">
-            <span>📚</span> 长篇管理
-          </button>
-        </div>
-      </div>
-    </div>
+      <button id="btnTemplates" class="p-2.5 rounded-xl btn-ghost text-gray-400 hover:text-accent transition" title="提示词模板">📋</button>
+	    </div>
   </div>
 
-  <!-- Step Progress Bar -->
-  <div class="px-5 sm:px-8 border-t border-line/30 overflow-x-auto" id="stepProgressBar">
-    <div class="flex items-center gap-0">
-      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="1" title="设计角色外貌、上传参考图、管理提示词">
-        <span class="step-num w-7 h-7 rounded-full bg-accent/20 text-accent text-xs font-bold flex items-center justify-center">1</span>
-        <span class="hidden sm:inline">🎨 角色素材</span>
-      </button>
-      <div class="step-line w-8 h-0.5 bg-line/40"></div>
-      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="2" title="AI自动生成剧本、分镜、画面，也可手动编辑">
-        <span class="step-num w-7 h-7 rounded-full bg-bg-700 text-gray-500 text-xs font-bold flex items-center justify-center">2</span>
-        <span class="hidden sm:inline">⚡ AI 创作</span>
-      </button>
-      <div class="step-line w-8 h-0.5 bg-line/40"></div>
-      <button class="step-btn flex items-center gap-2 px-5 py-3 text-sm font-medium transition rounded-t-xl" data-step="3" title="配音、转场、合成视频、导出成片">
-        <span class="step-num w-7 h-7 rounded-full bg-bg-700 text-gray-500 text-xs font-bold flex items-center justify-center">3</span>
-        <span class="hidden sm:inline">🎥 导出成片</span>
-      </button>
+  <!-- Nav Tab Bar -->
+  <div class="px-3 sm:px-5 border-t border-line/30 overflow-x-auto" id="navTabBar">
+    <div class="flex items-center gap-1">
+      <button class="nav-tab flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition rounded-t-lg" data-view="assets">🎨 角色素材</button>
+      <button class="nav-tab flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition rounded-t-lg" data-view="scripts">📝 剧本</button>
+      <button class="nav-tab flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition rounded-t-lg" data-view="storyboards">🎬 分镜</button>
+      <button class="nav-tab flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition rounded-t-lg" data-view="series">📚 长篇</button>
+      <button class="nav-tab flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition rounded-t-lg" data-view="compose">🎥 合成</button>
+      <div class="w-px h-5 bg-line/40 mx-1"></div>
+      <button id="btnPipeline" class="flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition rounded-t-lg bg-accent/10 text-accent border-b-2 border-accent" data-view="workflow">🚀 全流程</button>
     </div>
   </div>
 </header>

@@ -1,4 +1,5 @@
 import { getData, getCurrentProject, updateAsset, addAsset, getState, lockCharacterSeed, unlockCharacterSeed } from './state.js';
+import { generateAppearancePrompt } from './utils/characterTemplate.js';
 import { submitAndPoll, isMockMode, getApiStatus } from './api.js';
 import { saveData } from './data.js';
 import { injectCharacterAppearance } from './llm.js';
@@ -726,8 +727,29 @@ export function batchGenerateFromStoryboard(options = {}) {
 }
 
 function enhancePromptWithBible(prompt, char) {
-  const bible = char.bible || {};
   const parts = [prompt];
+
+  // Phase 9: Prefer structured characterTemplate over raw bible fields
+  const template = char.characterTemplate;
+  if (template) {
+    try {
+      const appearancePrompt = generateAppearancePrompt(template);
+      if (appearancePrompt && !prompt.includes(appearancePrompt.substring(0, 30))) {
+        parts.push(appearancePrompt);
+      }
+      // Also inject consistency anchors from template
+      const anchors = template.visual_identity?.consistency_anchors || [];
+      for (const anchor of anchors.slice(0, 2)) {
+        if (anchor && !prompt.includes(anchor.substring(0, 20))) {
+          parts.push(anchor);
+        }
+      }
+      return parts.join(', ');
+    } catch (_) { /* fall through to bible-based logic */ }
+  }
+
+  // Fallback: existing bible-based enhancement
+  const bible = char.bible || {};
   if (bible.consistencyAnchor && !prompt.includes(bible.consistencyAnchor)) {
     parts.push(bible.consistencyAnchor);
   }
@@ -871,7 +893,13 @@ export function queueStoryboardGeneration(options = {}) {
   const proj = options.project || getCurrentProject();
   const before = preflightStoryboardGeneration(proj, options);
   const queued = before.ready > 0 ? batchGenerateFromStoryboard(options) : 0;
-  const after = preflightStoryboardGeneration(proj, options);
+  // Compute after from before instead of re-scanning (Issue #10)
+  const after = {
+    ...before,
+    ready: Math.max(0, before.ready - queued),
+    queuedOrDone: before.queuedOrDone + queued,
+    readyPanelIds: before.readyPanelIds.slice(queued),
+  };
   return {
     before,
     after,

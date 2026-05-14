@@ -3,7 +3,7 @@
 ## 项目信息
 - **技术栈**: Vanilla JS + Vite + Preact + IndexedDB
 - **开始日期**: 2026-04-01
-- **最后更新**: 2026-05-14
+- **最后更新**: 2026-05-15
 
 ## 里程碑
 
@@ -129,6 +129,48 @@
 - A2: TaskQueue 指数退避 + BatchProgressPanel 实时进度面板
 - A3: 漫剧缩略图总览 + 导出确认弹窗
 - A4: composeVideo 角色独立音色 + SubtitleExportPanel 可视化时间轴编辑
+- A5: batchGenerate 自动角色种子锁定
+- 技术债：打破3个循环依赖 + renderCommon 去重
+- 提交：b9b8606, e3ea435, b58c49b, b83a25d, 52f3e31
+
+### 2026-05-15 (本次提交)
+
+**Phase 8: 稳定化与实时进度**
+- 核心路径测试：api.js(31) + llm.js(17) + backendClient.js(13) = 61 new tests (436→511)
+- WebSocket 实时进度：backend/services/ws.js + js/utils/progressMonitor.js
+- 后端 server.js 改为 http.createServer + 附加 WSS
+
+**Phase 9: 角色一致性深化**
+- characterTemplate.js 中文外观解析引擎（_parseChineseAppearance）
+- StoryboardAgent + shortDramaProjectAdapter 集成 characterTemplate
+- CharacterConsistencyGate.js 管线一致性关卡
+- characterBibleIO.js 角色圣经导出/导入
+- automation.js enhancePromptWithBible 优先使用模板
+
+**Phase 10: 体验打磨**
+- 24个 <img> 加 loading="lazy"
+- 全局键盘快捷键：Escape/Ctrl+Enter/Ctrl+Z
+- sortable.js drag-drop 接入资产和分镜列表
+- 暗色/亮色主题切换（data-theme + localStorage）
+- 离线指示器：后端断连时黄色横幅
+
+**漫剧区精简**
+- 7视图→5视图：导航统一 tab 栏（角色素材|剧本|分镜|长篇|合成 + 全流程）
+- 工作台从 5步向导简化为 Pipeline 启动面板
+- 剧本视图移除内嵌任务队列
+- 长篇叙事区域可折叠
+- 移除"更多"下拉菜单 + comic 独立入口
+- 快捷键精简：1-5 + 0=全流程
+
+**代码质量深度审计**（10项修复）
+- api.js 消重455行 + app.js 提取1020行 → handlersProductImages.js
+- CircuitBreaker 熔断器 + 搜索debounce + 空catch修复 + localStorage脏跟踪
+- FFmpeg terminate + generateId改为crypto.randomUUID() + 分镜双扫修复
+
+**文档**
+- DEVELOPMENT_LOG.md 完整开发日志（381行，覆盖 4/1至今）
+
+**验证**: 32 test files / 511 tests / 0 failures / build ✓
 - A5: batchGenerate 自动角色种子锁定
 - 技术债：打破3个循环依赖 + renderCommon 去重
 - 提交：b9b8606, e3ea435, b58c49b, b83a25d, 52f3e31

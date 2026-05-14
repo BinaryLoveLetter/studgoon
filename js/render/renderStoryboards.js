@@ -11,6 +11,7 @@ let timelineTimer = null;
 let timelineCurrentIdx = 0;
 let storyboardAbortCtrl = null;
 
+let _sbSortableInited = false;
 export function renderStoryboardView() {
   const proj = getCurrentProject();
   const container = $('#mainContent');
@@ -115,7 +116,7 @@ export function renderStoryboardView() {
             <div class="glass rounded-xl p-3 border border-line hover:border-accent/40 transition cursor-pointer panel-card" data-sb-id="${sb.id}" data-panel-id="${panel.id}" draggable="true">
               <div class="aspect-video rounded-lg mb-2.5 flex items-center justify-center relative overflow-hidden" style="background:linear-gradient(135deg, #1a1a2e, #0f0f1a)">
                 ${hasAssets ? '<div class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center"><svg width="8" height="8" viewBox="0 0 24 24" fill="white" stroke="none"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>' : ''}
-                ${panel.imageUrl ? `<img src="${escapeHtml(panel.imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />` : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.25"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
+                ${panel.imageUrl ? `<img loading="lazy" src="${escapeHtml(panel.imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />` : '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" opacity="0.25"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'}
                 <div class="absolute bottom-1 left-1 flex gap-1">
                   <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-gray-200 font-medium">${info.durationDisplay || (panel.duration || 3) + 's'}</span>
                   ${panel.transition ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-black/50 backdrop-blur-sm text-gray-400">${escapeHtml(panel.transition)}</span>` : ''}
@@ -313,7 +314,7 @@ function showTimelinePreview(panel, idx, cumulativeTimes) {
       }
       if (!imageUrl && panel.imageUrl) imageUrl = panel.imageUrl;
       if (imageUrl) {
-        imgEl.innerHTML = `<img src="${escapeHtml(imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />`;
+        imgEl.innerHTML = `<img loading="lazy" src="${escapeHtml(imageUrl)}" class="w-full h-full object-cover" alt="分镜预览" />`;
       }
     }
   }

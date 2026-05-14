@@ -1,6 +1,6 @@
 import { getState, setCurrentProject, setFilter, getCurrentCharacter, getCurrentAsset, updateAsset, addAsset, getData } from '../state.js';
 import { renderAll, renderAssetView } from '../render.js';
-import { showToast, escapeHtml, handleActionError } from '../utils.js';
+import { showToast, escapeHtml, handleActionError, debounce } from '../utils.js';
 import { scanModels, saveApiConfig } from '../api.js';
 import { importData, saveData } from '../data.js';
 import { handleComicBubbleTextChange, handleComicPanelDescChange, handleComicPanelPromptChange, handleComicChangeFont, handleComicChangeBorder, handleComicChangeGap, handleComicBubbleTypeChange, handleComicBubbleCharChange, handleComicBubblePosChange } from './handlersComic.js';
@@ -8,6 +8,9 @@ import { handleCharRefImageUpload, handleCharVisualLock, handleCharAppearanceCha
 import { closeAndToast, val, el, readFileAsDataURL } from './handlersUtils.js';
 
 const $ = sel => document.querySelector(sel);
+
+// Debounced asset view render to avoid re-render on every keystroke (Issue #4)
+const debouncedRenderAssetView = debounce(() => renderAssetView(), 150);
 
 export function saveAllEditableFields() {
   const s = getState();
@@ -88,7 +91,8 @@ export function handleDelegatedInput(e) {
     setFilter(e.target.value);
     const state = getState();
     if (state.currentView === 'assets') {
-      renderAssetView();
+      // Debounced to avoid full re-render on every keystroke (Issue #4)
+      debouncedRenderAssetView();
     }
   }
   if (e.target.classList.contains('bubble-text-input')) {

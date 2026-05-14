@@ -287,6 +287,55 @@ export function checkAppearanceConsistency(template1, template2) {
   };
 }
 
+// Parse Chinese free-text appearance into structured fields (Phase 9 Step 1)
+function _parseChineseAppearance(text) {
+  if (!text) return {};
+  const result = {};
+
+  // Hair color: 黑色/金色/棕色/红色/白色/银色/蓝色/紫色 + 色/发/头发/长发/短发
+  const hairMatch = text.match(/(黑|金|棕|红|白|银|蓝|紫|粉|灰|褐)(?:色)?(?:的)?(?:长|短|中长|卷|直)?(?:发|头发)/);
+  if (hairMatch) {
+    const colorMap = { '黑': '黑色', '金': '金色', '棕': '棕色', '红': '红色', '白': '白色', '银': '银色', '蓝': '蓝色', '紫': '紫色', '粉': '粉色', '灰': '灰色', '褐': '棕色' };
+    result.hair_color = colorMap[hairMatch[1]] || hairMatch[1] + '色';
+  }
+
+  // Hair style: 长发/短发/卷发/直发/马尾/丸子头/双马尾/波波头
+  const styleMatch = text.match(/(长发|短发|中长发|卷发|直发|马尾|丸子头|双马尾|波波头|刘海|盘发|编发|寸头)/);
+  if (styleMatch) result.hair_style = styleMatch[1];
+
+  // Face shape: 圆脸/瓜子脸/鹅蛋脸/方脸/长脸/心形脸/菱形脸
+  const faceMatch = text.match(/(圆脸|瓜子脸|鹅蛋脸|方脸|长脸|心形脸|菱形脸|国字脸)/);
+  if (faceMatch) result.face_shape = faceMatch[1];
+
+  // Eyes: 大眼睛/丹凤眼/桃花眼/杏眼/凤眼/双眼皮
+  const eyeMatch = text.match(/(大眼|小眼|丹凤眼|桃花眼|杏眼|凤眼|双眼皮|单眼皮|圆眼|细长眼)/);
+  if (eyeMatch) result.eye_color = eyeMatch[1]; // Store as feature if no color
+  // Eye color: 蓝眼/绿眼/棕色眼/黑眼/灰色眼/金色眼
+  const eyeColorMatch = text.match(/(蓝|绿|棕|黑|灰|金|红|紫|褐)(?:色)?(?:的)?(?:眼|瞳|眼睛|眼眸)/);
+  if (eyeColorMatch) {
+    const eyeColorMap = { '蓝': '蓝色', '绿': '绿色', '棕': '棕色', '黑': '黑色', '灰': '灰色', '金': '金色', '红': '红色', '紫': '紫色', '褐': '棕色' };
+    result.eye_color = eyeColorMap[eyeColorMatch[1]] || eyeColorMatch[1] + '色';
+  }
+
+  // Skin tone: 白皙/小麦色/古铜色/黝黑/红润/苍白
+  const skinMatch = text.match(/(白皙|小麦色|古铜色|黝黑|红润|苍白|蜜色|健康色)/);
+  if (skinMatch) result.skin_tone = skinMatch[1];
+
+  // Height/build: 高挑/娇小/中等身材/魁梧/瘦削/丰满/苗条
+  const buildMatch = text.match(/(高挑|娇小|中等身材|魁梧|瘦削|丰满|苗条|修长|纤细|健壮)/);
+  if (buildMatch) result.height_build = buildMatch[1];
+
+  // Distinctive features: 疤痕/痣/酒窝/眼镜/耳环/纹身/雀斑/虎牙
+  const features = [];
+  const featurePatterns = [/疤痕/, /胎记/, /痣/, /酒窝/, /眼镜/, /耳环/, /纹身/, /雀斑/, /虎牙/, /梨涡/, /美人痣/, /泪痣/];
+  for (const pat of featurePatterns) {
+    if (pat.test(text)) features.push(text.match(pat)[0]);
+  }
+  if (features.length) result.distinctive_features = features;
+
+  return result;
+}
+
 export function extractTemplateFromCharacter(charData) {
   if (!charData) return createCharacterTemplate();
 
@@ -295,35 +344,79 @@ export function extractTemplateFromCharacter(charData) {
     role: charData.role || '',
   });
 
-  if (charData.appearance) {
-    template.appearance.face_shape = charData.appearance;
+  // Parse Chinese appearance text into structured fields
+  const rawAppearance = charData.appearance || '';
+  const parsed = _parseChineseAppearance(rawAppearance);
+
+  // Apply parsed appearance fields
+  if (parsed.face_shape) template.appearance.face_shape = parsed.face_shape;
+  if (parsed.eye_color) template.appearance.eye_color = parsed.eye_color;
+  if (parsed.hair_color) template.appearance.hair_color = parsed.hair_color;
+  if (parsed.hair_style) template.appearance.hair_style = parsed.hair_style;
+  if (parsed.skin_tone) template.appearance.skin_tone = parsed.skin_tone;
+  if (parsed.height_build) template.appearance.height_build = parsed.height_build;
+  if (parsed.distinctive_features?.length) {
+    template.appearance.distinctive_features = parsed.distinctive_features;
   }
 
-  if (charData.color_primary) {
-    template.visual_identity.color_palette.primary = charData.color_primary;
+  // Store full appearance text as consistency anchor
+  if (rawAppearance) {
+    template.visual_identity.consistency_anchors.push(rawAppearance);
   }
 
-  if (charData.color_secondary) {
-    template.visual_identity.color_palette.secondary = charData.color_secondary;
+  // Bible data (from project context) overrides parsed fields
+  const bible = charData.bible || {};
+  if (bible.faceShape) template.appearance.face_shape = bible.faceShape;
+  if (bible.eyeColor) template.appearance.eye_color = bible.eyeColor;
+  if (bible.hairColor) template.appearance.hair_color = bible.hairColor;
+  if (bible.hairStyle) template.appearance.hair_style = bible.hairStyle;
+  if (bible.skinTone) template.appearance.skin_tone = bible.skinTone;
+  if (bible.heightBuild) template.appearance.height_build = bible.heightBuild;
+  if (bible.distinctiveFeatures?.length) {
+    template.appearance.distinctive_features = bible.distinctiveFeatures;
+  }
+  if (bible.consistencyAnchor) {
+    template.visual_identity.consistency_anchors.push(bible.consistencyAnchor);
+  }
+  if (bible.appearance && !rawAppearance) {
+    template.visual_identity.consistency_anchors.push(bible.appearance);
   }
 
-  if (charData.color_accent) {
-    template.visual_identity.color_palette.accent = charData.color_accent;
+  // Clothing from bible
+  if (bible.primaryOutfit) {
+    template.clothing.primary_outfit.description = bible.primaryOutfit.description || template.clothing.primary_outfit.description;
+    if (bible.primaryOutfit.colors?.length) template.clothing.primary_outfit.colors = bible.primaryOutfit.colors;
   }
 
+  // Color palette
+  if (charData.color_primary) template.visual_identity.color_palette.primary = charData.color_primary;
+  if (charData.color_secondary) template.visual_identity.color_palette.secondary = charData.color_secondary;
+  if (charData.color_accent) template.visual_identity.color_palette.accent = charData.color_accent;
+
+  // Personality
   if (charData.personality) {
-    template.personality.traits = [charData.personality];
+    const traits = typeof charData.personality === 'string'
+      ? charData.personality.split(/[,，、\s]+/).filter(Boolean)
+      : Array.isArray(charData.personality) ? charData.personality : [charData.personality];
+    template.personality.traits = traits;
+  }
+  if (charData.traits) {
+    const extraTraits = typeof charData.traits === 'string'
+      ? charData.traits.split(/[,，、\s]+/).filter(Boolean)
+      : Array.isArray(charData.traits) ? charData.traits : [charData.traits];
+    template.personality.traits = [...new Set([...template.personality.traits, ...extraTraits])];
   }
 
+  // AI prompt and reference images
   if (charData.ai_prompt) {
     template.visual_identity.consistency_anchors.push(charData.ai_prompt);
   }
-
   if (charData.referenceImages?.length > 0) {
     template.reference_images.front_view = charData.referenceImages[0];
-    if (charData.referenceImages[1]) {
-      template.reference_images.side_view = charData.referenceImages[1];
-    }
+    if (charData.referenceImages[1]) template.reference_images.side_view = charData.referenceImages[1];
+  }
+  if (charData.reference_image) {
+    template.reference_images.front_view = charData.reference_image;
   }
 
   return template;

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
@@ -14,6 +15,7 @@ import { archiveRemoteObject, getLocalObjectPath, migrateLocalToCloudHint, putOb
 import { initPostgresSchema } from './services/postgres.js';
 import { validateRegistration, validateProjectSave, validateMarketplaceItem, validateRenderJob } from './middleware/validate.js';
 import { rateLimit } from './middleware/rateLimit.js';
+import { createWSServer, getStats as getWSStats } from './services/ws.js';
 
 const app = express();
 
@@ -302,6 +304,17 @@ app.post('/api/ai/continuity/check', authGuard, (req, res) => {
   res.json(runContinuityCheck(req.body || {}));
 });
 
-app.listen(port, () => {
+const server = http.createServer(app);
+
+// Attach WebSocket server for real-time progress (Phase 8)
+createWSServer(server);
+
+// Health-check route for WebSocket stats
+app.get('/api/ws/stats', (req, res) => {
+  res.json(getWSStats());
+});
+
+server.listen(port, () => {
   console.log(`StudGoon backend running at http://localhost:${port}`);
+  console.log(`WebSocket server attached at ws://localhost:${port}/ws`);
 });

@@ -78,6 +78,14 @@ export function getTransitions() { return TRANSITIONS; }
 let ffmpegLoaded = false;
 let ffmpegInstance = null;
 
+export function terminateFFmpeg() {
+  if (ffmpegInstance) {
+    try { ffmpegInstance.terminate(); } catch (e) { /* best effort */ }
+    ffmpegInstance = null;
+    ffmpegLoaded = false;
+  }
+}
+
 async function loadFFmpeg() {
   if (ffmpegLoaded && ffmpegInstance) return ffmpegInstance;
   try {

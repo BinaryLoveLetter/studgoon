@@ -274,90 +274,26 @@ export function renderAll() {
   renderAuditPanel();
 }
 
-const STEP_MAP = {
-  assets: { num: 1, icon: '🎨', title: '角色素材', hint: '设计角色外貌、上传参考图、管理提示词', next: 'workflow' },
-  workflow: { num: 2, icon: '⚡', title: 'AI 剧本工坊', hint: 'V3.0专业编剧流程：概念→破题→大纲→角色→场景→自审→终本', next: 'compose', prev: 'assets' },
-  compose: { num: 3, icon: '🎥', title: '导出成片', hint: '配音、转场、合成视频、导出', prev: 'workflow' },
-  scripts: { num: 2, icon: '📝', title: '写剧本', hint: '编写或AI生成对话剧本（AI创作子步骤）', next: 'storyboards', prev: 'assets' },
-  storyboards: { num: 2, icon: '🎬', title: '拆分镜', hint: '把剧本拆成逐镜头画面（AI创作子步骤）', next: 'comic', prev: 'scripts' },
-  comic: { num: 2, icon: '🖼', title: '排漫剧', hint: '漫画式排版，添加字幕旁白（AI创作子步骤）', next: 'compose', prev: 'storyboards' },
-  templates: { num: 0, icon: '📋', title: '提示词模板', hint: '提示词模板库' },
-  'product-images': { num: 0, icon: '📦', title: '商品图接单展示', hint: '商品 Brief、展示方案、批量出图' },
-  series: { num: 0, icon: '📚', title: '长篇管理', hint: '多集长篇项目管理' },
+// Simplified nav views — each view does one thing
+const VIEW_MAP = {
+  assets: '🎨 角色素材',
+  scripts: '📝 剧本', 
+  storyboards: '🎬 分镜',
+  series: '📚 长篇',
+  compose: '🎥 合成',
+  workflow: '🚀 全流程',
+  templates: '📋 提示词模板',
+  'product-images': '📦 商品图接单',
 };
 
-function getStepInfo(view) {
-  return STEP_MAP[view] || null;
-}
-
 function renderStepProgress(currentView) {
-  const info = STEP_MAP[currentView];
-  if (!info || info.num === 0) return;
-
-  document.querySelectorAll('.step-btn').forEach(btn => {
-    const step = parseInt(btn.dataset.step);
-    const numEl = btn.querySelector('.step-num');
-    btn.classList.remove('active', 'completed');
-    if (numEl) {
-      numEl.textContent = step;
-    }
-    if (step === info.num) {
-      btn.classList.add('active');
-    } else if (step < info.num) {
-      btn.classList.add('completed');
-      if (numEl) numEl.textContent = '✓';
-    }
-  });
-
-  document.querySelectorAll('.step-line').forEach((line, idx) => {
-    line.classList.remove('completed', 'active');
-    if (idx + 1 < info.num) {
-      line.classList.add('completed');
-    } else if (idx + 1 === info.num) {
-      line.classList.add('active');
-    }
-  });
+  // Now handled by renderNavTabs() — highlight .nav-tab matching currentView
+  renderNavTabs();
 }
 
 function setupStepNavigation(currentView) {
-  const info = STEP_MAP[currentView];
-  if (!info) return;
-
-  const prevBtn = document.getElementById('btnPrevStep');
-  const nextBtn = document.getElementById('btnNextStep');
-
-  if (prevBtn && info.prev) {
-    prevBtn.onclick = () => {
-      setView(info.prev);
-      renderAll();
-    };
-  }
-
-  if (nextBtn) {
-    nextBtn.onclick = () => {
-      if (info.num === 3) {
-        const proj = getCurrentProject();
-        if (proj) composeVideo(proj.id).catch(() => {});
-        return;
-      }
-      if (info.next) {
-        setView(info.next);
-        renderAll();
-      }
-    };
-  }
-
-  document.querySelectorAll('.step-btn').forEach(btn => {
-    btn.onclick = () => {
-      const step = parseInt(btn.dataset.step);
-      const viewMap = { 1: 'assets', 2: 'workflow', 3: 'compose' };
-      const targetView = viewMap[step];
-      if (targetView) {
-        setView(targetView);
-        renderAll();
-      }
-    };
-  });
+  // Nav tabs already handle view switching via delegated click in app.js
+  // This function kept as a no-op for backward compatibility with callers
 }
 
 export function renderUsageBar() {

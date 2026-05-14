@@ -420,6 +420,9 @@ export async function initStorage() {
   }
 }
 
+// Dirty tracking: only re-serialize projects that have changed (Issue #7)
+const _dirtyHashes = new Map();
+
 export function saveData(data) {
   if (!data || !Array.isArray(data.projects)) return;
   try {
@@ -427,17 +430,27 @@ export function saveData(data) {
     safeSetItem(INDEX_KEY, JSON.stringify(index));
 
     for (const proj of data.projects) {
-      safeSetItem(PROJECT_PREFIX + proj.id, JSON.stringify(proj));
+      const serialized = JSON.stringify(proj);
+      const prev = _dirtyHashes.get(proj.id);
+      if (prev !== serialized) {
+        safeSetItem(PROJECT_PREFIX + proj.id, serialized);
+        _dirtyHashes.set(proj.id, serialized);
+      }
     }
 
     const global = { promptTemplates: data.promptTemplates || [] };
     safeSetItem(GLOBAL_KEY, JSON.stringify(global));
     safeSetItem(VERSION_KEY, String(DATA_VERSION));
 
-    persistToIndexedDB(data).catch(() => {});
+    persistToIndexedDB(data).catch(e => console.warn('IndexedDB persist failed, data only in localStorage:', e?.message));
   } catch (e) {
     console.error('Failed to save data:', e);
   }
+}
+
+// Clear dirty cache when a project is deleted
+export function clearDirtyHash(projId) {
+  _dirtyHashes.delete(projId);
 }
 
 async function persistToIndexedDB(data) {
@@ -460,7 +473,7 @@ async function persistToIndexedDB(data) {
 export function saveProject(proj) {
   ensureProjectFields(proj);
   safeSetItem(PROJECT_PREFIX + proj.id, JSON.stringify(proj));
-  persistProjectToIndexedDB(proj).catch(() => {});
+  persistProjectToIndexedDB(proj).catch(e => console.warn('IndexedDB project persist failed:', e?.message));
 }
 
 async function persistProjectToIndexedDB(proj) {
@@ -484,12 +497,13 @@ export function updateProjectIndex(proj) {
 
 export function removeProjectData(projId) {
   localStorage.removeItem(PROJECT_PREFIX + projId);
+  clearDirtyHash(projId);
   const indexRaw = safeGetItem(INDEX_KEY);
   if (indexRaw) {
     const index = JSON.parse(indexRaw).filter(e => e.id !== projId);
     safeSetItem(INDEX_KEY, JSON.stringify(index));
   }
-  deleteFromIndexedDB(projId).catch(() => {});
+  deleteFromIndexedDB(projId).catch(e => console.warn('IndexedDB delete failed:', e?.message));
 }
 
 async function deleteFromIndexedDB(projId) {
@@ -564,5 +578,5 @@ export function importData(file) {
 }
 
 export function generateId(prefix = 'id') {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}_${crypto.randomUUID()}`;
 }

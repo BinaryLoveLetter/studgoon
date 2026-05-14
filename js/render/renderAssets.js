@@ -21,6 +21,12 @@ function _getAssetsSignal() {
 
 export function renderAssetView() {
   renderCharacterList();
+  setTimeout(() => {
+    const container = document.querySelector('[data-sortable-container]');
+    if (container) makeSortable(container, { onReorder: (fromIdx, toIdx) => {
+      // Index change callback — handled by state re-render
+    }});
+  }, 100);
   renderMainAssetContent();
   renderPromptPanel();
 }
@@ -127,7 +133,7 @@ export function renderCharacterList() {
     const el = document.createElement('div');
     el.className = `char-item group w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent hover:bg-bg-700 transition cursor-pointer ${c.id === state.currentCharId ? 'active' : ''}`;
     el.innerHTML = `
-      <div class="w-9 h-9 shrink-0 rounded-full ${c.avatarUrl ? 'overflow-hidden border border-accent/30' : 'bg-gradient-to-br ' + (c.avatarColor || 'from-gray-400 to-gray-600')} flex items-center justify-center text-white font-semibold text-sm">${c.avatarUrl ? `<img src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" />` : escapeHtml(c.name.slice(0, 1))}</div>
+      <div class="w-9 h-9 shrink-0 rounded-full ${c.avatarUrl ? 'overflow-hidden border border-accent/30' : 'bg-gradient-to-br ' + (c.avatarColor || 'from-gray-400 to-gray-600')} flex items-center justify-center text-white font-semibold text-sm">${c.avatarUrl ? `<img loading="lazy" src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" />` : escapeHtml(c.name.slice(0, 1))}</div>
       <div class="min-w-0 flex-1">
         <div class="text-sm font-medium text-gray-100 truncate">${escapeHtml(c.name)}</div>
         <div class="text-[11px] text-gray-500 truncate">${escapeHtml(c.role)} · ${c.assets.length} 个资产</div>
@@ -188,7 +194,7 @@ export function renderMainAssetContent() {
   container.innerHTML = `
     <div class="flex items-start justify-between gap-4 mb-6">
       <div class="flex items-start gap-4">
-        ${c.avatarUrl ? `<div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-accent/20 flex-shrink-0 shadow-lg shadow-accent/10"><img src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" /></div>` : `<div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${c.avatarColor || 'from-purple-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 shadow-lg">${escapeHtml(c.name.slice(0, 1))}</div>`}
+        ${c.avatarUrl ? `<div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-accent/20 flex-shrink-0 shadow-lg shadow-accent/10"><img loading="lazy" src="${escapeHtml(c.avatarUrl)}" class="w-full h-full object-cover" alt="${escapeHtml(c.name)}" /></div>` : `<div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${c.avatarColor || 'from-purple-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-2xl flex-shrink-0 shadow-lg">${escapeHtml(c.name.slice(0, 1))}</div>`}
         <div>
           <div class="flex items-center gap-2.5">
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${escapeHtml(c.name)}</h1>
@@ -228,7 +234,7 @@ export function renderMainAssetContent() {
       <div class="flex gap-3 flex-wrap">
         ${(c.referenceImages || []).map((img, i) => `
           <div class="relative w-20 h-20 rounded-xl overflow-hidden border border-line/40 group shadow-sm">
-            <img src="${escapeHtml(img.url)}" class="w-full h-full object-cover" alt="${escapeHtml(img.label || `参考图${i + 1}`)}" />
+            <img loading="lazy" src="${escapeHtml(img.url)}" class="w-full h-full object-cover" alt="${escapeHtml(img.label || `参考图${i + 1}`)}" />
             <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
               <button class="char-ref-delete text-rose-400 text-sm font-bold" data-ref-idx="${i}">✕</button>
             </div>
@@ -270,7 +276,7 @@ export function renderMainAssetContent() {
           return `
             <div class="relative aspect-[3/4] rounded-xl overflow-hidden border border-line/40 bg-bg-700/50 group">
               ${existing?.imageUrl
-                ? `<img src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${va.name}" />`
+                ? `<img loading="lazy" src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${va.name}" />`
                 : `<div class="absolute inset-0 flex flex-col items-center justify-center text-gray-500">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mb-1 opacity-40"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
                     <span class="text-[10px]">${va.name}</span>
@@ -296,7 +302,7 @@ export function renderMainAssetContent() {
           return `
             <div class="relative rounded-xl overflow-hidden border border-line/40 bg-bg-700/50 group cursor-pointer hover:border-accent/40 transition" data-wardrobe-slot="${slot.key}" data-char-id="${c.id}">
               ${existing?.imageUrl
-                ? `<div class="aspect-[3/4]"><img src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${slot.name}" /></div>`
+                ? `<div class="aspect-[3/4]"><img loading="lazy" src="${escapeHtml(existing.imageUrl)}" class="w-full h-full object-cover" alt="${slot.name}" /></div>`
                 : `<div class="aspect-[3/4] flex flex-col items-center justify-center text-gray-500">
                     <span class="text-lg mb-1">${slot.key === 'daily' ? '👔' : slot.key === 'formal' ? '🤵' : slot.key === 'combat' ? '⚔️' : slot.key === 'injured' ? '🩹' : '📷'}</span>
                     <span class="text-[10px]">${slot.name}</span>
@@ -491,7 +497,7 @@ function renderAssetPreview(a) {
     if (a.type === 'video') {
       previewContent = `<video src="${escapeHtml(a.imageUrl)}" controls class="absolute inset-0 w-full h-full object-contain bg-black"></video><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">视频</div>`;
     } else {
-      previewContent = `<img src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.title)}" class="absolute inset-0 w-full h-full object-contain cursor-zoom-in" id="previewImageZoom" /><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">图片</div>`;
+      previewContent = `<img loading="lazy" src="${escapeHtml(a.imageUrl)}" alt="${escapeHtml(a.title)}" class="absolute inset-0 w-full h-full object-contain cursor-zoom-in" id="previewImageZoom" /><div class="absolute top-3 left-3 badge bg-black/50 border-white/10 text-white">图片</div>`;
     }
   } else if (a.type === 'video') {
     previewContent = `

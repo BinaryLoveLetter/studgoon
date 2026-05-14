@@ -74,7 +74,7 @@ export function renderComposeView() {
       <div class="flex-shrink-0 w-28 text-center">
         <div class="w-28 h-40 rounded-lg overflow-hidden border border-line/50 bg-bg-900 mb-1.5">
           ${imgUrl
-            ? `<img src="${escapeHtml(imgUrl)}" class="w-full h-full object-cover" alt="" />`
+            ? `<img loading="lazy" src="${escapeHtml(imgUrl)}" class="w-full h-full object-cover" alt="" />`
             : `<div class="w-full h-full flex items-center justify-center text-gray-600 text-xs">无画面</div>`
           }
         </div>

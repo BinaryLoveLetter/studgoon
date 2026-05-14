@@ -17,6 +17,8 @@ import { evaluateProductionQuality } from './ProductionQualityGate.js';
 import { evaluateProductionDelivery } from './ProductionDeliveryCheck.js';
 import { evaluateProductionReadiness } from './ProductionReadinessReport.js';
 import { ensureProductionComicDelivery } from './ProductionComicDelivery.js';
+import { getProgressMonitor } from '../utils/progressMonitor.js';
+import { evaluateCharacterConsistency } from './CharacterConsistencyGate.js';
 
 export const FULL_PIPELINE_STAGES = [
   { key: 'agent_generate', label: 'Agent 生成', icon: '🤖' },
@@ -75,16 +77,19 @@ export async function runFullProductionPipeline(concept, config = {}, onProgress
   const stages = {};
 
   const notify = (stageKey, status, message, progress, data = {}) => {
-    if (onProgress) {
-      onProgress({
-        stage: stageKey,
-        status,
-        message,
-        progress,
-        data,
-        pipelineId,
-      });
-    }
+    const payload = {
+      stage: stageKey,
+      status,
+      message,
+      progress,
+      data,
+      pipelineId,
+    };
+    if (onProgress) onProgress(payload);
+    // Also publish to ProgressMonitor for real-time subscribers (Phase 8)
+    try {
+      getProgressMonitor().dispatchLocal({ type: 'pipeline_progress', ...payload, ts: Date.now() });
+    } catch (_) { /* monitor not initialized yet */ }
   };
 
   savePipelineState({ pipelineId, startedAt: new Date().toISOString(), stages: {}, concept, config });
@@ -134,6 +139,17 @@ export async function runFullProductionPipeline(concept, config = {}, onProgress
       ? `产物质检通过（${qualityReport.score}分）`
       : `产物质检未通过：${qualityReport.importGate?.message || '存在阻塞项'}`;
     notify(s2.key, qualityReport.importGate?.allowed !== false ? 'done' : 'warn', s2Msg, calculateProgress(1, 100));
+
+    // Phase 9: Cross-character consistency check (non-blocking)
+    let charConsistency = null;
+    if (project.characters?.length >= 2) {
+      try {
+        charConsistency = evaluateCharacterConsistency(project.characters);
+        if (!charConsistency.passed) {
+          notify(s2.key, 'warn', `角色一致性: ${charConsistency.summary}`, calculateProgress(1, 100));
+        }
+      } catch (_) { /* non-blocking */ }
+    }
 
     // ---- Stage 3: 导入项目 ----
     const s3 = stagesList[2];

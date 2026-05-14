@@ -1,5 +1,6 @@
 import { generateId } from '../data.js';
 import { evaluateShortDramaAgentQuality } from './shortDramaAgentQuality.js';
+import { extractTemplateFromCharacter } from '../utils/characterTemplate.js';
 
 const SOURCE = 'short-drama-agent';
 const DEFAULT_NEGATIVE = 'blurry, lowres, bad anatomy, extra fingers, watermark, text overlay, logo';
@@ -135,6 +136,9 @@ function upsertCharacters(project, characters, style, importId) {
       project.characters.push(character);
       stats.created++;
     }
+
+    // Store structured characterTemplate for downstream consistency checks (Phase 9 Step 3)
+    try { character.characterTemplate = extractTemplateFromCharacter(character); } catch (_) {}
 
     const existingAgentAsset = character.assets.find(asset => asset.source === SOURCE && (asset.imageUrl || asset.status === 'completed'));
     if (existingAgentAsset) {

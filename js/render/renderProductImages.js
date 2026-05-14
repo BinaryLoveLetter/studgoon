@@ -364,7 +364,7 @@ function renderReference(showcase) {
   if (showcase.referenceImageUrl) {
     return `
       <div class="relative aspect-square rounded-lg overflow-hidden border border-line/50 bg-bg-900">
-        <img src="${escapeHtml(showcase.referenceImageUrl)}" class="w-full h-full object-cover" alt="商品参考图" />
+        <img loading="lazy" src="${escapeHtml(showcase.referenceImageUrl)}" class="w-full h-full object-cover" alt="商品参考图" />
         <div class="absolute bottom-0 left-0 right-0 px-2 py-1 bg-black/60 text-[10px] text-gray-300 truncate">${escapeHtml(showcase.referenceImageName || '参考图')}</div>
       </div>
     `;
@@ -836,8 +836,8 @@ function renderProductTemplateGallery(showcase) {
           return `
             <article class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/50">
               <div class="relative aspect-[4/3] bg-bg-800">
-                <img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(pack.name)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
-                <img src="${escapeHtml(previewUrl)}" alt="${escapeHtml(pack.name)} preview" class="absolute inset-0 h-full w-full object-cover opacity-0" />
+                <img loading="lazy" src="${escapeHtml(coverUrl)}" alt="${escapeHtml(pack.name)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />
+                <img loading="lazy" src="${escapeHtml(previewUrl)}" alt="${escapeHtml(pack.name)} preview" class="absolute inset-0 h-full w-full object-cover opacity-0" />
                 <div class="absolute inset-x-0 bottom-0 bg-black/65 px-3 py-2">
                   <div class="text-sm font-semibold text-white">${escapeHtml(pack.name)}</div>
                   <div class="mt-1 text-[11px] text-white/75">${escapeHtml(entry.bestFor)}</div>
@@ -942,7 +942,7 @@ function renderProductBenchmarkGallery() {
           <article data-product-benchmark-gallery-item="${escapeHtml(item.id)}" data-product-benchmark-gallery-status="${escapeHtml(item.benchmarkStatus)}" data-product-showcase-status="${escapeHtml(item.showcaseStatus)}" data-product-gallery-category="${escapeHtml(item.categoryTemplateId)}" data-product-gallery-template="${escapeHtml(item.templateId)}" class="overflow-hidden rounded-lg border border-line/60 bg-bg-800/50">
             <div class="relative aspect-[4/3] bg-bg-800">
               <div class="absolute inset-0 flex items-center justify-center px-3 text-center text-[11px] leading-relaxed text-gray-500">本地样图未预览</div>
-              ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />` : ''}
+              ${item.imageUrl ? `<img loading="lazy" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" onerror="this.remove()" />` : ''}
               <div class="absolute left-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${benchmarkBadgeClass(item.benchmarkStatus)}">${escapeHtml(item.benchmarkLabel)}</div>
               <div class="absolute right-2 top-2 rounded-full border px-2 py-0.5 text-[10px] ${commercialDecisionClass(item.showcaseStatus)}">${escapeHtml(item.showcaseLabel)}</div>
             </div>
@@ -1051,7 +1051,7 @@ function renderProductWebPreviewImage(item, options = {}) {
   if (item.imageUrl) {
     return `
       <div class="relative ${sizeClass} overflow-hidden bg-bg-800">
-        <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" />
+        <img loading="lazy" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="absolute inset-0 h-full w-full object-cover" />
       </div>
     `;
   }
@@ -1636,7 +1636,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
         <div class="mt-3 grid grid-cols-2 gap-2">
           ${storefrontShots.length ? storefrontShots.map(item => `
             <div data-product-storefront-shot="${escapeHtml(item.id)}" class="overflow-hidden rounded-lg border border-line/50 bg-bg-900/45">
-              <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-[4/3] w-full object-cover" />
+              <img loading="lazy" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-[4/3] w-full object-cover" />
               <div class="px-2 py-2">
                 <div class="truncate text-[11px] font-semibold text-gray-100">${escapeHtml(item.title)}</div>
                 <div class="mt-0.5 text-[10px] text-gray-500">${escapeHtml(item.purpose)} · ${item.qualityScore}</div>
@@ -1697,7 +1697,7 @@ function renderClientDeliveryPack(project, showcase, clientPack) {
             <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
               ${selected.map((item, index) => `
                 <figure class="overflow-hidden rounded-lg border border-line/50 bg-bg-900">
-                  <img src="${escapeHtml(item.shot.imageUrl)}" alt="${escapeHtml(item.shot.title)}" class="aspect-square w-full object-cover" />
+                  <img loading="lazy" src="${escapeHtml(item.shot.imageUrl)}" alt="${escapeHtml(item.shot.title)}" class="aspect-square w-full object-cover" />
                   <figcaption class="px-2 py-2">
                     <div class="text-[11px] font-semibold text-gray-100">${escapeHtml(item.shot.title || '商品图')}</div>
                     <div class="mt-0.5 text-[10px] text-gray-500">${index + 1} · ${escapeHtml(item.purpose)} · ${item.quality.score}</div>
@@ -1803,7 +1803,7 @@ function renderProductPortfolioLibrary(showcase) {
       <div class="mt-3 grid grid-cols-3 gap-1.5">
         ${(category.items || []).map(item => `
           <div data-product-portfolio-library-item="${escapeHtml(item.shotId)}" data-product-portfolio-item-decision="${escapeHtml((item.decisionTags || []).join(' '))}" data-product-portfolio-item-category="${escapeHtml(item.categoryId)}" data-product-portfolio-item-model="${escapeHtml(item.model)}" class="overflow-hidden rounded-md border border-line/50 bg-bg-800/45">
-            <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-square w-full object-cover" />
+            <img loading="lazy" src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.title)}" class="aspect-square w-full object-cover" />
           </div>
         `).join('') || '<div class="col-span-3 rounded-md border border-line/50 bg-bg-800/35 px-2 py-5 text-center text-[10px] text-gray-500">暂无成图</div>'}
       </div>
@@ -2278,7 +2278,7 @@ function renderShotCard(shot, showcase = {}) {
     <article class="rounded-lg border border-line/60 bg-bg-900/50 overflow-hidden">
       <div class="relative aspect-square bg-bg-800">
         ${hasImage
-          ? `<img src="${escapeHtml(displayImageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(shot.title)}" />`
+          ? `<img loading="lazy" src="${escapeHtml(displayImageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(shot.title)}" />`
           : `<div class="absolute inset-0 flex items-center justify-center px-5 text-center">
               <div>
                 <div class="text-2xl mb-2">📦</div>

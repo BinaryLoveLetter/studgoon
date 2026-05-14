@@ -15,245 +15,57 @@ import { runProductionQualityAutoFix, runProductionQualityAutoPilot } from '../p
 import { renderShortDramaAgentPanel } from './renderShortDramaAgent.js';
 
 export function renderWorkflowView() {
-  const proj = getCurrentProject();
+    const proj = getCurrentProject();
   const container = $('#mainContent');
   if (!container) return;
-  if (!proj) { container.innerHTML = '<div class="text-center text-rose-400/50 py-12">🩸 请先选择项目</div>'; return; }
+  if (!proj) { container.innerHTML = '<div class="text-center text-gray-500 py-12">请先选择项目</div>'; return; }
 
   const s = getState();
-  const step = s.workflowStep || 0;
-  const peakPositions = getEmotionPeakPositions();
 
-  const stepNav = [
-    { n: 1, label: '故事概念', icon: '💡' },
-    { n: 2, label: '剧本', icon: '📝' },
-    { n: 3, label: '角色场景', icon: '👤' },
-    { n: 4, label: '分镜', icon: '🎬' },
-    { n: 5, label: '画布', icon: '🎨' },
-  ];
+  container.innerHTML = '<h2 class="text-xl font-bold mb-4">' + escapeHtml(proj.name) + '</h2>' +
+    '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">' +
+    '<div class="p-5 rounded-xl bg-bg-800/50 border border-line/40">' +
+    '<h3 class="text-sm font-semibold text-gray-200 mb-3">一键全流程</h3>' +
+    '<p class="text-xs text-gray-500 mb-4">AI 自动完成：故事概念 → 剧本 → 角色 → 分镜 → 生图</p>' +
+    '<textarea id="pipelineConcept" class="w-full bg-bg-700/60 border border-line/60 rounded-xl p-3 text-sm text-gray-200 placeholder:text-gray-600 resize-none" rows="3" placeholder="输入故事概念，例如：都市甜宠短剧，霸道总裁和职场新人电梯相遇..."></textarea>' +
+    '<button id="btnRunPipeline" class="mt-3 w-full py-2.5 rounded-xl bg-gradient-to-r from-accent to-purple-600 text-white font-semibold text-sm shadow-lg shadow-accent/20">开始全流程</button>' +
+    '<div id="agentPipelineMount" class="mt-3"></div>' +
+    '</div>' +
+    '<div class="p-5 rounded-xl bg-bg-800/50 border border-line/40">' +
+    '<h3 class="text-sm font-semibold text-gray-200 mb-3">手动编辑</h3>' +
+    '<div class="space-y-2">' +
+    '<button class="quick-nav w-full text-left px-3 py-2 rounded-lg bg-bg-700/40 hover:bg-accent/10 text-sm text-gray-300 transition" data-view="assets">角色素材</button>' +
+    '<button class="quick-nav w-full text-left px-3 py-2 rounded-lg bg-bg-700/40 hover:bg-accent/10 text-sm text-gray-300 transition" data-view="scripts">剧本</button>' +
+    '<button class="quick-nav w-full text-left px-3 py-2 rounded-lg bg-bg-700/40 hover:bg-accent/10 text-sm text-gray-300 transition" data-view="storyboards">分镜</button>' +
+    '<button class="quick-nav w-full text-left px-3 py-2 rounded-lg bg-bg-700/40 hover:bg-accent/10 text-sm text-gray-300 transition" data-view="series">长篇</button>' +
+    '<button class="quick-nav w-full text-left px-3 py-2 rounded-lg bg-bg-700/40 hover:bg-accent/10 text-sm text-gray-300 transition" data-view="compose">合成导出</button>' +
+    '</div></div></div>' +
+    '<div id="pipelineProgressMount" class="mb-4"></div>' +
+    '<div id="batchProgressMount" class="mb-4"></div>' +
+    '<div id="productionQualityMount"></div>' +
+    '<div id="shortDramaAgentMount">' + renderShortDramaAgentPanel(proj) + '</div>';
 
-  let navHtml = `<div class="flex items-center gap-1.5 mb-6 overflow-x-auto pb-1">`;
-  stepNav.forEach((s, i) => {
-    const active = step === i;
-    const done = step > i;
-    navHtml += `<button class="wf-step-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition whitespace-nowrap ${active ? 'bg-accent text-white shadow-lg shadow-accent/20' : done ? 'bg-accent/10 text-accent border border-accent/20' : 'bg-bg-700 text-gray-500 border border-line hover:border-accent/30'}" data-wf-step="${i}">${done ? '✓' : s.icon} ${s.label}</button>`;
-    if (i < stepNav.length - 1) navHtml += `<div class="w-4 h-px ${step > i ? 'bg-accent' : 'bg-line'} flex-shrink-0"></div>`;
-  });
-
-    const batchProgressMount = $('#batchProgressMount');
-    if (batchProgressMount) {
-      mountComponent(BatchProgressPanel, '#batchProgressMount', {
-        onAllComplete: (status) => {
-          console.log(`[BatchProgress] 全部完成：${status.completed}成功 ${status.failed}失败`);
-        },
-      });
-    }
-  navHtml += `</div>`;
-
-  let contentHtml = '';
-
-  if (step === 0) {
-    contentHtml = renderStep1Logline(proj, s.loglineResult);
-  } else if (step === 1) {
-    contentHtml = renderStep2Script(proj, s.scriptResult);
-  } else if (step === 2) {
-    contentHtml = renderStep3Assets(proj, s.extractedAssets);
-  } else if (step === 3) {
-    contentHtml = renderStep4Shots(proj, s.shotPrompts, peakPositions);
-  } else if (step === 4) {
-    contentHtml = renderStep5Canvas(proj, s.extractedAssets, s.shotPrompts);
-  }
-
-  const llmStatus = getLlmStatus();
-  const llmBanner = !llmStatus.isReady
-    ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 mb-4"><div class="flex items-center gap-2 mb-1"><div class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></div><span class="text-sm text-amber-300 font-medium">AI 大模型未配置</span></div><p class="text-[11px] text-amber-400/60 mb-2">配置后才能使用 AI 生成功能，未配置时将使用模拟数据体验</p><div class="flex items-center gap-2"><button id="btnWfLlmConfig" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium transition border border-amber-500/30">⚙️ 立即配置</button><span class="text-[11px] text-amber-400/40">或直接点击"开始创作"使用模拟模式</span></div></div>`
-    : `<div class="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 mb-4"><div class="w-2 h-2 rounded-full bg-emerald-400"></div><span class="text-xs text-emerald-400">${llmStatus.providerIcon} ${llmStatus.providerName} 就绪 · ${llmStatus.model}</span></div>`;
-
-  const autoBanner = s.autoRunning
-    ? `<div class="p-4 rounded-xl bg-accent/10 border border-accent/30 mb-4">
-        <div class="flex items-center gap-3 mb-2">
-          <div class="w-2.5 h-2.5 rounded-full bg-accent animate-pulse"></div>
-          <span class="text-sm text-accent font-medium">${s.autoStep}</span>
-          <span class="text-xs text-accent/50 ml-auto">${Math.round(s.autoProgress)}%</span>
-        </div>
-        <div class="h-2 bg-bg-900 rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-accent to-red-500 rounded-full transition-all duration-700 ease-out" style="width:${s.autoProgress}%"></div>
-        </div>
-        <div class="flex items-center gap-2 mt-2">
-          <span class="text-[11px] text-gray-500 animate-pulse">🤖 AI 正在思考…</span>
-          <span class="text-[11px] text-gray-600">预计还需 ${Math.max(5, Math.round((100 - s.autoProgress) / 15))} 秒</span>
-        </div>
-      </div>`
-    : '';
-
-  container.innerHTML = `
-    <div class="flex items-center justify-between mb-2">
-      <h2 class="text-xl font-bold blood-glow">${escapeHtml(proj.name)}</h2>
-      <div class="flex items-center gap-2">
-        <span class="badge badge-blood">🩸 暗黑工作流</span>
-      </div>
-    </div>
-    ${llmBanner}
-    ${autoBanner}
-    ${navHtml}
-    <div id="wfContent" class="rain-overlay">${contentHtml}</div>
-    <div class="mt-6 space-y-4">
-      <div id="productionQualityMount"></div>
-      <div id="agentPipelineMount"></div>
-      <div id="batchProgressMount"></div>
-      <div id="pipelineProgressMount"></div>
-      <div id="pipelineMount"></div>
-    </div>
-    <div id="shortDramaAgentMount">${renderShortDramaAgentPanel(proj)}</div>
-  `;
-
-  setTimeout(() => {
-    const qualityMount = $('#productionQualityMount');
-    if (qualityMount) {
-      mountComponent(ProductionQualityPanel, '#productionQualityMount', {
-        project: getCurrentProject(),
-        onFix: async (stageKey) => {
-          const result = await runProductionQualityAutoFix(stageKey);
-          import('../utils.js').then(({ showToast }) => showToast(result.message || '质量门修复完成')).catch(() => {});
-          renderWorkflowView();
-        },
-        onRepairAll: async () => {
-          const result = await runProductionQualityAutoPilot();
-          import('../utils.js').then(({ showToast }) => showToast(result.message || '质量门自动闭环完成', result.ready)).catch(() => {});
-          renderWorkflowView();
-        },
-        onRefresh: () => renderWorkflowView(),
-      });
-    }
-
-    const pipelineProgressMount = $('#pipelineProgressMount');
-    if (pipelineProgressMount) {
-      mountComponent(PipelineProgressBar, '#pipelineProgressMount', {
-        pipeline: window._activePipeline || null,
-        onStageComplete: (stage, result) => {
-          console.log(`[Pipeline] Stage ${stage} completed:`, result);
-        },
-        onError: (err) => {
-          console.error('[Pipeline] Error:', err);
-        },
-      });
-    }
-
-    const agentPipelineMount = $('#agentPipelineMount');
-    if (agentPipelineMount) {
-      mountComponent(AgentPipelineProgressBar, '#agentPipelineMount', {
-        progressState: typeof window !== 'undefined' ? window._agentPipelineState || null : null,
-        onStageClick: (stage, idx) => {
-          console.log(`[AgentPipeline] Stage ${stage.key} (${stage.status}) clicked`);
-        },
-        onRetry: () => {
-          const btn = document.getElementById('btnRunAgentFullPipeline');
-          if (btn) btn.click();
-        },
-        onCancel: () => {
-          if (typeof window !== 'undefined') {
-            window._agentPipelineState = null;
-          }
-          renderWorkflowView();
-        },
-      });
-    }
-
-    const pipelineMount = $('#pipelineMount');
-    if (pipelineMount) {
-      const pipelineStatus = getPipelineStatus();
-      mountComponent(ProductionControlPanel, '#pipelineMount', {
-        project: getCurrentProject(),
-        queueStatus: pipelineStatus,
-        runState: {
-          running: getState().autoRunning,
-          step: getState().autoStep,
-          progress: getState().autoProgress,
-        },
-        onStart: async () => {
-          const e2eState = typeof window !== 'undefined' ? window.__STUDGOON_AUTOPILOT_E2E__ : null;
-          if (e2eState) {
-            e2eState.autoRunning = true;
-            e2eState.lastResult = null;
-            e2eState.lastError = '';
-          }
-          setAutoRunning(true, '启动质量门循环...', 1);
-          renderWorkflowView();
-          try {
-            const result = await runProductionAutomationFlow((status, message, progress) => {
-              if (e2eState) {
-                e2eState.lastProgress = { status, message, progress };
-              }
-              setAutoRunning(status !== 'done' && status !== 'blocked' && status !== 'error', message, progress);
-              renderWorkflowView();
-            }, e2eState?.runOptions || {});
-            setAutoRunning(false, '', 0);
-            if (e2eState) {
-              e2eState.autoRunning = false;
-              e2eState.lastResult = result;
-            }
-            if (result?.delivered) {
-              import('../utils.js').then(({ showToast }) => showToast(result.message || '全流程自动制片已完成，成片已开始下载')).catch(() => {});
-            } else if (result?.deliveryError) {
-              import('../utils.js').then(({ showToast }) => showToast(result.message || '自动合成失败', false)).catch(() => {});
-            } else if (result?.blocked || result?.ready === false) {
-              import('../utils.js').then(({ showToast }) => showToast(result.message || result.qualityLoop?.message || '质量门仍未通过，需要人工复审', false)).catch(() => {});
-            } else if (result?.composeReady) {
-              import('../utils.js').then(({ showToast }) => showToast('全流程自动制片已完成，可进入合成')).catch(() => {});
-            } else if (result?.queued === 0) {
-              import('../utils.js').then(({ showToast }) => showToast('前置质检已通过，当前没有待生成任务', 'info')).catch(() => {});
-            } else {
-              import('../utils.js').then(({ showToast }) => showToast('一键全流程已完成前置质检并提交生成队列')).catch(() => {});
-            }
-            renderWorkflowView();
-          } catch (err) {
-            setAutoRunning(false, '', 0);
-            if (e2eState) {
-              e2eState.autoRunning = false;
-              e2eState.lastError = err.message || '一键全流程失败';
-            }
-            import('../utils.js').then(({ showToast }) => showToast(err.message || '一键全流程失败', false)).catch(() => {});
-            renderWorkflowView();
-          }
-        },
-        onRefresh: () => renderWorkflowView(),
-        onRetryFailed: () => {
-          const count = getTaskQueue().retryAllFailed();
-          import('../utils.js').then(({ showToast }) => {
-            showToast(count > 0 ? `已重试 ${count} 个失败任务` : '没有可重试的失败任务', count > 0);
-          }).catch(() => {});
-          renderWorkflowView();
-        },
-        onOpenComic: () => {
-          setView('comic');
-          import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
-        },
-        onOpenCompose: () => {
-          setView('compose');
-          import('../render.js').then(({ renderAll }) => renderAll()).catch(() => {});
-        },
-      });
-    }
-
-    const consistencyCheckerMount = $('#consistencyCheckerMount');
-    if (consistencyCheckerMount) {
-      const proj = getCurrentProject();
-      const characters = proj?.characters || [];
-
-      if (characters.length >= 2) {
-        mountComponent(AppearanceConsistencyChecker, '#consistencyCheckerMount', {
-          characters,
-          onFix: (selectedChars, result) => {
-            console.log('[Consistency] Fix suggestion for:', selectedChars, result);
-          },
-          onApply: (template1, template2) => {
-            console.log('[Consistency] Apply best match:', template1, template2);
-          },
+  setTimeout(function() {
+    var btn = document.getElementById('btnRunPipeline');
+    if (btn) btn.onclick = function() {
+      var concept = document.getElementById('pipelineConcept').value.trim();
+      if (!concept) { import('../utils.js').then(function(m) { m.showToast('请输入故事概念', false); }); return; }
+      import('../pipeline/ProductionPipeline.js').then(function(m) {
+        m.runFullProductionPipeline(concept, {}, function(p) {
+          import('../components/PipelineProgressBar.js').then(function(pm) {
+            import('../components/mount.js').then(function(mm) {
+              mm.mountComponent(pm.PipelineProgressBar, '#pipelineProgressMount', p);
+            });
+          });
         });
-      }
-    }
+      }).catch(function(err) {
+        import('../utils.js').then(function(m) { m.showToast(err.message, false); });
+      });
+    };
+    document.querySelectorAll('.quick-nav').forEach(function(b) {
+      b.onclick = function() { import('../state.js').then(function(sm) { sm.setView(this.dataset.view); import('../render.js').then(function(rm) { rm.renderAll(); }); }.bind(this)); };
+    });
   }, 100);
-}
 
 function renderStep1Logline(proj, loglineResult) {
   const s = getState();
@@ -783,7 +595,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
       <div class="blood-card p-3">
         <div class="aspect-video rounded-lg bg-bg-900 border border-line mb-2 flex items-center justify-center overflow-hidden relative">
           ${hasImage
-            ? `<img src="${escapeHtml(asset.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(c.name)}" />`
+            ? `<img loading="lazy" src="${escapeHtml(asset.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(c.name)}" />`
             : `<span class="text-gray-600 text-xs">角色立绘</span>`}
           ${asset?.status === 'pending' ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="text-xs text-accent animate-pulse">生成中…</span></div>' : ''}
         </div>
@@ -823,7 +635,7 @@ function renderStep5Canvas(proj, extractedAssets, shotPrompts) {
       <div class="blood-card p-3">
         <div class="aspect-video rounded-lg bg-bg-900 border border-line mb-2 flex items-center justify-center overflow-hidden relative">
           ${hasImage
-            ? `<img src="${escapeHtml(projScene.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(s.name)}" />`
+            ? `<img loading="lazy" src="${escapeHtml(projScene.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" alt="${escapeHtml(s.name)}" />`
             : `<span class="text-gray-600 text-xs">场景图</span>`}
         </div>
         <div class="text-xs font-semibold text-gray-200 mb-1">${escapeHtml(s.name)}</div>

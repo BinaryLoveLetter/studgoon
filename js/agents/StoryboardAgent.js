@@ -1,5 +1,6 @@
 import { BaseAgent } from './BaseAgent.js';
 import { STORYBOARD_SYSTEM_PROMPT } from './prompts/storyboard.js';
+import { extractTemplateFromCharacter, generateAppearancePrompt } from '../utils/characterTemplate.js';
 
 export class StoryboardAgent extends BaseAgent {
   constructor(options = {}) {
@@ -14,9 +15,16 @@ export class StoryboardAgent extends BaseAgent {
     const episodes = script?.episodes || [];
     this.log(`处理剧本: ${episodes.length} 集, ${characters.length || 0} 个角色`);
 
+    // Phase 9: Use characterTemplate for structured appearance prompts
     const characterRefs = characters.map(c => {
-      const traits = [c.archetype, c.appearance, c.traits].filter(Boolean).join(', ');
-      return `@${c.name} as ${c.role || '角色'} (${traits || '无额外描述'})`;
+      try {
+        const template = c.characterTemplate || extractTemplateFromCharacter(c);
+        const appearancePrompt = generateAppearancePrompt(template);
+        return `@${c.name} as ${c.role || '角色'} (${appearancePrompt || c.appearance || '无额外描述'})`;
+      } catch (_) {
+        const traits = [c.archetype, c.appearance, c.traits].filter(Boolean).join(', ');
+        return `@${c.name} as ${c.role || '角色'} (${traits || '无额外描述'})`;
+      }
     }).join('\n');
 
     const scriptText = episodes.map(ep => {
@@ -72,10 +80,14 @@ export class StoryboardAgent extends BaseAgent {
           episodeId: ep.episodeId,
           sceneId: scene.sceneId,
           visualDescription: `${scene.location}，${scene.timeOfDay}，${scene.weather}。${charRefs}。`,
-          characterBindings: (characters || []).map(c => ({
-            charId: c.name,
-            role: `${c.name} (${c.role || '角色'})`,
-          })),
+          characterBindings: (characters || []).map(c => {
+            try {
+              const template = c.characterTemplate || extractTemplateFromCharacter(c);
+              return { charId: c.name, role: generateAppearancePrompt(template) || `${c.name} (${c.role || '角色'})` };
+            } catch (_) {
+              return { charId: c.name, role: `${c.name} (${c.role || '角色'})` };
+            }
+          }),
           timelineSegments: [{
             endTime: scene.duration || 15,
             description: scene.atmosphere || '',

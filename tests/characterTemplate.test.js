@@ -162,11 +162,33 @@ describe('extractTemplateFromCharacter', () => {
 
     expect(template.basic.name).toBe('李明');
     expect(template.basic.role).toBe('protagonist');
-    expect(template.appearance.face_shape).toBe('英俊的年轻男子，黑色短发');
+    // After Phase 9: free-text appearance is parsed; face_shape is empty (no Chinese keyword match)
+    // Full text stored in consistency_anchors
+    expect(template.appearance.hair_color).toBe('黑色');
+    expect(template.visual_identity.consistency_anchors).toContain('英俊的年轻男子，黑色短发');
     expect(template.visual_identity.color_palette.primary).toBe('#3498db');
-    expect(template.personality.traits).toContain('勇敢、正义');
+    expect(template.personality.traits).toContain('勇敢');
     expect(template.reference_images.front_view).toBe('img1.jpg');
     expect(template.reference_images.side_view).toBe('img2.jpg');
+  });
+
+  it('应该解析中文外观文本为结构化字段', () => {
+    const charData = {
+      name: '林念',
+      role: '女主',
+      appearance: '黑色长发，瓜子脸，大眼睛，皮肤白皙，身材高挑，戴眼镜',
+      personality: '善良、努力、迷糊',
+      color_primary: '#ff6b9d',
+    };
+    const template = extractTemplateFromCharacter(charData);
+    expect(template.appearance.hair_color).toBe('黑色');
+    expect(template.appearance.hair_style).toBe('长发');
+    expect(template.appearance.face_shape).toBe('瓜子脸');
+    expect(template.appearance.skin_tone).toBe('白皙');
+    expect(template.appearance.height_build).toBe('高挑');
+    expect(template.appearance.distinctive_features).toContain('眼镜');
+    expect(template.visual_identity.consistency_anchors).toContain('黑色长发，瓜子脸，大眼睛，皮肤白皙，身材高挑，戴眼镜');
+    expect(template.personality.traits).toEqual(['善良', '努力', '迷糊']);
   });
 
   it('应该处理空的角色数据', () => {

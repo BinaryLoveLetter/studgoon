@@ -166,6 +166,56 @@ export async function withRetry(fn, options = {}) {
   throw lastErr;
 }
 
+export class CircuitBreaker {
+  constructor(options = {}) {
+    this._failureThreshold = options.failureThreshold || 3;
+    this._cooldownMs = options.cooldownMs || 30000;
+    this._failureCount = 0;
+    this._lastFailureTime = 0;
+    this._state = 'closed'; // closed | open | halfOpen
+  }
+
+  get isOpen() {
+    if (this._state === 'closed') return false;
+    if (this._state === 'halfOpen') return false;
+    // Check if cooldown has elapsed
+    if (Date.now() - this._lastFailureTime >= this._cooldownMs) {
+      this._state = 'halfOpen';
+      return false;
+    }
+    return true;
+  }
+
+  recordSuccess() {
+    this._failureCount = 0;
+    this._state = 'closed';
+  }
+
+  recordFailure(err) {
+    this._failureCount++;
+    this._lastFailureTime = Date.now();
+    if (this._state === 'halfOpen') {
+      this._state = 'open';
+    } else if (this._failureCount >= this._failureThreshold) {
+      this._state = 'open';
+    }
+  }
+
+  async execute(fn) {
+    if (this.isOpen) {
+      throw new Error('服务暂时不可用，请稍后重试（熔断保护）');
+    }
+    try {
+      const result = await fn();
+      this.recordSuccess();
+      return result;
+    } catch (err) {
+      this.recordFailure(err);
+      throw err;
+    }
+  }
+}
+
 export function formatDuration(ms) {
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
