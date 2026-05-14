@@ -99,6 +99,21 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+// Phase 16: Client error reporting (no auth, heavily rate-limited)
+const errorReportLimit = rateLimit({ windowMs: 60 * 1000, maxRequests: 10 });
+app.post('/api/errors/report', errorReportLimit, async (req, res) => {
+  try {
+    const { updateDb } = await import('./services/store.js');
+    await updateDb(db => {
+      if (!db.errors) db.errors = [];
+      db.errors.push({ ...req.body, receivedAt: Date.now() });
+      // Keep only last 500 errors
+      if (db.errors.length > 500) db.errors = db.errors.slice(-500);
+    });
+  } catch (_) { /* never fail due to error reporting */ }
+  res.json({ ok: true });
+});
+
 app.post('/api/auth/register', authRateLimit, validateRegistration, async (req, res) => {
   try {
     const user = await registerUser(req.body.email, req.body.password, req.body.profile || {});

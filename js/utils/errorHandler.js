@@ -35,6 +35,11 @@ class ErrorHandler {
       console.error('[ErrorHandler]', entry.message);
     }
 
+    // Phase 16: Report errors to backend (fire-and-forget, never blocks)
+    if (entry.level === ERROR_LEVELS.ERROR || entry.level === ERROR_LEVELS.FATAL) {
+      reportToBackend(entry);
+    }
+
     return entry;
   }
 
@@ -77,6 +82,31 @@ export function setupGlobalErrorHandler() {
   window.addEventListener('unhandledrejection', (e) => {
     errorHandler.handle(createError('Global', 'UNHANDLED_REJECTION', e.reason?.message || String(e.reason)));
   });
+}
+
+// Phase 16: Lightweight error reporting to backend
+let _lastReport = 0;
+function reportToBackend(entry) {
+  // Throttle: max 1 report per 10s
+  if (Date.now() - _lastReport < 10000) return;
+  _lastReport = Date.now();
+  try {
+    const backendUrl = localStorage.getItem('studgoon_backend_url') || '';
+    if (!backendUrl) return;
+    navigator.sendBeacon(
+      `${backendUrl}/api/errors/report`,
+      JSON.stringify({
+        level: entry.level,
+        code: entry.code,
+        message: entry.message,
+        source: entry.source,
+        stack: entry.stack?.slice(0, 500) || '',
+        context: JSON.stringify(entry.context).slice(0, 200),
+        userAgent: navigator.userAgent?.slice(0, 200) || '',
+        ts: entry.timestamp,
+      })
+    );
+  } catch (_) { /* never throw from error reporter */ }
 }
 
 export { ERROR_LEVELS };

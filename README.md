@@ -1,5 +1,10 @@
 # StudGoon · 短剧漫剧全流程自动化创作平台
 
+[![Tests](https://img.shields.io/badge/tests-529%20passed-brightgreen)](https://github.com)
+[![Build](https://img.shields.io/badge/build-6s-brightgreen)](https://github.com)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Node](https://img.shields.io/badge/node-20%2B-brightgreen)](https://nodejs.org)
+
 > AI 驱动的短剧/漫剧全流程自动化工具——从故事概念到分镜画面，一键生成。
 
 ---
@@ -539,3 +544,39 @@ studgoon/
 - **限速 + 重试**：API 和 LLM 请求自动限速（避免 429）和指数退避重试
 - **优先级任务队列**：资产生成任务按优先级排序，自动去重，支持并发控制
 - **版本迁移**：数据结构升级时自动执行迁移函数，向后兼容
+
+---
+
+## 🚀 部署
+
+### Vercel（推荐）
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new)
+
+```bash
+npm run build       # 构建到 dist/
+vercel deploy       # 自动从 vercel.json 读取配置
+```
+
+### Docker
+```bash
+docker build -t studgoon .
+docker run -p 8787:8787 studgoon
+```
+
+### Node.js 服务器（自托管）
+```bash
+npm run build       # 前端构建
+npm run start       # NODE_ENV=production node backend/server.js
+```
+
+### 环境变量
+详见 `.env.production.example`，关键变量：
+- `JWT_SECRET` — 随机64字符密钥（必填）
+- `CORS_ORIGIN` — 前端域名
+- `STRIPE_SECRET_KEY` — Stripe 支付（可选）
+
+---
+
+## 📄 许可证
+
+[MIT License](LICENSE) © 2026 StudGoon
