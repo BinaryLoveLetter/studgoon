@@ -1,20 +1,40 @@
 import { addProject, getCurrentProject, getState, getData, getPlanInfo, setView } from '../state.js';
 import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
-import { composeVideo } from '../compose.js';
+// renderAssetView/renderCharacterList/renderSeriesSidebar kept static (sidebar + default view always needed)
 import { renderAssetView, renderCharacterList, renderSeriesSidebar } from './renderAssets.js';
-import { renderScriptView } from './renderScripts.js';
-import { renderStoryboardView } from './renderStoryboards.js';
-import { renderTemplateView } from './renderTemplates.js';
-import { renderProductImageView } from './renderProductImages.js';
-import { renderSeriesView } from './renderSeries.js';
-import { renderWorkflowV3View } from '../v3/renderWorkflowV3.js';
-import { renderComposeView } from './renderCompose.js';
-import { renderModal } from './renderModal.js';
-import { renderComicView } from '../comic/comicEditor.js';
 import { $, $$, emptyState, modalShell, inputField, gridRow } from './renderUtils.js';
 
-import { renderAuditPanel } from './renderAudit.js';
+// Lazy-loaded view renderers (loaded on first access, cached thereafter)
+const _viewCache = {};
+const _viewLoaders = {
+  scripts:         () => import('./renderScripts.js'),
+  storyboards:     () => import('./renderStoryboards.js'),
+  templates:       () => import('./renderTemplates.js'),
+  'product-images': () => import('./renderProductImages.js'),
+  series:          () => import('./renderSeries.js'),
+  compose:         () => import('./renderCompose.js'),
+  workflow:        () => import('../v3/renderWorkflowV3.js'),
+  comic:           () => import('../comic/comicEditor.js'),
+  modal:           () => import('./renderModal.js'),
+  audit:           () => import('./renderAudit.js'),
+};
+async function _loadView(view) {
+  if (!_viewCache[view]) _viewCache[view] = _viewLoaders[view]();
+  return _viewCache[view];
+}
+
+// Map view name → { loader key, render function name }
+const _viewRenderMap = {
+  scripts:          { loader: 'scripts',          fn: 'renderScriptView' },
+  storyboards:      { loader: 'storyboards',      fn: 'renderStoryboardView' },
+  comic:            { loader: 'comic',            fn: 'renderComicView' },
+  templates:        { loader: 'templates',        fn: 'renderTemplateView' },
+  'product-images': { loader: 'product-images',   fn: 'renderProductImageView' },
+  series:           { loader: 'series',           fn: 'renderSeriesView' },
+  workflow:         { loader: 'workflow',         fn: 'renderWorkflowV3View' },
+  compose:          { loader: 'compose',          fn: 'renderComposeView' },
+};
 
 function renderWelcomePage() {
   const container = $('#mainContent');
@@ -182,7 +202,7 @@ function setupWelcomeEvents() {
   });
 }
 
-export function renderAll() {
+export async function renderAll() {
   renderProjectSelector();
   const data = getData();
   const state = getState();
@@ -259,19 +279,16 @@ export function renderAll() {
   } else {
     if (promptPanel) promptPanel.style.display = 'none';
     if (promptMobile) promptMobile.style.display = 'none';
-    if (view === 'scripts') renderScriptView();
-    else if (view === 'storyboards') renderStoryboardView();
-    else if (view === 'comic') renderComicView();
-    else if (view === 'templates') renderTemplateView();
-    else if (view === 'product-images') renderProductImageView();
-    else if (view === 'series') renderSeriesView();
-    else if (view === 'workflow') renderWorkflowV3View();
-    else if (view === 'compose') renderComposeView();
+    const entry = _viewRenderMap[view];
+    if (entry) {
+      const mod = await _loadView(entry.loader);
+      if (mod[entry.fn]) mod[entry.fn]();
+    }
   }
 
   setupStepNavigation(view);
-  renderModal();
-  renderAuditPanel();
+  { const mod = await _loadView('modal'); mod.renderModal(); }
+  { const mod = await _loadView('audit'); mod.renderAuditPanel(); }
 }
 
 // Simplified nav views — each view does one thing

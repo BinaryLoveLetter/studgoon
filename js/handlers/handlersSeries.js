@@ -3,11 +3,7 @@ import { renderSeriesView } from '../render/renderSeries.js';
 import { showToast, handleActionError } from '../utils.js';
 import { generateStoryBible, generateArcPlan, generateEpisode, generateBatchEpisodes } from '../llm.js';
 import { showLoading, hideLoading } from '../render/skeleton.js';
-
-async function renderAll() {
-  const mod = await import('../render/renderCommon.js');
-  mod.renderAll();
-}
+import { renderAll } from '../render/renderCommon.js';
 
 const GENRE_DEFAULTS = {
   '悬疑': { style: '暗黑电影感', mood: '悬疑烧脑', charCount: 4 },

@@ -5,11 +5,7 @@ import { getLlmStatus, getAllLlmProviders, detectLlmProviderFromUrl, saveLlmConf
 import { getComposeState } from '../compose.js';
 import { getBackendConfig, loginBackend, registerBackend, testBackendHealth } from '../backendClient.js';
 import { $, modalShell, inputField, gridRow } from './renderUtils.js';
-
-async function renderAll() {
-  const mod = await import('./renderCommon.js');
-  mod.renderAll();
-}
+import { renderAll } from './renderCommon.js';
 
 let modalAbortCtrl = null;
 

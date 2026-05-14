@@ -2,11 +2,7 @@ import { getState, getCurrentProject, getCurrentCharacter, getCurrentAsset, setC
 
 import { escapeHtml } from '../utils.js';
 import { $, emptyState } from './renderUtils.js';
-
-async function renderAll() {
-  const mod = await import('./renderCommon.js');
-  mod.renderAll();
-}
+import { renderAll } from './renderCommon.js';
 import { mountComponent } from '../components/mount.js';
 import { CharacterBibleEditor } from '../components/CharacterBible.js';
 import { CHARACTER_VIEW_ANGLES, WARDROBE_SYSTEM, CAMEO_VISION_CONFIG } from '../v3/schema.js';

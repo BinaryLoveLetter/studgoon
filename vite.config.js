@@ -111,7 +111,7 @@ export default defineConfig({
         drop_console: true,
         drop_debugger: true,
         pure_funcs: ['console.log', 'console.info', 'console.debug'],
-        passes: 2,
+        passes: 1,
       },
       mangle: {
         safari10: true,
@@ -145,6 +145,7 @@ export default defineConfig({
               id.includes('/js/agents/') ||
               id.includes('/js/automation.js')) return 'app-pipeline';
           if (id.includes('/js/store/')) return 'app-store';
+          // llm/compose/ai chunk — imported by both app-render and app-pipeline
           if (id.includes('/js/llm.js') ||
               id.includes('/js/compose.js') ||
               id.includes('/js/ai/')) return 'app-ai-media';
@@ -153,6 +154,8 @@ export default defineConfig({
           if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
           if (id.includes('/js/render/renderProductImages.js')) return 'app-render-product';
           if (id.includes('/js/render/')) return 'app-render';
+          // handlers that are imported by both app-render and app-pipeline
+          if (id.includes('/js/handlers/')) return 'app-handlers';
           if (id.includes('/js/utils/eventEmitter') || 
               id.includes('/js/utils/errorHandler') || 
               id.includes('/js/utils/characterTemplate') ||

@@ -3,7 +3,7 @@
 ## 项目信息
 - **技术栈**: Vanilla JS + Vite + Preact + IndexedDB
 - **开始日期**: 2026-04-01
-- **最后更新**: 2026-05-15
+- **最后更新**: 2026-05-15 (Phase 12 性能优化完成)
 
 ## 里程碑
 
@@ -174,6 +174,25 @@
 - A5: batchGenerate 自动角色种子锁定
 - 技术债：打破3个循环依赖 + renderCommon 去重
 - 提交：b9b8606, e3ea435, b58c49b, b83a25d, 52f3e31
+
+**Phase 11: E2E 端到端测试覆盖**
+- 新增 14 个 E2E 测试（smoke 3 + navigation 3 + creative-flow 5 + edge-cases 3）
+- helpers/setup.js 共享 beforeEach/afterEach（addInitScript 模式）
+- playwright.config.js 加 Firefox 项目 + HTML reporter
+- E2E 从 3 提升到 17（14 新 + 3 旧），Chromium 全过
+
+**Phase 12: 性能优化**
+- 路由级懒加载：入口 116→23 KB (-80%), app-render 392→258 KB (-34%)
+- renderWorkflowV3 独立 lazy chunk (169 KB)
+- 消除 renderCommon 双模式导入 chunk 警告
+- 移除 render-blocking Google Fonts @import + 非阻塞 font preload
+- terser passes: 2→1，构建 7.3→5.7s (-22%)
+- 移除 render.js barrel 中 7 个死 re-export
+- 移除 renderCommon.js 中死 import composeVideo
+- 新增 app-handlers chunk (158 KB) 分离 handler 逻辑
+- 验证: 511 单元测试 + 14 E2E (Chromium) 全过
+
+**提交：Phase 11: 3ad591b / Phase 12: (待提交)**
 
 ### 2026-05-13
 - 短剧 Agent 产物质检与导入闸门

@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* System font stack — PingFang SC (macOS) / Microsoft YaHei (Windows) pre-installed on Chinese systems.
+   Inter loaded via optional Google Fonts link in index.html for non-blocking fallback. */
 
 html, body { background: #0a0a1a; color: #e8e4f0; }
 
