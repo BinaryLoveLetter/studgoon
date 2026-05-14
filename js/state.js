@@ -113,10 +113,12 @@ const state = {
 
 const USAGE_KEY = 'studgoon_usage';
 
+// Phase 15: Plan names aligned with backend (free/creator/studio/platform)
 const PLAN_LIMITS = {
-  free: { biblePerMonth: 3, arcPerMonth: 5, episodesPerMonth: 20, assetsPerMonth: 50, maxProjects: 3 },
-  pro: { biblePerMonth: -1, arcPerMonth: -1, episodesPerMonth: -1, assetsPerMonth: -1, maxProjects: -1 },
-  enterprise: { biblePerMonth: -1, arcPerMonth: -1, episodesPerMonth: -1, assetsPerMonth: -1, maxProjects: -1 },
+  free:     { biblePerMonth: 3, arcPerMonth: 5, episodesPerMonth: 20, assetsPerMonth: 50, maxProjects: 3 },
+  creator:  { biblePerMonth: 50, arcPerMonth: 100, episodesPerMonth: 500, assetsPerMonth: 2000, maxProjects: 20 },
+  studio:   { biblePerMonth: 300, arcPerMonth: 500, episodesPerMonth: 4000, assetsPerMonth: 10000, maxProjects: 200 },
+  platform: { biblePerMonth: -1, arcPerMonth: -1, episodesPerMonth: -1, assetsPerMonth: -1, maxProjects: -1 },
 };
 
 function loadUsage() {

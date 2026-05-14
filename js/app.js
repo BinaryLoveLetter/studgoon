@@ -99,7 +99,49 @@ const $ = sel => document.querySelector(sel);
 
 export function render() {
   renderAll();
+  updateUserIndicator();
   requestAnimationFrame(() => initLazyImages());
+}
+
+// Phase 15: User state indicator in top bar
+export async function updateUserIndicator() {
+  const loginBtn = document.getElementById('btnLogin');
+  const indicator = document.getElementById('userIndicator');
+  const emailEl = document.getElementById('userEmail');
+  const planEl = document.getElementById('userPlan');
+  if (!loginBtn || !indicator) return;
+
+  const token = localStorage.getItem('studgoon_auth_token');
+  if (!token) {
+    loginBtn.style.display = '';
+    indicator.style.display = 'none';
+    return;
+  }
+
+  // Try to fetch user info from backend
+  try {
+    const backendUrl = localStorage.getItem('studgoon_backend_url') || 'http://localhost:8787';
+    const resp = await fetch(`${backendUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (resp.ok) {
+      const user = await resp.json();
+      loginBtn.style.display = 'none';
+      indicator.style.display = '';
+      if (emailEl) emailEl.textContent = user.email;
+      if (planEl) {
+        planEl.textContent = user.plan === 'free' ? '🆓 免费版' : user.plan === 'creator' ? '⭐ 创作者' : user.plan === 'studio' ? '💎 工作室' : '🏢 平台';
+        planEl.className = `badge text-[10px] ${user.plan === 'free' ? 'badge' : 'badge-purple'}`;
+      }
+      return;
+    }
+  } catch (_) { /* backend not reachable */ }
+
+  // Fallback: show logged in without details
+  loginBtn.style.display = 'none';
+  indicator.style.display = '';
+  if (emailEl) emailEl.textContent = '已登录';
+  if (planEl) planEl.textContent = '';
 }
 
 export function init() {
@@ -565,6 +607,16 @@ const CLICK_HANDLERS = {
   '.bubble-delete-btn': handleComicBubbleDelete,
 
   // Config / API handlers
+  '#btnLogin': () => { openModal('settings'); /* opens settings modal with auth tab */ },
+  '#btnUserMenu': async () => {
+    // Quick user menu: logout
+    const token = localStorage.getItem('studgoon_auth_token');
+    if (token) {
+      localStorage.removeItem('studgoon_auth_token');
+      updateUserIndicator();
+      render();
+    }
+  },
   '#btnSettings': handleBtnSettings,
   '#btnResetOnboarding': () => { resetOnboarding(); closeModal(); render(); },
   '.btn-submit-api': handleSubmitApi,

@@ -6,7 +6,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import multer from 'multer';
-import { registerUser, loginUser, verifyToken, logoutUser, getUserById } from './services/auth.js';
+import { registerUser, loginUser, verifyToken, logoutUser, getUserById, forgotPassword, resetPassword, changePassword, updateProfile, startSessionCleanup } from './services/auth.js';
 import { getUsage, incrementUsage, checkLimit } from './services/usage.js';
 import { createStripeCheckout, handleStripeWebhookEvent, verifyAndParseWebhook, createMockChinaCheckout } from './services/billing.js';
 import { proxyChat, proxyImageStatus, proxyImageSubmit, proxyVideoSubmit, proxyVideoStatus, proxyTTS } from './services/proxy.js';
@@ -121,6 +121,53 @@ app.post('/api/auth/logout', authGuard, async (req, res) => {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   await logoutUser(token);
   res.json({ ok: true });
+});
+
+// Phase 15: Password reset (no auth required)
+app.post('/api/auth/forgot-password', authRateLimit, (req, res) => {
+  const result = forgotPassword(req.body.email);
+  res.json(result);
+});
+
+app.post('/api/auth/reset-password', authRateLimit, (req, res) => {
+  try {
+    const result = resetPassword(req.body.email, req.body.code, req.body.newPassword);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Phase 15: Account management (auth required)
+app.get('/api/auth/me', authGuard, (req, res) => {
+  const user = getUserById(req.user.id);
+  if (!user) return res.status(404).json({ error: 'user not found' });
+  res.json({ id: user.id, email: user.email, plan: user.plan, profile: user.profile, createdAt: user.createdAt });
+});
+
+app.put('/api/auth/password', authGuard, async (req, res) => {
+  try {
+    const result = await changePassword(req.user.id, req.body.oldPassword, req.body.newPassword);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/auth/profile', authGuard, (req, res) => {
+  const result = updateProfile(req.user.id, req.body.profile || {});
+  res.json(result);
+});
+
+// Phase 15: Stripe Customer Portal
+app.post('/api/billing/portal', authGuard, async (req, res) => {
+  try {
+    const { createPortalSession } = await import('./services/billing.js');
+    const session = await createPortalSession(req.user.id, req.body.returnUrl || process.env.CORS_ORIGIN || 'http://localhost:3000');
+    res.json({ url: session.url });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/api/billing/checkout/stripe', authGuard, async (req, res) => {
@@ -361,6 +408,9 @@ function shutdown(signal) {
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+
+// Phase 15: Start periodic session cleanup
+startSessionCleanup();
 
 server.listen(port, () => {
   console.log(`StudGoon backend running at http://localhost:${port}`);
