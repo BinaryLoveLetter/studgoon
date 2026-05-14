@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
+import helmet from 'helmet';
 import cors from 'cors';
 import multer from 'multer';
 import { registerUser, loginUser, verifyToken, logoutUser, getUserById } from './services/auth.js';
@@ -18,6 +21,14 @@ import { rateLimit } from './middleware/rateLimit.js';
 import { createWSServer, getStats as getWSStats } from './services/ws.js';
 
 const app = express();
+
+// Phase 14: Production security hardening
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(helmet({
+  contentSecurityPolicy: false, // CSP managed by frontend meta/CSP headers
+  crossOriginEmbedderPolicy: false,
+}));
 
 const ALLOWED_MIME_TYPES = [
   'image/png', 'image/jpeg', 'image/webp', 'image/gif',
@@ -76,7 +87,16 @@ function sendServiceError(res, err) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'studgoon-backend', ts: Date.now() });
+  // Phase 14: Enhanced health check with dependency status
+  const wsStats = getWSStats();
+  res.json({
+    ok: true,
+    service: 'studgoon-backend',
+    uptime: Math.floor(process.uptime()),
+    websocket: wsStats,
+    env: process.env.NODE_ENV || 'development',
+    ts: Date.now(),
+  });
 });
 
 app.post('/api/auth/register', authRateLimit, validateRegistration, async (req, res) => {
@@ -304,6 +324,18 @@ app.post('/api/ai/continuity/check', authGuard, (req, res) => {
   res.json(runContinuityCheck(req.body || {}));
 });
 
+// Phase 14: Serve built frontend in production
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.resolve(__dirname, '..', 'dist');
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(distPath, { maxAge: '1d', etag: true }));
+  // SPA fallback: non-API routes return index.html
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(distPath, 'index.html'), err => { if (err) next(); });
+  });
+}
+
 const server = http.createServer(app);
 
 // Attach WebSocket server for real-time progress (Phase 8)
@@ -314,7 +346,24 @@ app.get('/api/ws/stats', (req, res) => {
   res.json(getWSStats());
 });
 
+// Phase 14: Graceful shutdown
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n${signal} received — shutting down gracefully...`);
+  server.close(() => {
+    console.log('HTTP server closed.');
+    process.exit(0);
+  });
+  // Force exit after 10s
+  setTimeout(() => { console.log('Forced exit after timeout.'); process.exit(1); }, 10000);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 server.listen(port, () => {
   console.log(`StudGoon backend running at http://localhost:${port}`);
   console.log(`WebSocket server attached at ws://localhost:${port}/ws`);
+  if (process.env.NODE_ENV === 'production') console.log(`Serving static files from ${distPath}`);
 });

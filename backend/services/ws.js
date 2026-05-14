@@ -2,6 +2,7 @@
 // Manages client connections keyed by projectId + userId
 
 import { WebSocketServer } from 'ws';
+import { verifyToken } from './auth.js';
 
 /** @type {Map<string, Set<import('ws').WebSocket>>} */
 const rooms = new Map();
@@ -19,18 +20,37 @@ function createWSServer(server, opts = {}) {
     const projectId = url.searchParams.get('project') || '*';
     const token = url.searchParams.get('token') || '';
 
+    // Phase 14: Verify JWT token on WebSocket connection
+    let userId = null;
+    if (token) {
+      try {
+        const payload = verifyToken(token);
+        userId = payload.sub || null;
+      } catch (_) {
+        // Invalid token — reject connection in production
+        if (process.env.NODE_ENV === 'production') {
+          ws.close(4001, 'authentication failed');
+          return;
+        }
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      ws.close(4001, 'authentication required');
+      return;
+    }
+
     // Store connection in room
     if (!rooms.has(projectId)) rooms.set(projectId, new Set());
     rooms.get(projectId).add(ws);
 
     ws._wsProjectId = projectId;
-    ws._wsToken = token;
+    ws._wsUserId = userId;
     ws._wsConnectedAt = Date.now();
 
     // Send welcome message
     safeSend(ws, {
       type: 'connected',
       projectId,
+      userId,
       ts: Date.now(),
     });
 

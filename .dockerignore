@@ -1,0 +1,14 @@
+node_modules
+.git
+.gitignore
+*.md
+tests
+e2e
+playwright.config.js
+vitest.config.js
+.claude
+test-results
+playwright-report
+.env
+.env.local
+*.log
