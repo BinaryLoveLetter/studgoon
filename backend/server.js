@@ -19,6 +19,7 @@ import { initPostgresSchema } from './services/postgres.js';
 import { validateRegistration, validateProjectSave, validateMarketplaceItem, validateRenderJob } from './middleware/validate.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { createWSServer, getStats as getWSStats } from './services/ws.js';
+import { buildPublicAppUrl, resolveCorsOrigin, resolvePublicAppUrl } from './utils/publicUrl.js';
 
 const app = express();
 
@@ -47,7 +48,8 @@ const upload = multer({
 
 const port = Number(process.env.BACKEND_PORT || 8787);
 
-app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:3000', credentials: true }));
+const publicAppUrl = resolvePublicAppUrl();
+app.use(cors({ origin: resolveCorsOrigin(), credentials: true }));
 
 app.post('/api/billing/webhook/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
   try {
@@ -178,7 +180,7 @@ app.put('/api/auth/profile', authGuard, (req, res) => {
 app.post('/api/billing/portal', authGuard, async (req, res) => {
   try {
     const { createPortalSession } = await import('./services/billing.js');
-    const session = await createPortalSession(req.user.id, req.body.returnUrl || process.env.CORS_ORIGIN || 'http://localhost:3000');
+    const session = await createPortalSession(req.user.id, req.body.returnUrl || publicAppUrl);
     res.json({ url: session.url });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -190,8 +192,8 @@ app.post('/api/billing/checkout/stripe', authGuard, async (req, res) => {
     const session = await createStripeCheckout({
       customerEmail: req.user.email,
       priceId: req.body.priceId || process.env.STRIPE_PRICE_ID || '',
-      successUrl: req.body.successUrl || 'http://localhost:3000?checkout=success',
-      cancelUrl: req.body.cancelUrl || 'http://localhost:3000?checkout=cancel',
+      successUrl: req.body.successUrl || buildPublicAppUrl('/?checkout=success'),
+      cancelUrl: req.body.cancelUrl || buildPublicAppUrl('/?checkout=cancel'),
     });
     res.json({ url: session.url, id: session.id });
   } catch (err) {

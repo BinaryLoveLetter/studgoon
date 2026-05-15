@@ -212,6 +212,12 @@ export { STORES };
 
 const BATCH_SIZE = 50;
 
+function debugStorage(...args) {
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('studgoon_debug_storage') === '1') {
+    console.debug(...args);
+  }
+}
+
 export async function batchPut(storeName, items) {
   if (!items || items.length === 0) return [];
   
@@ -386,22 +392,22 @@ export async function getDBStats() {
 }
 
 export async function optimizeDatabase() {
-  console.log('[IndexedDB] 开始数据库优化...');
+  debugStorage('[IndexedDB] 开始数据库优化...');
   const startTime = Date.now();
   
   try {
     const statsBefore = await getDBStats();
-    console.log('[IndexedDB] 优化前统计:', statsBefore);
+    debugStorage('[IndexedDB] 优化前统计:', statsBefore);
     
     for (const storeName of Object.values(STORES)) {
       const count = await dbCount(storeName);
       if (count > 1000) {
-        console.log(`[IndexedDB] ${storeName}: ${count} 条记录，考虑分批处理`);
+        debugStorage(`[IndexedDB] ${storeName}: ${count} 条记录，考虑分批处理`);
       }
     }
     
     const elapsed = Date.now() - startTime;
-    console.log(`[IndexedDB] 优化完成，耗时 ${elapsed}ms`);
+    debugStorage(`[IndexedDB] 优化完成，耗时 ${elapsed}ms`);
     
     return { success: true, elapsed, statsBefore };
   } catch (err) {

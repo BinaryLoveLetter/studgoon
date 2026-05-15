@@ -226,3 +226,11 @@
 - Sanitized environment examples and launch checklist so no key-shaped placeholder values are tracked.
 - Updated launch checklist to mark app icons as provided.
 - Verification: `npm test` passed (33 files / 529 tests); `npm run build` passed with no warnings; Chromium smoke + mobile E2E passed (7 tests); key-pattern scan returned no matches.
+
+### 2026-05-16 Launch polish pass 2
+- Hardened backend public URL handling: production now requires a configured HTTPS `PUBLIC_APP_URL` or `CORS_ORIGIN`, and Stripe checkout/portal fallback redirects are derived from that public app URL instead of localhost.
+- Added `PUBLIC_APP_URL` to environment examples without key-shaped placeholder values.
+- Gated IndexedDB optimization logs behind `localStorage.studgoon_debug_storage=1` so normal sessions stay quiet while debugging remains available.
+- Added unit coverage for public URL normalization, production HTTPS enforcement, credential rejection, and checkout redirect URL generation.
+- Verification: `npm test` passed (34 files / 533 tests); `npm run build` passed; Chromium smoke + mobile + backend settings E2E passed (8 tests); key-pattern scan returned no matches.
+- Current position: launch polish is effectively complete for code-level readiness. Remaining manual launch items are real production domain replacement, production env values, Stripe/webhook configuration, deployment smoke test, and external account/API validation.
