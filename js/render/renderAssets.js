@@ -16,12 +16,18 @@ function _getAssetsSignal() {
 }
 
 export function renderAssetView() {
+  getCurrentCharacter();
+  getCurrentAsset();
   renderCharacterList();
   setTimeout(() => {
     const container = document.querySelector('[data-sortable-container]');
-    if (container) makeSortable(container, { onReorder: (fromIdx, toIdx) => {
-      // Index change callback — handled by state re-render
-    }});
+    if (container) {
+      import('../utils/sortable.js').then(({ makeSortable }) => {
+        makeSortable(container, { onReorder: () => {
+          // Index change callback is handled by state re-render.
+        }});
+      }).catch(() => {});
+    }
   }, 100);
   renderMainAssetContent();
   renderPromptPanel();

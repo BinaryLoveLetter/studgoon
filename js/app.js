@@ -433,7 +433,7 @@ function handleModalOverlay(e, target) {
 function handleModalConfirmClick(e, target) {
   handleModalConfirm().catch(err => {
     console.error('[Modal] confirm failed:', err);
-    showToast(`淇濆瓨澶辫触: ${err.message?.slice(0, 80) || '鏈煡閿欒'}`, false);
+    showToast(`保存失败: ${err.message?.slice(0, 80) || '未知错误'}`, false);
   });
 }
 

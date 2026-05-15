@@ -95,16 +95,16 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 3. 获取 API 密钥：Developers → API keys
 4. 设置 Webhook：Developers → Webhooks → 添加 `https://你的域名.com/api/billing/webhook/stripe`
 5. 填入 `.env.production`：
-   - `STRIPE_SECRET_KEY=sk_live_xxx`
-   - `STRIPE_PRICE_ID=price_xxx`
-   - `STRIPE_WEBHOOK_SECRET=whsec_xxx`
+   - `STRIPE_SECRET_KEY`：填入 Stripe 后台提供的 live secret key
+   - `STRIPE_PRICE_ID`：填入 Stripe Price ID
+   - `STRIPE_WEBHOOK_SECRET`：填入 Stripe Webhook signing secret
 
 ### 7. 配置 API 代理密钥（可选）
 如果你的用户使用你提供的 AI API 代理，在 `.env.production` 配置：
 ```
-STUDGOON_LLM_DEEPSEEK_API_KEY=sk-xxx        # DeepSeek
-STUDGOON_LLM_OPENAI_API_KEY=sk-xxx          # OpenAI
-STUDGOON_IMAGE_RUNNINGHUB_API_KEY=xxx       # RunningHub
+STUDGOON_LLM_DEEPSEEK_API_KEY               # DeepSeek
+STUDGOON_LLM_OPENAI_API_KEY                 # OpenAI
+STUDGOON_IMAGE_RUNNINGHUB_API_KEY           # RunningHub
 STUDGOON_ALLOW_CLIENT_PROXY_SECRETS=false   # 禁止客户端自带密钥
 ```
 
@@ -126,11 +126,9 @@ STUDGOON_ALLOW_CLIENT_PROXY_SECRETS=false   # 禁止客户端自带密钥
 - [ ] 错误查看：后端 JSON 错误日志在 `backend/data/db.json` 的 `errors` 字段
 - [ ] Google Analytics（可选，了解用户行为）
 
-### 11. 生成 App 图标
-当前 `manifest.json` 引用 `/icon-192.png` 和 `/icon-512.png`，你需要生成这两个文件放到 `public/` 目录：
-- 用 Figma/Canva 做一个 512x512 的图标
-- 缩放到 192x192
-- 放到 `public/` 目录
+### 11. App 图标
+已提供 `public/icon-192.png` 和 `public/icon-512.png`，`manifest.json` 可直接引用。
+如上线前需要替换品牌视觉，请保持同名文件和 PNG 格式。
 
 ### 12. 注册搜索引擎
 - Google Search Console：https://search.google.com/search-console

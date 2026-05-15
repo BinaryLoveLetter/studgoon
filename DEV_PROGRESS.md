@@ -217,3 +217,12 @@
 - Eliminated Vite circular chunk warnings and mixed dynamic/static import warnings.
 - Set `chunkSizeWarningLimit` to 1000 KB to match the current app shell size after dependency-graph cleanup.
 - Verification: `npm test` passed (33 files / 529 tests); `npm run build` passed with no warnings.
+
+### 2026-05-15 Launch polish pass
+- Fixed first-load asset view crash by restoring `getStepInfo()` and verified the app no longer throws on initial render.
+- Improved default asset UX by auto-selecting the first character and first asset when a project is opened.
+- Tightened mobile header layout: search/project selector and secondary tools are hidden on small screens; core actions remain visible.
+- Added PWA icon assets: `public/icon-192.png` and `public/icon-512.png`.
+- Sanitized environment examples and launch checklist so no key-shaped placeholder values are tracked.
+- Updated launch checklist to mark app icons as provided.
+- Verification: `npm test` passed (33 files / 529 tests); `npm run build` passed with no warnings; Chromium smoke + mobile E2E passed (7 tests); key-pattern scan returned no matches.

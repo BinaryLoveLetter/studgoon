@@ -307,6 +307,16 @@ const VIEW_MAP = {
   'product-images': '📦 商品图接单',
 };
 
+function getStepInfo(view) {
+  const map = {
+    assets: { num: 1, icon: '🎨', title: '角色素材', hint: '管理角色、参考图和生图素材' },
+    scripts: { num: 2, icon: '📝', title: '剧本', hint: '整理场景、对白和叙事节奏' },
+    storyboards: { num: 3, icon: '🎬', title: '分镜', hint: '把剧本拆成可生成的画面' },
+    compose: { num: 3, icon: '🎥', title: '合成', hint: '配音、转场并导出成片' },
+  };
+  return map[view] || null;
+}
+
 function renderStepProgress(currentView) {
   // Now handled by renderNavTabs() — highlight .nav-tab matching currentView
   renderNavTabs();

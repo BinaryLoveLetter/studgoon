@@ -235,13 +235,21 @@ function _invalidateProjectCache() {
 export function getCurrentCharacter() {
   const proj = getCurrentProject();
   if (!proj) return null;
-  return proj.characters.find(c => c.id === state.currentCharId) || null;
+  const current = proj.characters.find(c => c.id === state.currentCharId);
+  if (current) return current;
+  const first = proj.characters[0] || null;
+  if (first) state.currentCharId = first.id;
+  return first;
 }
 
 export function getCurrentAsset() {
   const char = getCurrentCharacter();
   if (!char) return null;
-  return char.assets.find(a => a.id === state.currentAssetId) || char.assets[0] || null;
+  const current = char.assets.find(a => a.id === state.currentAssetId);
+  if (current) return current;
+  const first = char.assets[0] || null;
+  if (first) state.currentAssetId = first.id;
+  return first;
 }
 
 export function setCurrentProject(id) {
