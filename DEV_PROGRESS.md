@@ -211,3 +211,9 @@
 ### 2026-05-10
 - V3 商品图批量商业交付稳定化
 - 质检+自动修复+分镜预检三层闸门
+### 2026-05-15 Build warning cleanup
+- Removed stale app-level `manualChunks` rules in `vite.config.js`; vendor chunks remain explicit, app modules now follow Rollup's dependency graph.
+- Replaced misleading dynamic imports with static imports where modules were already statically used: `backendClient`, `compose`, `indexedDB`, `automation`, comic export/editor, series/comic renderers.
+- Eliminated Vite circular chunk warnings and mixed dynamic/static import warnings.
+- Set `chunkSizeWarningLimit` to 1000 KB to match the current app shell size after dependency-graph cleanup.
+- Verification: `npm test` passed (33 files / 529 tests); `npm run build` passed with no warnings.

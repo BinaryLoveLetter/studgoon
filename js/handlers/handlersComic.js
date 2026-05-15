@@ -4,12 +4,14 @@ import { showLoading, hideLoading } from '../render/skeleton.js';
 import {
   getComicPages, setComicPages, getSelectedPageId, setSelectedPageId,
   getSelectedPanelId, setSelectedPanelId, renderComicView, renderComicPreview,
+  renderComicThumbnailGrid, renderComicExportConfirm,
 } from '../comic/comicEditor.js';
 import {
   createComicPage, createComicPanel, createDialogueBubble,
   getPanelLayouts,
 } from '../comic/comicConfig.js';
 import { buildProductionComicPages } from '../pipeline/ProductionComicDelivery.js';
+import { exportAllComicPages, exportComicAsImage, exportComicAsPDF } from '../comic/comicExport.js';
 
 function _findSelectedPage() {
   const pages = getComicPages();
@@ -297,7 +299,6 @@ export async function handleComicExportPNG() {
   showLoading('📷 正在渲染高清PNG…');
   try {
     const pageIndex = pages.findIndex(p => p.id === getSelectedPageId());
-    const { exportComicAsImage } = await import('../comic/comicExport.js');
     await exportComicAsImage(pageIndex >= 0 ? pageIndex : 0);
     hideLoading();
     showToast('✓ PNG导出成功');
@@ -312,7 +313,6 @@ export async function handleComicExportPDF() {
 
   showLoading('📄 正在渲染PDF…');
   try {
-    const { exportComicAsPDF } = await import('../comic/comicExport.js');
     await exportComicAsPDF();
     hideLoading();
     showToast('✓ PDF导出成功');
@@ -327,7 +327,6 @@ export async function handleComicExportAllPNG() {
 
   showToast('📷 正在批量导出所有页面...');
   try {
-    const { exportAllComicPages } = await import('../comic/comicExport.js');
     const results = await exportAllComicPages();
     for (const { blob, name } of results) {
       const url = URL.createObjectURL(blob);
@@ -344,19 +343,16 @@ export async function handleComicExportAllPNG() {
 }
 
 export async function handleComicThumbnailGrid() {
-  const mod = await import('../comic/comicEditor.js');
   const container = document.getElementById('comicEditorArea');
-  if (!container || !mod.renderComicThumbnailGrid) return;
+  if (!container) return;
 
-  const html = mod.renderComicThumbnailGrid();
+  const html = renderComicThumbnailGrid();
   container.innerHTML = html;
   showToast('🗂 缩略图总览模式，点击缩略图跳转对应页');
 }
 
 export async function handleComicExportConfirmPrep() {
-  const mod = await import('../comic/comicEditor.js');
-  if (!mod.renderComicExportConfirm) return;
-  const html = mod.renderComicExportConfirm();
+  const html = renderComicExportConfirm();
   const overlay = document.createElement('div');
   overlay.id = 'comicExportConfirmOverlay';
   overlay.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60';

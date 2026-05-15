@@ -1,4 +1,5 @@
 import { showToast } from './utils.js';
+import { dbDelete, dbGet, dbGetAll, dbPut } from './store/indexedDB.js';
 
 const INDEX_KEY = 'studgoon_projects_index';
 const GLOBAL_KEY = 'studgoon_global';
@@ -399,7 +400,6 @@ export function loadData() {
 
 export async function initStorage() {
   try {
-    const { dbPut, dbGetAll, dbGet } = await import('./store/indexedDB.js');
     const migrated = safeGetItem(IDB_MIGRATED_KEY);
 
     if (!migrated) {
@@ -455,7 +455,6 @@ export function clearDirtyHash(projId) {
 
 async function persistToIndexedDB(data) {
   try {
-    const { dbPut } = await import('./store/indexedDB.js');
     for (const proj of data.projects) {
       await dbPut('projects', proj);
     }
@@ -478,7 +477,6 @@ export function saveProject(proj) {
 
 async function persistProjectToIndexedDB(proj) {
   try {
-    const { dbPut } = await import('./store/indexedDB.js');
     await dbPut('projects', proj);
   } catch (e) {
     console.error('IndexedDB project persist failed:', e);
@@ -508,7 +506,6 @@ export function removeProjectData(projId) {
 
 async function deleteFromIndexedDB(projId) {
   try {
-    const { dbDelete } = await import('./store/indexedDB.js');
     await dbDelete('projects', projId);
   } catch (e) {
     console.error('IndexedDB delete failed:', e);
@@ -517,7 +514,6 @@ async function deleteFromIndexedDB(projId) {
 
 export async function recoverFromIndexedDB() {
   try {
-    const { dbGetAll, dbGet } = await import('./store/indexedDB.js');
     const allItems = await dbGetAll('projects');
     const projects = allItems.filter(p => p.id !== IDB_GLOBAL_ID);
     const globalItem = await dbGet('projects', IDB_GLOBAL_ID);

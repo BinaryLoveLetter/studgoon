@@ -3,6 +3,8 @@ import { saveData } from '../data.js';
 import { escapeHtml } from '../utils.js';
 // renderAssetView/renderCharacterList/renderSeriesSidebar kept static (sidebar + default view always needed)
 import { renderAssetView, renderCharacterList, renderSeriesSidebar } from './renderAssets.js';
+import { renderSeriesView } from './renderSeries.js';
+import { renderComicView } from '../comic/comicEditor.js';
 import { $, $$, emptyState, modalShell, inputField, gridRow } from './renderUtils.js';
 
 // Lazy-loaded view renderers (loaded on first access, cached thereafter)
@@ -12,10 +14,8 @@ const _viewLoaders = {
   storyboards:     () => import('./renderStoryboards.js'),
   templates:       () => import('./renderTemplates.js'),
   'product-images': () => import('./renderProductImages.js'),
-  series:          () => import('./renderSeries.js'),
   compose:         () => import('./renderCompose.js'),
   workflow:        () => import('../v3/renderWorkflowV3.js'),
-  comic:           () => import('../comic/comicEditor.js'),
   modal:           () => import('./renderModal.js'),
   audit:           () => import('./renderAudit.js'),
 };
@@ -28,10 +28,8 @@ async function _loadView(view) {
 const _viewRenderMap = {
   scripts:          { loader: 'scripts',          fn: 'renderScriptView' },
   storyboards:      { loader: 'storyboards',      fn: 'renderStoryboardView' },
-  comic:            { loader: 'comic',            fn: 'renderComicView' },
   templates:        { loader: 'templates',        fn: 'renderTemplateView' },
   'product-images': { loader: 'product-images',   fn: 'renderProductImageView' },
-  series:           { loader: 'series',           fn: 'renderSeriesView' },
   workflow:         { loader: 'workflow',         fn: 'renderWorkflowV3View' },
   compose:          { loader: 'compose',          fn: 'renderComposeView' },
 };
@@ -279,10 +277,16 @@ export async function renderAll() {
   } else {
     if (promptPanel) promptPanel.style.display = 'none';
     if (promptMobile) promptMobile.style.display = 'none';
-    const entry = _viewRenderMap[view];
-    if (entry) {
-      const mod = await _loadView(entry.loader);
-      if (mod[entry.fn]) mod[entry.fn]();
+    if (view === 'series') {
+      renderSeriesView();
+    } else if (view === 'comic') {
+      renderComicView();
+    } else {
+      const entry = _viewRenderMap[view];
+      if (entry) {
+        const mod = await _loadView(entry.loader);
+        if (mod[entry.fn]) mod[entry.fn]();
+      }
     }
   }
 

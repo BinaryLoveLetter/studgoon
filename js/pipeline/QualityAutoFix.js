@@ -23,6 +23,7 @@ import {
   extractAssets,
   generateShotPrompts,
 } from '../llm.js';
+import { batchGenerateFromProject, batchGenerateFromStoryboard } from '../automation.js';
 import { evaluateProductionQuality } from './ProductionQualityGate.js';
 
 const HARD_FIX_ORDER = ['concept', 'characters', 'script', 'storyboard'];
@@ -511,7 +512,6 @@ export async function runProductionQualityAutoFix(requestedStage) {
   }
 
   if (stage === 'assets' || stage === 'composition') {
-    const { batchGenerateFromProject, batchGenerateFromStoryboard } = await import('../automation.js');
     const queuedAssets = batchGenerateFromProject();
     const queuedPanels = batchGenerateFromStoryboard();
     return {

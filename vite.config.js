@@ -133,40 +133,16 @@ export default defineConfig({
             if (id.includes('stripe')) return 'vendor-stripe';
             return 'vendor';
           }
-          if (id.includes('/js/render/renderUtils.js')) return 'app-utils-core';
-          if (id.includes('/js/components/PipelineProgressBar') || 
-              id.includes('/js/components/AppearanceConsistencyChecker') ||
-              id.includes('/js/components/PipelinePanel') ||
-              id.includes('/js/components/CharacterCard') ||
-              id.includes('/js/components/CharacterBible')) return 'app-components-ui';
-          if (id.includes('/js/render/renderShortDramaAgent.js')) return 'app-agent-ui';
-          
-          if (id.includes('/js/pipeline/') ||
-              id.includes('/js/agents/') ||
-              id.includes('/js/automation.js')) return 'app-pipeline';
-          if (id.includes('/js/store/')) return 'app-store';
-          // llm/compose/ai chunk — imported by both app-render and app-pipeline
-          if (id.includes('/js/llm.js') ||
-              id.includes('/js/compose.js') ||
-              id.includes('/js/ai/')) return 'app-ai-media';
-          if (id.includes('/js/comic/comicExport.js')) return 'app-comic-export';
-          if (id.includes('/js/comic/')) return 'app-comic';
-          if (id.includes('/js/handlers/handlersSeries.js')) return 'app-series';
-          if (id.includes('/js/render/renderProductImages.js')) return 'app-render-product';
-          if (id.includes('/js/render/')) return 'app-render';
-          // handlers that are imported by both app-render and app-pipeline
-          if (id.includes('/js/handlers/')) return 'app-handlers';
-          if (id.includes('/js/utils/eventEmitter') || 
-              id.includes('/js/utils/errorHandler') || 
-              id.includes('/js/utils/characterTemplate') ||
-              id.includes('/js/utils/taskFactory')) return 'app-utils-core';
+          // Keep application modules on Rollup's natural dependency graph.
+          // Hand-splitting the app layer caused circular chunks when shared
+          // modules such as automation/render/pipeline imported each other.
         },
         chunkFileNames: 'assets/[name]-[hash].js',
         entryFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash].[ext]',
       },
     },
-    chunkSizeWarningLimit: 500,
+    chunkSizeWarningLimit: 1000,
     reportCompressed: true,
   },
   envPrefix: 'VITE_',

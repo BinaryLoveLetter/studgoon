@@ -4,6 +4,8 @@ import { showToast, copyText, registerShortcut, initLazyImages, debounce } from 
 import { IMAGE_TEMPLATES } from './providers/image.js';
 import { exportData, initStorage } from './data.js';
 import { getTaskQueue } from './automation.js';
+import { getBackendConfig } from './backendClient.js';
+import { terminateFFmpeg } from './compose.js';
 import { toggleAuditMode, runFullAudit } from './audit.js';
 import { toggleHelpPanel } from './render/renderHelp.js';
 import { syncFromLegacyState, appSignals } from './store/signals.js';
@@ -158,7 +160,6 @@ export function init() {
     const banner = document.getElementById('offlineBanner');
     if (!banner) return;
     try {
-      const { getBackendConfig } = await import('./backendClient.js');
       const cfg = getBackendConfig();
       if (cfg.backendUrl) {
         const ctrl = new AbortController();
@@ -179,7 +180,7 @@ export function init() {
   // Clean up FFmpeg WASM memory on page unload (Issue #8)
   window.addEventListener('beforeunload', () => {
     if (offlineBannerTimer) clearInterval(offlineBannerTimer);
-    import('./compose.js').then(m => m.terminateFFmpeg()).catch(() => {});
+    try { terminateFFmpeg(); } catch (_) {}
   });
   initStorage().then(() => {
     restoreWorkflowFromProject();
