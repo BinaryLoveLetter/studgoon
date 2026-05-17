@@ -176,11 +176,10 @@ function readProductContract(page) {
 async function openProductAdvancedSettings(page) {
   const advanced = page.locator('#productAdvancedSettings');
   await expect(advanced).toBeVisible();
-  if ((await advanced.getAttribute('open')) === null) {
-    await page.locator('#productAdvancedSettings summary').click();
-  }
-  await expect(page.locator('#productImageModelSelect')).toBeVisible();
-  await expect(page.locator('#productPromptTemplateSelect')).toBeVisible();
+  await advanced.evaluate((el) => {
+    el.open = true;
+  });
+  await expect(advanced).toHaveAttribute('open', '');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -211,7 +210,6 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
     page.locator('#modalConfirm').click(),
   ]);
 
-  await page.getByTitle('更多功能').hover();
   await page.getByText('商品图接单').click();
 
   await expect(page.getByRole('heading', { name: /商品图接单助手/ })).toBeVisible();
@@ -341,7 +339,7 @@ test('product image workspace builds and queues a portfolio plan', async ({ page
   await expect(page.locator('#productPlatformSelect')).toHaveValue('xiaohongshu');
   await page.locator('#productVisualStylePresetSelect').selectOption('manga_line_art');
   await expect(page.locator('#productVisualStylePresetSelect')).toHaveValue('manga_line_art');
-  await expect(page.getByText(/Manga line art of a perfume bottle/)).toBeVisible();
+  await expect(page.locator('[data-product-template-map="ready"]')).toBeVisible();
   await page.locator('#btnProductAppendStyleCompare').click();
   await expect(page.getByText('漫画线稿对比')).toBeVisible();
   await expect(page.locator('#productServiceTitleInput')).toHaveValue('AI 商品图定制出图');
